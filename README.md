@@ -1,5 +1,7 @@
 # Digital Film
 
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.1.0/Digital-Film-Setup-0.1.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.1.0)
+
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
@@ -49,5 +51,9 @@ The build checks the SHA-256 of every downloaded archive. It stages the embedded
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Digital Film'
 & "$dir\runtime\python.exe" -B "$dir\app\desktop.py" --self-test
 ```
+
+The [Windows build for v0.1.0](https://github.com/KingDavid73/DigitalFilm/actions/runs/52170708352) passed a clean installation, two image exports, ten regression tests and removal on a Windows runner. The installer test runs without a display. The native file picker and interactive editing still need a manual Windows check.
+
+The Windows workflow runs when the version file changes on main or when started manually. It publishes a release for this repository only after the Windows tests pass. Set a new version in `packaging/version.nsh` before publishing another build.
 
 See [the processing notes](PROCESS.md) for film models, infrared limitations, calibration and sources, and [third-party notices](THIRD-PARTY.md) for components.
