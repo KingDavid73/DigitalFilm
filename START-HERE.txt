@@ -1,0 +1,156 @@
+DIGITAL FILM    /    AEROCHROME GRAIN    /    X-E1 590 nm + 19 STANDARD STOCKS    /    WINDOWS x64
+
+These instructions cover the optional source launchers. If you used
+Windows Setup, open Digital Film from Start instead. No Python install
+is needed for the desktop app. See README.md for export locations.
+
+1   Keep the source checkout and optional sample folder side by side.
+
+    Digital Film\
+        sample images\
+        DigitalFilm\
+            Compare 590nm Sample.cmd
+            Start Digital Film.cmd
+
+2   To try the new grain, double-click Start Digital Film.cmd.
+    Select an X-E1 RAF and use 590 nm IR > Aerochrome 1443 > River.
+    Leave Stock grain at 100%. Open the Grain tab and click Aerochrome.
+    Choose Full size and 100% view. Toggle Scan grain to compare.
+
+    - Fine gives a subtler texture. Coarse makes larger, uneven clumps.
+    - Adjust Amount for intensity, Size for scale, Roughness for clumping
+      and Color grain for colored speckles. Try Amount at 60% for portraits.
+    - New pattern changes only the arrangement. Enter the old number to
+      get the earlier pattern back on the same frame at the same size.
+    - Turn Stock grain off to use just the new layer. Scan grain starts
+      off on each new photo. It works with every stock and at 0% strength.
+    - The editor combines the layers in the exported JPEG or TIFF.
+      Return to the original photo in Digital Film to change the grain.
+
+    For a quick IR comparison, double-click Compare 590nm Sample.cmd.
+    It picks the first X-E1 RAF by filename in "sample images", opens
+    the comparison, and saves two JPEGs in "Developed" beside the RAF.
+    One shows the balanced RAW and all seven IR looks. The other is a
+    2,000 px Aerochrome 1443 render. To choose another photo, drop its
+    RAF on the same launcher. Each run uses Orange 16 with Scan grain off.
+
+    Keep the console open while editing. The first launch of either command uses the
+    internet to install five packages in a local .venv. The editor then
+    runs on this computer in a browser tab. If the tab doesn't open,
+    copy the address printed in the console to your browser.
+
+    Requires standard 64-bit Python 3.11, 3.12 or 3.13 with pip, Tcl/Tk and
+    the Python launcher. The regular 3.12 Windows installer works.
+    https://www.python.org/downloads/release/python-31210/
+
+3   Choose Open photo or drop RAFs on the editor launcher. The editor
+    automatically checks "sample images" beside the launcher or one level
+    above. It also checks the Digital Film folder on the Windows Desktop.
+    Arrow keys or the filename menu switch photos.
+
+    590 nm IR opens by default for the X-E1. This is a camera preference.
+    Select Standard for unconverted X-E1 files. GFX RAFs stay in Standard.
+    For IR use the original RAF. Switching modes re-decodes the file and
+    each mode remembers its own stock and white balance for each photo.
+
+    Try Aerochrome 1443 at 100%. Open the grid to compare all seven looks.
+    - The menu under Aerochrome 1443 starts at Orange 16 for crimson
+      foliage, pink highlights and deep blue water. Try Yellow 15 for
+      magenta leaves, Orange 21 for scarlet or Previous X-E1 look for
+      the earlier version. These are simulated filters. Use your usual
+      internal 590 nm conversion without an extra filter on the lens.
+    - In the same menu, Personal references offers two distinct looks.
+      River follows an orange-filter Aerochrome scan. Garden draws on
+      the teal sky and pink topiary in a digital infrared edit. Both work
+      on the original 590 nm X-E1 RAF. Start at 100% with Auto balance.
+      The sample launcher and Reset all still use Orange 16.
+    - X-E1 daylight starts with a balance tuned for the converted camera.
+      It works independently of the white balance used at capture.
+      The three sample photos used Auto WB and the internal filter alone.
+    - Pick neutral on a sunlit gray object with detail if Auto gives an
+      odd cast. Picking foliage can remove its red color. Auto clears it.
+    - In IR, use IR separation to strengthen or soften the split. Use
+      IR exposure to adjust the infrared contribution and Red / yellow
+      to change the foliage color. Other palettes have their own hue labels.
+    - Before shows the balanced camera channels. Use Light for overall
+      exposure and Color to grade the finished look from a 6500 K reference.
+      Green light largely lost at 590 nm has to be estimated for Aerochrome.
+
+4   In Standard, pick a film from the menu at the top right or click its
+    four-square button to compare all 19 stocks with the clean shot. Click
+    a card to select it. The 800 px Fast preview is the default. Fit
+    renders up to 1600 px. Both use the same initial full RAW decode.
+
+    In Compare, select Experimental to see nine unusual films plus Before.
+    Color and B&W also include the experimental films in those categories.
+    Your filter stays selected while this tab is open.
+
+    Try these on a sunny outdoor photo
+    - Aerochrome gives foliage a red or pink glow. High Speed IR sends
+      leaves toward white and skies toward black. Both use visible RGB.
+      They cannot recover real infrared or separate a 590 nm camera's bands.
+    - Compare Turquoise with Switch Azure for gold versus peach skies.
+      Purple turns grass violet. Metropolis favors red signs and brick.
+    - Try Redscale XR at -1 and +1 EV. Watch the shift from reds to gold.
+      Phoenix 200 gives bright edges a halo and has strong grain.
+    - Choose Revolog Kolor and click New variation to cycle through 12
+      color washes. The wash stays put when zooming, resizing or exporting.
+      The variation number is included in the export name.
+
+    Film strength has four clickable stops and moves in 5% steps.
+       0%  Clean      Develop the photo with no film simulation.
+     100%  Stock      Start with the modeled film response. This is the default.
+     200%  Creative   Apply a more stylized print treatment.
+     300%  Bold       Use the strongest color or contrast treatment.
+
+    Try 225% on Gold for amber light, 175% on Pro 400H for softer color,
+    or 250% on LomoChrome Purple for surreal foliage. For black and white,
+    HP5 Plus opens up shadows, Tri-X adds bite and Delta 3200 is grainier.
+    Strength affects the stock tiles in Compare. At 0% they share the same
+    result. Select Stock to see the differences again. Clean keeps your
+    Light, Color, detail and Scan grain settings.
+
+    A quick RAW workflow
+    - Press Before to judge the camera image without either grain layer.
+    - Use Light for exposure, shadows and highlights.
+    - In Color, move Temperature left for cooler light and right for
+      warmer light. Tint goes from green to magenta. The initial Kelvin
+      value is an estimate. As shot restores the original camera balance
+      and clears Tint without changing Saturation.
+    - Set a film strength and fine-tune Saturation. It affects the finished
+      image, including the film colors. At -100% the result is monochrome.
+    - Sharpening and Noise reduction start on for RAFs and off for JPEG,
+      PNG and TIFF. They work on the source before the film simulation.
+      Check them at Full size and 100% with both grain layers off. Add
+      film texture independently of camera noise.
+
+    Before or backslash toggles the clean conversion with matching edits.
+    To compare grain alone, click the photo to inspect at 100%
+    and toggle either grain layer. Drag to pan and click to return. Set
+    Full size first if you want one image pixel per original sensor pixel.
+
+    Auto exposure meters diffuse highlights in the RAW. The displayed EV
+    beside the checkbox is the starting correction. Exposure adds to it.
+    Shadows and Highlights change the exposure reaching the emulsion in
+    those zones. Disabling grain preserves the stock's tone and color response.
+    Double-click a slider to reset it. Each photo keeps its adjustments
+    while the tab stays open.
+
+5   Choose TIFF for a full-size 16-bit ProPhoto RGB file to import into
+    Capture One. Allow about 307 MB per uncompressed 51 MP TIFF. JPEG uses
+    sRGB and lets you choose quality. Long edge caps the size and preserves
+    aspect ratio. Export always uses the whole photo and the selected
+    strength, even while Before is showing. For a clean export, set strength
+    to 0% and turn off Scan grain. Filenames show nonstandard strengths
+    and include the Scan grain amount when active.
+
+    Open photo and launcher drops save to a Developed folder beside the
+    source. Photos dropped into the browser use a temporary local copy and
+    save to Developed beside the launcher. The app shows the path and an Open
+    folder button after each export. Repeated exports get numbered filenames.
+
+6   Press Ctrl+C in the console to close the local server. Your RAFs are
+    read-only inputs. Exports are developed photographs with embedded ICC
+    profiles. RAW-specific controls and original EXIF data stay with the RAF.
+
+See PROCESS.md for the IR workflow, stock models, test frames and sources.

@@ -1,0 +1,203 @@
+"""Digital Film desktop launcher for the self-contained Windows build."""
+
+import ctypes
+import os
+from pathlib import Path
+import select
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import webbrowser
+
+# The embedded interpreter intentionally ignores the working directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def pictures():
+    if sys.platform == 'win32':
+        # FOLDERID_Pictures follows a relocated Pictures folder, including OneDrive.
+        from uuid import UUID
+        folder = UUID('33E28130-4E1E-4676-835A-98395C3BC3BB').bytes_le
+        value = ctypes.c_wchar_p()
+        shell = ctypes.windll.shell32
+        if shell.SHGetKnownFolderPath(folder, 0, None, ctypes.byref(value)) == 0:
+            try:
+                return Path(value.value)
+            finally:
+                ctypes.windll.ole32.CoTaskMemFree(value)
+    return Path.home() / 'Pictures'
+
+
+def selected_paths(text):
+    """Decode the Windows dialog's single path or folder plus N names."""
+    paths = text.partition('\0\0')[0].split('\0')
+    if len(paths) == 1:
+        return paths if paths[0] else []
+    return [Path(paths[0]) / name for name in paths[1:]]
+
+
+def choose_windows():
+    """Unicode, multi-select Windows dialog. The embedded Python has no Tk."""
+    from ctypes import wintypes as w
+
+    class OpenFileName(ctypes.Structure):
+        _fields_ = [
+            ('lStructSize', w.DWORD), ('hwndOwner', w.HWND), ('hInstance', w.HINSTANCE),
+            ('lpstrFilter', w.LPCWSTR), ('lpstrCustomFilter', w.LPWSTR),
+            ('nMaxCustFilter', w.DWORD), ('nFilterIndex', w.DWORD),
+            ('lpstrFile', w.LPWSTR), ('nMaxFile', w.DWORD),
+            ('lpstrFileTitle', w.LPWSTR), ('nMaxFileTitle', w.DWORD),
+            ('lpstrInitialDir', w.LPCWSTR), ('lpstrTitle', w.LPCWSTR), ('Flags', w.DWORD),
+            ('nFileOffset', w.WORD), ('nFileExtension', w.WORD), ('lpstrDefExt', w.LPCWSTR),
+            ('lCustData', w.LPARAM), ('lpfnHook', w.LPVOID), ('lpTemplateName', w.LPCWSTR),
+            ('pvReserved', w.LPVOID), ('dwReserved', w.DWORD), ('FlagsEx', w.DWORD)
+        ]
+
+    user = ctypes.windll.user32
+    user.GetForegroundWindow.restype = w.HWND
+    owner = user.GetForegroundWindow()
+    title = ctypes.create_unicode_buffer(512)
+    user.GetWindowTextW(w.HWND(owner), title, len(title))
+    names = ctypes.create_unicode_buffer(65536)
+    dialog = OpenFileName()
+    dialog.lStructSize = ctypes.sizeof(dialog)
+    if 'Digital Film' in title.value:
+        dialog.hwndOwner = owner
+    dialog.lpstrTitle = 'Open photos in Digital Film'
+    dialog.lpstrFilter = 'Photographs\0*.raf;*.jpg;*.jpeg;*.tif;*.tiff;*.png\0All files\0*.*\0\0'
+    dialog.nFilterIndex = 1
+    dialog.lpstrFile = ctypes.cast(names, w.LPWSTR)
+    dialog.nMaxFile = len(names)
+    dialog.lpstrInitialDir = str(pictures())
+    # Explorer, multi-select, require files and folders, hide read-only,
+    # keep the working directory and leave selections out of Recent Items.
+    dialog.Flags = 0x80000 | 0x200 | 0x1000 | 0x800 | 0x4 | 0x8 | 0x2000000
+    comdlg = ctypes.windll.comdlg32
+    if comdlg.GetOpenFileNameW(ctypes.byref(dialog)):
+        return selected_paths(names[:])
+    code = comdlg.CommDlgExtendedError()
+    if code == 0x3003:
+        raise ValueError('Select fewer photos at a time.')
+    if code:
+        raise OSError(f'Windows could not open the file picker (0x{code:X}). Drop a photo instead.')
+    return []
+
+
+def browsers():
+    import winreg
+    for name, product, exe in [('Chrome', 'Google/Chrome', 'chrome.exe'),
+                               ('Edge', 'Microsoft/Edge', 'msedge.exe')]:
+        key = 'Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\' + exe
+        candidates = []
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(hive, key) as app:
+                    candidates.append(Path(os.path.expandvars(winreg.QueryValue(app, '').strip('"'))))
+            except OSError:
+                pass
+        for root in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'):
+            if os.environ.get(root):
+                candidates.append(Path(os.environ[root]) / product / 'Application' / exe)
+        for path in candidates:
+            if path.is_absolute() and path.name.lower() == exe and path.is_file():
+                yield name, path
+                break
+
+
+def launch(url):
+    """Keep the editor in a separate browser profile from regular browsing."""
+    if sys.platform == 'win32':
+        root = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData/Local'))
+        for name, exe in browsers():
+            profile = root / 'Digital Film' / 'Browser' / name
+            try:
+                profile.mkdir(parents=True, exist_ok=True)
+                subprocess.Popen([str(exe), '--app=' + url, '--user-data-dir=' + str(profile),
+                                  '--no-first-run', '--no-default-browser-check',
+                                  '--disable-background-mode', '--start-maximized'])
+                return
+            except OSError:
+                continue
+    if not webbrowser.open(url):
+        raise RuntimeError('Could not open a browser. Install Chrome or Edge and try again.')
+
+
+def run_session(app, paths, opener=launch):
+    """Keep the server alive while windows exist or an export is running."""
+    class WindowHandler(app.Handler):
+        def do_GET(self):
+            if not self.allowed() or self.path != self.server.prefix + 'window':
+                return super().do_GET()
+            with lock:
+                self.server.windows += 1
+            try:
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/event-stream')
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                # EventSource reconnects automatically. A stream avoids browser
+                # timer suspension when the user minimizes a long editing session.
+                while True:
+                    self.wfile.write(b': open\n\n')
+                    if select.select([self.connection], [], [], 15)[0]:
+                        break
+            except OSError:
+                pass  # The window was closed.
+            finally:
+                with lock:
+                    self.server.windows -= 1
+                    self.server.until = time.monotonic() + 6  # permit reload / reconnect
+
+    lock = threading.Lock()
+    pick = choose_windows if sys.platform == 'win32' else app.choose_files
+    drop = pictures() / 'Digital Film' / 'Developed'
+    with app.server_context(paths, WindowHandler, chooser=pick, drop_folder=drop) as server:
+        server.timeout = .5
+        server.windows = 0
+        server.until = time.monotonic() + 90  # bound failed startup
+        opener(server.origin + server.prefix + '#desktop')
+        while True:
+            server.handle_request()
+            with lock:
+                if (not server.windows and time.monotonic() >= server.until
+                        and not server.photos.lock.locked()):
+                    break
+
+
+def self_test(app):
+    """Exercise the installed renderer on a small synthetic image, without a GUI."""
+    import rawpy
+    import tifffile
+    from PIL import Image
+    if not rawpy.libraw_version or not (app.ROOT / 'index.html').is_file():
+        raise RuntimeError('Missing LibRaw or editor interface.')
+    with tempfile.TemporaryDirectory(prefix='DigitalFilm-Test-') as tmp:
+        path = Path(tmp) / 'Test frame.png'
+        Image.linear_gradient('L').convert('RGB').save(path)
+        photos = app.Library([path], Path(tmp) / 'scratch')
+        for fmt in ('jpeg', 'tiff'):
+            result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True}, True)
+            dest = Path(result['path'])
+            with Image.open(dest) as image:
+                if image.size != (256, 256) or not image.info.get('icc_profile'):
+                    raise RuntimeError('Invalid export dimensions or missing color profile.')
+                image.load()
+            if fmt == 'tiff' and tifffile.imread(dest).dtype.name != 'uint16':
+                raise RuntimeError('Expected 16-bit TIFF.')
+    print('Digital Film self-test passed.')
+
+
+if __name__ == '__main__':
+    testing = sys.argv[1:] == ['--self-test']
+    try:
+        import app
+        if testing:
+            self_test(app)
+        else:
+            run_session(app, sys.argv[1:])
+    except Exception as error:
+        if sys.platform == 'win32' and not testing:
+            ctypes.windll.user32.MessageBoxW(None, str(error) or type(error).__name__, 'Digital Film', 0x10)
+        raise

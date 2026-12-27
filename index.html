@@ -1,0 +1,1506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Digital Film · RAW Developer</title>
+<style>
+:root {
+  --bg: #101110;
+  --surface: #1b1c1b;
+  --raised: #282927;
+  --line: #353633;
+  --text: #eeeee9;
+  --muted: #a7a8a1;
+  --amber: #f4bf62;
+  --mono: 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+  font: 14px/1.4 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+body { margin: 0; display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
+[hidden] { display: none !important; }
+h1,h2,p,fieldset { margin: 0; padding: 0; border: 0; }
+button,input,select { font: inherit; color: inherit; }
+button,select,input[type="number"] {
+  background: var(--raised); border: 1px solid #41413d; border-radius: 5px;
+}
+button,select { cursor: pointer; font-weight: 500; }
+button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; padding: 7px 12px; white-space: nowrap; }
+button:enabled:hover,select:enabled:hover { background: #383936; }
+:disabled { cursor: default; }
+button:disabled,fieldset:disabled { opacity: .5; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+button.primary { background: var(--amber); border-color: transparent; color: #241b0d; font-weight: 650; }
+button.primary:enabled:hover { background: #ffd081; }
+button.plain { background: none; border-color: transparent; color: var(--muted); font-size: 12px; padding: 4px 7px; }
+button.plain:enabled:hover { color: var(--text); }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0; }
+.row { display: flex; align-items: center; gap: 10px; }
+.spread { justify-content: space-between; }
+.mono { font: 12px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+header { display: flex; align-items: center; gap: 24px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+h1 { font-size: 17px; font-weight: 650; letter-spacing: -.55px; white-space: nowrap; }
+#mark { width: 29px; height: 27px; stroke: none; }
+#files { min-width: 0; max-width: min(520px, 60%); margin: auto; gap: 2px; }
+#photoList { text-overflow: ellipsis; padding: 5px 10px; max-width: 100%; min-width: 0; background: none; border-color: transparent; text-align: center; font-size: 13px; }
+option { background: #252623; }
+#open { margin-left: auto; font-size: 13px; }
+#files:not([hidden]) + #open { margin-left: 0; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(310px, 24vw, 370px); min-height: 0; }
+#workspace { display: grid; grid-template-rows: 1fr auto; min-width: 0; min-height: 0; position: relative; }
+#stage { position: relative; display: grid; place-items: center; margin: clamp(12px, 2vw, 40px); overflow: hidden; isolation: isolate; container-type: size; }
+#frame { position: absolute; max-width: 100%; max-height: 100%; box-shadow: 0 4px 24px #0006; cursor: zoom-in; user-select: none; }
+#frame:not(.detail) { width: min(100%, calc(100cqh * var(--aspect))); }
+#frame.detail { cursor: grab; touch-action: none; }
+#frame.detail:active { cursor: grabbing; }
+#frame.picking { cursor: crosshair; touch-action: none; }
+#irPickHint { position: absolute; bottom: 12px; pointer-events: none; padding: 7px 12px; font-size: 12px; border-radius: 4px; background: #111e; text-align: center; }
+#irTarget { position: absolute; width: 15px; height: 15px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 1px #111, inset 0 0 0 1px #111; pointer-events: none; transform: translate(-50%, -50%); }
+#empty { text-align: center; display: grid; justify-items: center; gap: 8px; }
+#empty .negative { width: 70px; height: 55px; stroke: #adada6; stroke-width: 1.4; margin-bottom: 10px; }
+#empty h2 { font-size: 20px; font-weight: 550; letter-spacing: -.5px; }
+#empty p { font-size: 13px; }
+#emptyOpen { margin-top: 16px; padding: 9px 20px; }
+#drop { display: none; position: absolute; inset: 0; z-index: 5; align-items: center; justify-content: center; background: #121311e8; border: 2px dashed var(--amber); color: var(--amber); font-weight: 600; font-size: 19px; pointer-events: none; }
+body.dragging #drop { display: flex; }
+#progress,#originalFlag { position: absolute; left: 16px; top: 16px; background: #131412e6; padding: 7px 12px; font-size: 12px; border-radius: 4px; pointer-events: none; }
+#progress { left: auto; right: 16px; }
+#progress::before { content: ''; display: inline-block; width: 9px; height: 9px; border: 2px solid #fff3; border-top-color: var(--amber); border-radius: 50%; vertical-align: -2px; margin-right: 8px; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#toolbar { border-top: 1px solid var(--line); padding: 10px 18px; background: var(--surface); flex-wrap: wrap; }
+#meta { display: flex; flex-wrap: wrap; gap: 4px 15px; color: var(--muted); }
+#camera { color: var(--text); }
+#views { margin-left: auto; font-size: 12px; gap: 8px; }
+#views button { padding: 6px 10px; }
+#before[aria-pressed=true] { border-color: var(--amber); color: var(--amber); }
+.segment { background: #101110; padding: 3px; display: flex; border-radius: 6px; gap: 2px; }
+.segment button { flex: 1; padding: 5px 10px; font-size: 13px; color: var(--muted); background: transparent; border: none; border-radius: 4px; }
+.segment button[aria-pressed=true] { background: #3b3c38; color: var(--text); box-shadow: 0 1px 3px #0004; }
+aside { background: var(--surface); border-left: 1px solid var(--line); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #464742 transparent; display: flex; flex-direction: column; font-size: 13px; }
+section { padding: 19px 22px; border-bottom: 1px solid var(--line); }
+section:last-child { border-bottom: none; }
+section h2 { font-size: 14px; letter-spacing: -.25px; font-weight: 650; }
+#sourceMode { margin-bottom: 12px; }
+#sourceMode button[aria-pressed=true] { color: var(--amber); }
+#stock { gap: 10px; }
+#stockChoice { flex: 1; min-width: 0; container-type: inline-size; }
+#stockName { display: block; width: 100%; border-color: transparent; background: transparent; padding: 2px 0; margin-left: -4px; font-size: clamp(13px, 7.35cqw, 15px); font-weight: 650; letter-spacing: -.35px; text-overflow: ellipsis; }
+#stockName:hover { background: var(--raised); border-color: #41413d; }
+#irFilter { display: block; width: 100%; font-size: 12px; margin-left: -4px; padding: 1px 0; color: var(--amber); background: var(--surface); border-color: transparent; text-overflow: ellipsis; }
+#irFilter:hover { background: var(--raised); border-color: #41413d; }
+#stock p { margin-top: 2px; font-size: 12px; }
+#variation { color: var(--amber); padding: 1px 4px; margin-left: -4px; gap: 5px; }
+#variation svg { width: 13px; height: 13px; }
+#variationCount { font: 11px var(--mono); color: var(--text); }
+#compare { width: 32px; height: 32px; flex: none; padding: 0; }
+#comparison {
+  /* Keep the filters in place when switching between long and short sheets. */
+  --cols: 5;
+  --thumb-height: clamp(174px, (94dvh - 248px) / 2, 320px);
+  width: min(95vw, 1450px); margin: 3dvh auto auto;
+  max-width: 95vw; max-height: 94dvh; overflow: auto; overscroll-behavior: contain;
+  scroll-padding-block: 66px 10px; scrollbar-width: thin; scrollbar-color: #555650 transparent;
+  background: var(--surface); color: var(--text); border: 1px solid #42433f; padding: 0; border-radius: 9px;
+}
+#comparison::backdrop { background: #000b; }
+#compareHead { padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 1; flex-wrap: wrap; }
+#compareHead h2 { font-size: 17px; font-weight: 600; letter-spacing: -.35px; }
+#compareStrength { color: var(--muted); font-size: 12px; }
+#stockFilters { margin-left: auto; }
+#stockFilters button { flex: auto; gap: 6px; }
+#stockFilters button[aria-pressed=true] { color: var(--amber); }
+#stockFilters span { font: 11px var(--mono); opacity: .8; }
+#closeCompare { padding: 7px; }
+#comparison[data-filter=infrared] { margin: auto; scroll-padding-top: 64px; }
+#comparison[data-filter=infrared] #closeCompare { margin-left: auto; }
+#contactSheet { padding: 12px; display: grid; gap: 10px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.sample { padding: 4px; min-width: 0; display: grid; grid-template-columns: 100%; align-content: start; background: #222321; border: 1px solid transparent; gap: 0; white-space: normal; text-align: left; }
+.sample[aria-pressed=true] { color: var(--amber); border-color: var(--amber); }
+.sampleImage {
+  position: relative; width: 100%; aspect-ratio: var(--ratio); max-height: var(--thumb-height);
+  display: grid; place-items: center; background: #111210; border-radius: 2px; overflow: hidden; color: var(--muted); font-size: 12px;
+}
+.sampleImage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sampleName { padding: 7px 4px 2px; font-size: 13px; line-height: 17px; display: flex; justify-content: space-between; gap: 4px; }
+.sample[aria-pressed=true] .sampleName::after { content: '✓'; }
+.sampleHint { padding: 0 4px 4px; color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 400; }
+@media (min-width: 901px) {
+  #comparison[data-filter=color] { --cols: 4; }
+}
+@media (min-width: 761px) {
+  #comparison[data-filter=infrared] { --cols: 4; }
+}
+@media (max-width: 760px) {
+  #comparison[data-filter=infrared] { --cols: 2; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  #comparison { --cols: 4; }
+}
+@media (max-width: 900px) {
+  #comparison { --cols: 3; --thumb-height: 300px; scroll-padding-top: 112px; }
+  #stockFilters { order: 3; width: 100%; }
+  #closeCompare { margin-left: auto; }
+}
+@media (max-width: 620px) {
+  #comparison { --cols: 2; }
+  #contactSheet { padding: 8px; gap: 6px; }
+  #compareHead { padding: 8px 10px; gap: 6px; }
+  #compareHead h2 { font-size: 15px; }
+  #stockFilters button { padding: 7px 5px; font-size: 12px; }
+  .sampleName { font-size: 12px; }
+}
+@media (max-width: 400px) {
+  #stockFilters span { display: none; }
+}
+#box {
+  --film: var(--amber);
+  width: 40px; height: 46px; border-radius: 3px;
+  background: linear-gradient(to bottom, var(--film) 0% 34%,
+    color-mix(in srgb, var(--film) 62%, #550e06) 34% 42%,
+    color-mix(in srgb, var(--film) 43%, white) 42% 66%,
+    color-mix(in srgb, var(--film) 42%, #16110e) 66% 74%,
+    color-mix(in srgb, var(--film) 22%, #16110e) 74%);
+  display: grid; place-items: center; color: #221a14; font: bold 10px var(--mono);
+  padding-top: 4px; letter-spacing: 1px; box-shadow: inset 0 0 0 1px #fff1, 0 2px 4px #0003;
+}
+#histogram { width: 100%; display: block; height: clamp(54px, 9vh, 104px); margin-top: 18px; border-bottom: 1px solid #555650; background: repeating-linear-gradient(to right, #ffffff0b 0px 1px, transparent 1px 25%); }
+fieldset { min-width: 0; }
+#look { margin-top: 12px; }
+#grainControl { margin-top: 10px; }
+#adjustModes { flex: 1; }
+#adjustModes button[aria-pressed=true] { color: var(--amber); }
+#adjustModes svg { width: 14px; height: 14px; }
+#adjustModes button { padding-inline: 4px; gap: 4px; font-size: 12px; }
+#adjustModes:has(#ir:not([hidden])) svg { display: none; }
+#adjustModes #ir { flex: .6; }
+#adjustModes #scan.active::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--amber); }
+#scanLine label { cursor: pointer; gap: 7px; font-weight: 600; }
+#patternControls { gap: 4px; }
+#newPattern { padding: 2px; font-size: 12px; color: var(--amber); gap: 4px; }
+#newPattern svg { width: 14px; height: 14px; }
+#scanSeed { font: 12px var(--mono); padding: 3px; width: 42px; text-align: center; border-color: transparent; }
+#scanPresets { margin-block: 8px; }
+#scanPresets button { font-size: 12px; padding: 5px 4px; }
+#scanPresets button[aria-pressed=true] { color: var(--amber); }
+#scanSliders .slider + .slider { margin-top: 6px; }
+#scanPanel:has(#scanEnabled:not(:checked)) #scanSliders { opacity: .72; }
+#scanHelp { color: var(--muted); font-size: 12px; margin-top: 7px; }
+#scanHelp button { color: var(--amber); padding: 0; border: 0; font-size: inherit; }
+#scanHelp button:hover { text-decoration: underline; }
+@media (max-width: 1370px) {
+  #adjustHead { gap: 6px; }
+  #adjustModes svg, #reset svg { display: none; }
+}
+@media (min-width: 801px) and (max-height: 1110px) {
+  #scanSliders .slider { display: grid; grid-template-columns: 75px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  #scanSliders .slider > .row { display: contents; }
+  #scanSliders .value { order: 1; }
+  #scanSliders input[type=number] { width: 42px; }
+}
+@media (min-width: 801px) and (max-height: 825px) {
+  #scanPresets { margin-block: 5px; }
+  #scanSliders .slider + .slider { margin-top: 4px; }
+  #scanHelp { margin-top: 4px; }
+}
+#irTools { margin-bottom: 6px; }
+#irTools button { font-size: 12px; padding: 3px 9px; }
+#irPicker[aria-pressed=true] { color: var(--amber); border-color: var(--amber); }
+#irPicker svg { width: 14px; height: 14px; }
+#irNote { font-size: 12px; color: var(--muted); min-height: 20px; margin-bottom: 10px; }
+#ir_balanceSlider { --bar: linear-gradient(90deg,#d74c4a,#f18c54,#f6da69); background-size: 100% 3px; }
+#adjustHead { margin-bottom: 12px; }
+#reset { padding-inline: 0; }
+#detailControls { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 13px; flex-wrap: wrap; gap: 8px; }
+#detailControls label { font-size: 12px; white-space: nowrap; gap: 7px; cursor: pointer; }
+#strengthSlider {
+  /* The 12 px thumb travels between the centers of the four labels. */
+  width: calc(100% - 20px); margin-inline: 10px;
+  --mark: linear-gradient(90deg, transparent calc(100% / 3 - 1px), var(--amber) 0 calc(100% / 3 + 1px),
+    transparent 0 calc(200% / 3 - 1px), #aaa99d 0 calc(200% / 3 + 1px), transparent 0);
+  background: var(--mark) center / calc(100% - 12px) 9px no-repeat,
+    var(--bar) center / calc(100% - 12px) 2px no-repeat;
+}
+#strengthScale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 0; margin-inline: 16px; }
+#strengthScale button { justify-self: start; transform: translateX(-50%); border: 0; padding: 0 2px; font-size: 11px; }
+#strengthScale button[aria-pressed=true] { color: var(--amber); }
+#strengthScale button:enabled:hover { text-decoration: underline; }
+#autoLine,#whiteBalance { font-size: 12px; color: var(--muted); min-height: 20px; margin-bottom: 10px; }
+#wbReset { padding: 0 2px; color: var(--amber); }
+#wbReset:disabled { color: var(--muted); }
+#temperatureSlider { --bar: linear-gradient(90deg,#599df8,#d9e1de 41%,#ffc368 78%,#f09653); }
+#temperatureSlider:disabled { opacity: .45; }
+#temperatureSlider.waiting { visibility: hidden; }
+#tintSlider { --bar: linear-gradient(90deg,#67c37d,#d0cac7,#d77caf); }
+#saturationSlider { --bar: linear-gradient(90deg,#555650,#a3a6a2 43%,#79b8d8 65%,#e098a4 83%,#f9b557); }
+#colorPanel input[type=range] { background-size: 100% 3px; }
+#autoLine label,#grainLabel { gap: 7px; cursor: pointer; }
+input[type=checkbox] { accent-color: var(--amber); margin: 0; width: 14px; height: 14px; cursor: pointer; }
+.slider:has(#grainEnabled:not(:checked)) :is(.value, input[type=range]) { opacity: .5; }
+.slider + .slider { margin-top: 11px; }
+.slider label { font-size: 13px; }
+.slider input[type=number] { width: 60px; height: 25px; border: 1px solid transparent; padding: 2px 6px; text-align: right; appearance: textfield; font: 12px var(--mono); }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.slider .unit { color: var(--muted); font: 11px var(--mono); width: 15px; }
+.slider .value { gap: 6px; }
+input[type=range] {
+  --bar: linear-gradient(90deg, #51524e 0 var(--start), var(--amber) var(--start) var(--end), #51524e var(--end) 100%);
+  width: 100%; margin: 2px 0 0; height: 18px; background: var(--bar) center/100% 2px no-repeat;
+  display: block; appearance: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb { appearance: none; border-radius: 50%; background: #e7e6e0; width: 12px; height: 12px; box-shadow: 0 1px 3px #0009; }
+input[type=range]::-moz-range-thumb { border-radius: 50%; background: #e7e6e0; border: 0; width: 12px; height: 12px; }
+input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber); }
+#format { margin: 13px 0 8px; }
+#fileInfo { flex-wrap: wrap; gap: 3px 8px; font-size: 12px; }
+#edgeLine { margin-top: 17px; }
+#edge,#custom { font-size: 13px; padding: 5px 7px; width: 132px; }
+#customLine, #qualityControl { margin-top: 10px; }
+#resolution { text-align: right; color: var(--muted); }
+#saveArea { margin-top: auto; position: sticky; bottom: 0; background: var(--surface); padding: 14px 22px 18px; }
+#save { width: 100%; padding: 10px; }
+#notice { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: 70px; width: max-content; max-width: 90%; background: #252623; padding: 13px 12px 13px 18px; border: 1px solid #50514b; border-left: 3px solid var(--amber); border-radius: 5px; box-shadow: 0 4px 20px #0006; font-size: 13px; overflow-wrap: anywhere; white-space: pre-line; }
+#notice.error { border-left-color: #f07964; }
+#message { min-width: 0; max-height: 28vh; overflow: auto; }
+#dismiss { font-size: 18px; }
+@media(min-width: 801px) and (max-height: 1020px) {
+  section { padding-block: 14px; }
+  #histogram { height: 68px; margin-top: 12px; }
+  #sourceMode,#adjustHead,#autoLine,#whiteBalance,#irNote { margin-bottom: 8px; }
+  #detailControls { margin-top: 10px; padding-top: 10px; }
+  .slider + .slider { margin-top: 8px; }
+  #edgeLine { margin-top: 12px; }
+  #saveArea { padding-block: 10px 12px; }
+  #sourceMode button { padding-block: 3px; }
+  aside:has(#sourceMode:not([hidden])) #export {
+    display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center;
+  }
+  aside:has(#sourceMode:not([hidden])) #format { margin: 0; }
+  #export > .row, #qualityControl { grid-column: 1 / -1; }
+  aside:has(#sourceMode:not([hidden])) #fileInfo { margin-top: 6px; }
+}
+@media(min-width: 801px) and (max-height: 895px) {
+  section { padding: 10px 19px; }
+  #histogram { height: 55px; margin-top: 10px; }
+  .slider + .slider { margin-top: 5px; }
+  #look,#grainControl { margin-top: 6px; }
+  #sourceMode,#adjustHead,#autoLine,#whiteBalance,#irNote { margin-bottom: 6px; }
+  #detailControls { margin-top: 7px; padding-top: 8px; }
+  #format { margin: 10px 0 6px; }
+  #saveArea { padding: 8px 19px 10px; }
+}
+@media(min-width: 801px) and (max-height: 825px) {
+  section { padding-block: 8px; }
+  #histogram { height: 42px; margin-top: 7px; }
+  #saveArea { padding-block: 7px; }
+  #edgeLine { margin-top: 8px; }
+  input[type=range] { height: 16px; margin-top: 0; }
+  .slider input[type=number] { height: 23px; }
+  #format { margin-top: 6px; }
+  #adjustHead,#autoLine,#whiteBalance,#irNote { margin-bottom: 4px; }
+}
+@media(min-width: 801px) and (max-height: 750px) {
+  header { padding-block: 7px; }
+  section { padding-block: 6px; }
+  #saveArea { padding-block: 5px; }
+  #irTools { margin-bottom: 3px; }
+  aside:has(#sourceMode:not([hidden])) #histogram { height: 36px; }
+}
+@media(max-width: 800px) {
+  body { display: block; height: auto; }
+  header { padding: 10px 12px; flex-wrap: wrap; gap: 10px; }
+  #files { order: 3; max-width: 100%; justify-content: center; width: 100%; }
+  #photoList { max-width: calc(100% - 65px); }
+  #files:not([hidden]) + #open { margin-left: auto; }
+  main { display: block; }
+  #workspace { height: 60dvh; min-height: 360px; }
+  #toolbar { padding: 8px 12px; }
+  #meta { font-size: 11px; }
+  #views { margin: auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  #saveArea { position: static; }
+  #histogram { height: 60px; }
+  #strengthScale button { min-height: 28px; min-width: 44px; }
+  #strengthSlider { height: 24px; }
+}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v2M3 19l3-9h16l-3 10H4z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+<header>
+  <h1 class="row"><svg id="mark" viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg>Digital Film</h1>
+  <div id="files" class="row" hidden>
+    <button class="plain" id="prev" aria-label="Previous photo"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
+    <select id="photoList" aria-label="Current photo"></select>
+    <button class="plain" id="next" aria-label="Next photo"><svg><use href="#arrow"/></svg></button>
+  </div>
+  <button id="open"><svg><use href="#folder"/></svg>Open photo</button>
+</header>
+<main>
+  <div id="workspace">
+    <div id="stage">
+      <div id="empty" hidden>
+        <svg class="negative" viewBox="0 0 72 56" aria-hidden="true">
+          <rect x="4" y="6" width="64" height="44" rx="3"/>
+          <path d="M4 14h64M4 42h64M12 10h48M12 46h48" stroke-dasharray="4 7"/>
+          <path d="M14 42V14m44 0v28M14 37l15-14 12 12 6-5 11 9"/><circle cx="45" cy="22" r="3.5" stroke="#f4bf62"/>
+        </svg>
+        <h2>Drop a photo here</h2>
+        <p class="muted">Fujifilm RAF, TIFF, JPEG or PNG</p>
+        <button class="primary" id="emptyOpen"><svg><use href="#folder"/></svg>Open photo</button>
+      </div>
+      <img id="frame" draggable="false" alt="Developed preview" hidden>
+      <div id="irTarget" hidden></div>
+      <div id="irPickHint" role="status" hidden>Pick a sunlit gray or white patch. Avoid foliage for red leaves. Press Esc to cancel.</div>
+      <div id="originalFlag" hidden>Before</div>
+      <div id="progress" role="status" hidden></div>
+    </div>
+    <div id="toolbar" class="row spread">
+      <div id="meta" class="mono"><span id="camera"></span><span id="size"></span><span id="iso"></span></div>
+      <fieldset id="views" class="row" disabled>
+        <button id="before" aria-pressed="false" title="Bypass the film and both grain layers while keeping light, color and detail edits (backslash)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 2v20"/><path d="M13 7h6v10h-6" fill="currentColor" stroke="none"/></svg>Before
+        </button>
+        <div class="segment" role="group" aria-label="Preview resolution">
+          <button id="fast" aria-pressed="true" title="Quick preview up to 800 px">Fast</button>
+          <button id="fit" aria-pressed="false" title="Detailed preview up to 1,600 px">Fit</button>
+          <button id="detail" aria-pressed="false" title="Inspect grain at output resolution. Drag to pan.">100%</button>
+        </div>
+      </fieldset>
+    </div>
+    <div id="notice" class="row spread" role="status" hidden>
+      <span id="message"></span>
+      <button id="folderButton" hidden>Open folder</button>
+      <button class="plain" id="dismiss" aria-label="Dismiss">×</button>
+    </div>
+    <div id="drop">Drop to develop</div>
+  </div>
+  <aside>
+    <section>
+      <fieldset id="sourceMode" class="segment" aria-label="RAW processing mode" hidden disabled>
+        <button id="standard" aria-pressed="true" title="Use standard visible-light processing">Standard</button>
+        <button id="infrared" aria-pressed="false" title="Use with a 590 nm infrared-converted camera">590 nm IR</button>
+      </fieldset>
+      <div id="stock" class="row">
+        <div id="box" aria-hidden="true"></div>
+        <div id="stockChoice">
+          <select id="stockName" aria-label="Film stock" aria-describedby="stockDescription" disabled></select>
+          <p id="stockDescription" class="muted"></p>
+          <select id="irFilter" aria-label="Aerochrome look" title="Choose a reference look or simulated filter for the X-E1. No extra lens filter needed." hidden disabled>
+            <optgroup label="Simulated filters">
+              <option value="16">Orange 16 · Balanced</option>
+              <option value="15">Yellow 15 · Magenta</option>
+              <option value="21">Orange 21 · Scarlet</option>
+            </optgroup>
+            <optgroup label="Personal references">
+              <option value="river">River · Film scan</option>
+              <option value="garden">Garden · Teal sky</option>
+            </optgroup>
+            <option value="classic">Previous X-E1 look</option>
+          </select>
+          <button class="plain" id="variation" aria-label="New variation" aria-describedby="variationCount" title="Cycle through 12 Revolog Kolor light washes" hidden disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6m6 0a8.5 8.5 0 1 0 0 5"/></svg>
+            New variation <span id="variationCount" aria-live="polite"></span>
+          </button>
+        </div>
+        <button id="compare" aria-label="Compare stocks" aria-haspopup="dialog" title="Compare all film stocks" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        </button>
+      </div>
+      <canvas id="histogram" width="512" height="120" aria-label="RGB histogram of the visible preview" title="RGB histogram of the visible preview" hidden></canvas>
+      <fieldset id="filmControls" aria-label="Film controls" disabled>
+        <div id="look"></div>
+        <div id="strengthScale" role="group" aria-label="Film strength presets">
+          <button class="plain" data-percent="0" title="0% · Bypass the stock and its grain. Scan grain stays independent.">Clean</button>
+          <button class="plain" data-percent="100" title="100% · Standard film stock">Stock</button>
+          <button class="plain" data-percent="200" title="200% · Creative rendering">Creative</button>
+          <button class="plain" data-percent="300" title="300% · Bold rendering">Bold</button>
+        </div>
+        <div id="grainControl"></div>
+      </fieldset>
+    </section>
+    <section>
+      <fieldset id="adjust" disabled>
+        <div class="row spread" id="adjustHead">
+          <div class="segment" id="adjustModes" role="group" aria-label="Adjustments">
+            <button id="light" aria-pressed="true" aria-controls="lightPanel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Light
+            </button>
+            <button id="color" aria-pressed="false" aria-controls="colorPanel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"/><circle cx="8" cy="15.5" r="6"/><circle cx="16" cy="15.5" r="6"/></svg>Color
+            </button>
+            <button id="ir" aria-pressed="false" aria-controls="irPanel" title="Adjust infrared separation, exposure and color balance" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h4c3 0 2-8 5-8s1 16 4 16 2-8 5-8h4"/></svg>IR
+            </button>
+            <button id="scan" aria-pressed="false" aria-controls="scanPanel" title="Add a separate layer of scan grain">
+              <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none">
+                <circle cx="5" cy="5" r="1.5"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="1.5"/>
+                <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2.8"/><circle cx="19" cy="12" r="2"/>
+                <circle cx="5" cy="19" r="1.5"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="1.5"/>
+              </svg>Grain
+            </button>
+          </div>
+          <button class="plain" id="reset" title="Reset this photo’s adjustments and retain its film stock"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset all</button>
+        </div>
+        <div id="lightPanel">
+          <div class="row spread" id="autoLine"><label class="row"><input id="auto" type="checkbox" checked>Auto exposure</label><span class="mono" id="meter"></span></div>
+          <div id="sliders"></div>
+        </div>
+        <div id="colorPanel" hidden>
+          <div class="row spread" id="whiteBalance">
+            <span id="balanceLabel">White balance</span>
+            <button id="wbReset" class="plain" title="Restore temperature and tint">As shot</button>
+          </div>
+          <div id="colorSliders"></div>
+        </div>
+        <div id="irPanel" hidden>
+          <div id="irTools" class="row spread">
+            <button id="irPicker" aria-pressed="false" title="Pick a sunlit gray or white patch. Avoid foliage to keep a red foliage look. Use arrows and Enter or click the photo.">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4-4a3 3 0 0 1 4 4l-4 4m-7-6 9 9m-3-2L7 21l-5 1 1-5L13 7"/></svg>
+              <span id="irPickerText">Pick neutral</span>
+            </button>
+            <button id="irAuto" title="Clear the sample and restore automatic infrared balance">Auto</button>
+          </div>
+          <p id="irNote" role="status"></p>
+          <div id="irSliders"></div>
+        </div>
+        <div id="scanPanel" hidden>
+          <div class="row spread" id="scanLine">
+            <label class="row" title="Add texture after developing the image. Stock grain has its own switch."><input id="scanEnabled" type="checkbox">Scan grain</label>
+            <div class="row" id="patternControls">
+              <button id="newPattern" class="plain" title="Change the grain pattern without changing its settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c5 0 7-12 12-12h3m-3-3 3 3-3 3"/></svg>New pattern
+              </button>
+              <input id="scanSeed" type="number" min="0" max="9999" step="1" value="0" aria-label="Grain pattern number" title="Use the same number to repeat a pattern on this photo">
+            </div>
+          </div>
+          <div id="scanPresets" class="segment" role="group" aria-label="Scan grain presets">
+            <button data-preset="fine" aria-pressed="false" title="Add a fine, subtle texture">Fine</button>
+            <button data-preset="aerochrome" aria-pressed="false" title="Use texture inspired by the Aerochrome river scan">Aerochrome</button>
+            <button data-preset="coarse" aria-pressed="false" title="Add larger, rougher grain">Coarse</button>
+          </div>
+          <div id="scanSliders"></div>
+          <p id="scanHelp"><button class="plain" id="scanInspect" title="Inspect grain at export resolution">100%</button> for grain detail · <button class="plain" id="scanFit">Fit</button> for the full frame</p>
+        </div>
+        <div id="detailControls" class="row spread">
+          <label class="row" title="Sharpen fine edges before applying film grain"><input id="sharpen" type="checkbox">Sharpening</label>
+          <label class="row" title="Reduce camera noise while preserving simulated grain"><input id="denoise" type="checkbox">Noise reduction</label>
+        </div>
+      </fieldset>
+    </section>
+    <section>
+      <fieldset id="export">
+        <h2>Export</h2>
+        <div id="format" class="segment">
+          <button id="tiff" aria-pressed="true">TIFF</button>
+          <button id="jpeg" aria-pressed="false">JPEG</button>
+        </div>
+        <div id="fileInfo" class="row spread muted">
+          <p id="profile">16-bit · ProPhoto RGB</p>
+          <p id="resolution" class="mono"></p>
+        </div>
+        <div id="edgeLine" class="row spread">
+          <label for="edge">Long edge</label>
+          <select id="edge">
+            <option value="0">Full size</option>
+            <option value="6000">6,000 px</option>
+            <option value="4096">4,096 px</option>
+            <option value="3000">3,000 px</option>
+            <option value="2048">2,048 px</option>
+            <option value="1200">1,200 px</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <div id="customLine" class="row spread" hidden><label for="custom">Pixels</label><input type="number" id="custom" min="320" max="12000" step="1" required value="2400"></div>
+        <div id="qualityControl" hidden></div>
+      </fieldset>
+    </section>
+    <div id="saveArea"><button class="primary" id="save" disabled>
+      <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5"/></svg><span id="saveLabel">Export TIFF</span>
+    </button></div>
+  </aside>
+</main>
+<dialog id="comparison" aria-labelledby="compareTitle" aria-describedby="compareStrength">
+  <div class="row" id="compareHead">
+    <h2 id="compareTitle">Compare film stocks</h2>
+    <span id="compareStrength"></span>
+    <div class="segment" id="stockFilters" role="group" aria-label="Filter film stocks">
+      <button data-filter="all" aria-controls="contactSheet">All<span></span></button>
+      <button data-filter="experimental" aria-controls="contactSheet">Experimental<span></span></button>
+      <button data-filter="color" aria-controls="contactSheet">Color<span></span></button>
+      <button data-filter="mono" aria-controls="contactSheet">B&amp;W<span></span></button>
+    </div>
+    <button class="plain" id="closeCompare" aria-label="Close comparison" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+  </div>
+  <div id="contactSheet"></div>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const favicon = document.createElement('link');
+favicon.rel = 'icon';
+favicon.href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString($('mark')));
+document.head.appendChild(favicon);
+if (location.hash === '#desktop') {
+  // Keep a connection open while the editor is alive, including while minimized.
+  let session;
+  addEventListener('pageshow', () => { session = new EventSource('window'); });
+  addEventListener('pagehide', () => session?.close());
+}
+const frame = $('frame');
+const defaults = {
+  strength:1, grain:1, grainEnabled:true, variation:1,
+  scan_enabled:false, scan_amount:100, scan_size:100, scan_roughness:50, scan_color:20, scan_seed:0,
+  auto:true, exposure:0, shadows:0, highlights:0,
+  saturation:0, sharpen:null, denoise:null,
+  ir_separation:100, ir_gain:0, ir_balance:0, ir_x:null, ir_y:null
+};
+// The camera's white balance and an infrared rendering's final color are independent.
+function newEdit(infrared = false, standardStock = 'portra400', irStock = 'ir590aero') {
+  return {...defaults, infrared,
+    standard:{stock:standardStock, temperature:null, tint:0},
+    ir:{stock:irStock, temperature:null, tint:0, ir_filter:'16'}};
+}
+function currentProfile() { return edit.infrared ? edit.ir : edit.standard; }
+function availableStocks() {
+  return Array.from(stocks.values()).filter(stock => Boolean(stock.infrared) === edit.infrared);
+}
+const adjustments = new Map();
+const stocks = new Map();
+let photo = null;
+let rawFile = false, xe1 = false, asShot = null;
+let fileIds = [];
+let edit = newEdit();
+let overview = 'fast', view = overview, before = false, x = .5, y = .5;
+let format = 'tiff', quality = 95;
+let output = [0,0], lastURL, busy = false, renderActive = false;
+let renderVersion = 0, queued = false, debounceTimer, progressTimer;
+let lastDimensions = [0,0];
+
+function notify(text, isError = false, folder = null) {
+  $('message').textContent = text;
+  $('folderButton').hidden = !folder;
+  $('folderButton').onclick = () => request('folder', {id:folder}).catch(error => notify(error.message, true));
+  $('notice').classList.toggle('error', isError);
+  $('notice').hidden = false;
+}
+$('dismiss').onclick = () => $('notice').hidden = true;
+
+async function request(route, data, file, signal) {
+  const options = file ? {
+    method: 'POST', body: file, headers: {'X-Filename': encodeURIComponent(file.name)}
+  } : data ? {
+    method: 'POST', body: JSON.stringify(data), headers: {'Content-Type': 'application/json'}
+  } : {};
+  const response = await fetch(route, {...options, signal, cache:'no-store'});
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error || 'The local developer could not complete this request.');
+  }
+  return route === 'preview' ? response : response.json();
+}
+
+function showProgress(label) {
+  clearTimeout(progressTimer);
+  $('progress').hidden = !label;
+  $('progress').textContent = label;
+}
+
+function enableControls() {
+  const unavailable = busy || photo === null;
+  $('open').disabled = $('emptyOpen').disabled = $('photoList').disabled = busy;
+  $('stockName').disabled = busy || !stocks.size;
+  $('irFilter').disabled = unavailable;
+  $('sourceMode').disabled = unavailable || !rawFile;
+  $('variation').disabled = unavailable;
+  $('irPicker').disabled = unavailable || frame.hidden;
+  $('compare').disabled = unavailable || frame.hidden || !stocks.size;
+  const list = $('photoList');
+  $('prev').disabled = busy || list.selectedIndex <= 0;
+  $('next').disabled = busy || list.selectedIndex === list.length - 1;
+  $('views').disabled = $('adjust').disabled = $('filmControls').disabled = unavailable;
+  $('export').disabled = busy;
+  $('save').disabled = unavailable || frame.hidden;
+}
+
+function drawHistogram(image) {
+  const canvas = $('histogram');
+  canvas.hidden = false;
+  const small = document.createElement('canvas');
+  const scale = Math.min(1, 540 / Math.max(image.naturalWidth, image.naturalHeight));
+  small.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  small.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const ctx = small.getContext('2d');
+  ctx.drawImage(image,0,0,small.width,small.height);
+  const pixels = ctx.getImageData(0,0,small.width,small.height).data;
+  const channels = Array.from({length:3}, () => new Uint32Array(256));
+  for (let i = 0; i < pixels.length; i += 4) {
+    channels[0][pixels[i]]++;
+    channels[1][pixels[i+1]]++;
+    channels[2][pixels[i+2]]++;
+  }
+  const peak = Math.max(1, ...channels.map(c => Math.max(...c.subarray(2,254))));
+  const plot = canvas.getContext('2d');
+  plot.clearRect(0,0,512,120);
+  plot.globalCompositeOperation = 'lighter';
+  channels.forEach((channel, index) => {
+    plot.fillStyle = ['#ad423a','#299365','#3250ba'][index];
+    plot.beginPath();
+    plot.moveTo(0,120);
+    for (let j = 0; j < 256; j++) {
+      plot.lineTo(2*j+1, 120 - 112 * Math.sqrt(channel[j] / peak));
+    }
+    plot.lineTo(512,120);
+    plot.fill();
+  });
+}
+
+function options() {
+  const edge = $('edge').value === 'custom' ? $('custom').valueAsNumber : Number($('edge').value);
+  const density = window.devicePixelRatio || 1;
+  const {grainEnabled, infrared, standard, ir, ...settings} = edit;
+  Object.assign(settings, infrared ? ir : standard);
+  if (!infrared) settings.ir_x = settings.ir_y = null;
+  if (!grainEnabled) settings.grain = 0;
+  settings.sharpen ??= rawFile;
+  settings.denoise ??= rawFile;
+  return {
+    id: photo, ...settings, edge, format, quality, before, view, x, y,
+    detailWidth: Math.max(1,Math.min(1600, Math.floor($('stage').clientWidth * density))),
+    detailHeight: Math.max(1,Math.min(1200, Math.floor($('stage').clientHeight * density)))
+  };
+}
+
+function edgeValid() {
+  return $('edge').value !== 'custom' || $('custom').reportValidity();
+}
+function dimensions(value) {
+  return value.replace(/\s*x\s*/i, ' × ');
+}
+function ev(value) {
+  return (value > 0 ? '+' : '') + value.toFixed(2) + ' EV';
+}
+function displayPreview(image, url, headers, settings) {
+  const kelvin = Number(headers.get('X-As-Shot'));
+  const baselineK = edit.infrared ? asShot : kelvin >= 2000 && kelvin <= 12000 ? kelvin : null;
+  if (edit.infrared) $('irNote').textContent = headers.get('X-IR-Note') || 'Automatic infrared balance';
+  const raw = headers.has('X-Raw') ? headers.get('X-Raw') === '1' : rawFile;
+  if (asShot !== baselineK || rawFile !== raw) {
+    asShot = baselineK;
+    rawFile = raw;
+    syncSourceControls();
+    refreshTemperature();
+  }
+  frame.src = url;
+  frame.classList.toggle('detail', settings.view === 'detail');
+  frame.style.setProperty('--aspect', image.naturalWidth / image.naturalHeight);
+  const density = window.devicePixelRatio || 1;
+  frame.style.width = settings.view === 'detail' ? image.naturalWidth / density + 'px' : '';
+  frame.style.height = settings.view === 'detail' ? image.naturalHeight / density + 'px' : '';
+  frame.title = settings.view === 'detail' ? 'Drag to pan · Click to fit' : 'Click to inspect at 100%';
+  if (pickingNeutral) {
+    frame.title = $('irPicker').title;
+    positionTarget();
+  }
+  $('empty').hidden = true;
+  frame.hidden = false;
+  if (lastURL) URL.revokeObjectURL(lastURL);
+  lastURL = url;
+  $('originalFlag').hidden = !settings.before && (settings.strength > 0 && settings.grain > 0 || hasScanGrain(settings));
+  $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
+  $('camera').textContent = headers.get('X-Camera') || '';
+  $('size').textContent = dimensions(headers.get('X-Size') || '');
+  const iso = headers.get('X-ISO');
+  $('iso').textContent = Number(iso) > 0 ? 'ISO ' + iso : '';
+  const result = headers.get('X-Output') || headers.get('X-Size') || '';
+  output = result.split(/\s*x\s*/i).map(Number);
+  $('resolution').textContent = result ? dimensions(result) + ' px' : '';
+  const baseline = headers.get('X-Exposure');
+  $('meter').textContent = settings.auto && baseline && isFinite(Number(baseline)) ? ev(Number(baseline)) : '';
+  lastDimensions = [settings.detailWidth, settings.detailHeight];
+  drawHistogram(image);
+  enableControls();
+}
+
+// Only one render may be in flight. Requests arriving mid-render replace the queued settings.
+async function render() {
+  if (!queued || renderActive || busy || photo === null || !edgeValid()) return;
+  queued = false;
+  renderActive = true;
+  const version = renderVersion;
+  const settings = options();
+  let url;
+  clearTimeout(progressTimer);
+  progressTimer = setTimeout(() => showProgress(frame.hidden ? 'Developing photo…' : 'Updating preview…'), 220);
+  try {
+    const response = await request('preview', settings);
+    if (version !== renderVersion) return;
+    const image = new Image();
+    url = URL.createObjectURL(await response.blob());
+    image.src = url;
+    await image.decode();
+    if (version !== renderVersion) return;
+    displayPreview(image, url, response.headers, settings);
+  } catch (error) {
+    if (version === renderVersion) {
+      notify(error.message, true);
+      if (frame.hidden) $('empty').hidden = false;
+    }
+  } finally {
+    if (url && url !== lastURL) URL.revokeObjectURL(url);
+    renderActive = false;
+    if (!busy) showProgress('');
+    if (queued) render();
+  }
+}
+function schedule(delay = 110) {
+  renderVersion++;
+  clearTimeout(debounceTimer);
+  queued = false;
+  if (photo === null) return;
+  debounceTimer = setTimeout(() => { queued = true; render(); }, delay);
+}
+
+const refreshSliders = [];
+function slider(parent, key, name, min, max, step, initial, unit, digits, help = '') {
+  const container = document.createElement('div');
+  container.className = 'slider';
+  const id = key + 'Slider';
+  container.innerHTML = '<div class="row spread"><label for="' + id + '">' + name +
+    '</label><div class="row value"><input type="number" aria-label="' + name + ' value">' +
+    '<span class="unit">' + unit + '</span></div></div><input type="range" id="' + id + '">';
+  parent.append(container);
+  const [number, range] = container.querySelectorAll('input');
+  if (key === 'grain') {
+    range.setAttribute('aria-label','Stock grain strength');
+    const label = container.querySelector('label');
+    label.id = 'grainLabel';
+    label.className = 'row';
+    label.htmlFor = 'grainEnabled';
+    label.title = 'Toggle the stock’s emulsion texture. Open Grain for the separate scan layer.';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.id = 'grainEnabled';
+    checkbox.onchange = () => {
+      edit.grainEnabled = checkbox.checked;
+      if (checkbox.checked && edit.grain === 0) {
+        edit.grain = defaults.grain;
+        update();
+      }
+      setView(view, false);
+    };
+    label.prepend(checkbox);
+  }
+  for (const input of [range, number]) { input.min = min; input.max = max; input.step = step; }
+  range.title = 'Double-click to reset ' + name.toLowerCase();
+  if (help) {
+    number.title = container.querySelector('label').title = help;
+    range.title = help + ' · Double-click to reset';
+    range.setAttribute('aria-description', help);
+  }
+  if (key === 'strength') {
+    number.title = '0% Clean · 100% Stock · 200% Creative · 300% Bold · Scan grain stays independent';
+    range.title = number.title + ' · Double-click to reset to 100%';
+    for (const preset of $('strengthScale').children) {
+      preset.setAttribute('aria-label', preset.textContent + ' ' + preset.dataset.percent + '%');
+      preset.onclick = () => apply(Number(preset.dataset.percent));
+      preset.onkeydown = event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.stopPropagation();
+        event.preventDefault();
+        const next = event.key === 'ArrowLeft' ? preset.previousElementSibling : preset.nextElementSibling;
+        next?.focus();
+      };
+    }
+  }
+  const multiplier = key === 'grain' || key === 'strength' ? 100 : 1;
+  const whiteBalance = key === 'temperature' || key === 'tint';
+  function read() {
+    if (key === 'temperature') return currentProfile().temperature ?? (edit.infrared ? 6500 : asShot);
+    if (key === 'tint') return currentProfile().tint;
+    return key === 'quality' ? quality : edit[key] * multiplier;
+  }
+  function update() {
+    const current = read();
+    if (key === 'temperature') {
+      range.disabled = number.disabled = current === null;
+      range.classList.toggle('waiting', current === null);
+      if (current === null) {
+        number.value = '';
+        number.placeholder = '—';
+        return;
+      }
+      const suffix = !edit.infrared && rawFile && currentProfile().temperature === null ? ' as shot' : '';
+      range.setAttribute('aria-valuetext', current + ' K' + suffix);
+      const reference = edit.infrared ? 'Final infrared color · Neutral at 6500 K' :
+        rawFile ? 'Estimated as shot ≈ ' + asShot + ' K' : 'Rendered RGB reference · 6500 K';
+      range.title = number.title = reference + ' · Lower for cooler, higher for warmer';
+      range.title += ' · Double-click to reset';
+    }
+    if (key === 'tint') {
+      range.title = (edit.infrared ? 'Final infrared color · ' : '') + 'Green to magenta · Double-click to reset';
+      const tint = current < 0 ? 'green' : 'magenta';
+      range.setAttribute('aria-valuetext', current === 0 ? 'Neutral' : Math.abs(current) + ' ' + tint);
+    }
+    if (key === 'ir_balance') {
+      range.setAttribute('aria-valuetext', current === 0 ? 'Balanced' :
+        Math.abs(current) + (current < 0 ? ' toward ' + (range.dataset.low || 'red') :
+          ' toward ' + (range.dataset.high || 'yellow')));
+    }
+    if (key === 'ir_separation' || key === 'ir_gain' || key.startsWith('scan_')) range.setAttribute('aria-valuetext', current + ' ' + unit);
+    range.value = current;
+    number.value = current.toFixed(digits);
+    const origin = key === 'strength' || key === 'ir_separation' ? initial : Math.max(min, 0);
+    if (key === 'strength') {
+      let text = range.value + '%';
+      for (const preset of $('strengthScale').children) {
+        const active = range.value === preset.dataset.percent;
+        preset.setAttribute('aria-pressed', active);
+        if (active) text += ' ' + preset.textContent;
+      }
+      range.setAttribute('aria-valuetext', text);
+    }
+    const percent = value => (value - min) / (max - min) * 100 + '%';
+    range.style.setProperty('--start',percent(Math.min(origin,current)));
+    range.style.setProperty('--end',percent(Math.max(origin,current)));
+  }
+  function apply(value) {
+    if (value !== null) range.value = value;
+    if (key === 'quality') quality = range.valueAsNumber;
+    else {
+      const target = whiteBalance ? currentProfile() : edit;
+      target[key] = value === null ? null : range.valueAsNumber / multiplier;
+      if (whiteBalance) syncWhiteBalance();
+      if (key === 'grain') $('grainEnabled').checked = edit.grainEnabled = edit.grain > 0;
+      if (key.startsWith('scan_')) {
+        edit.scan_enabled = edit.scan_amount > 0;
+        syncScanGrain();
+      }
+      if (before && (key === 'grain' || key === 'strength' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
+      else schedule();
+    }
+    update();
+  }
+  range.oninput = () => apply(range.valueAsNumber);
+  number.onchange = () => Number.isFinite(number.valueAsNumber) ? apply(number.valueAsNumber) : update();
+  number.onkeydown = e => { if (e.key === 'Enter') number.blur(); };
+  range.ondblclick = () => apply(initial);
+  refreshSliders.push(update);
+  update();
+  return update;
+}
+slider($('look'),'strength','Film strength',0,300,5,100,'%',0);
+slider($('grainControl'),'grain','Stock grain',0,200,5,100,'%',0);
+const scanPresets = {
+  fine: {scan_amount:60, scan_size:70, scan_roughness:30, scan_color:10},
+  aerochrome: {scan_amount:defaults.scan_amount, scan_size:defaults.scan_size,
+               scan_roughness:defaults.scan_roughness, scan_color:defaults.scan_color},
+  coarse: {scan_amount:125, scan_size:155, scan_roughness:65, scan_color:25}
+};
+const scanSliders = [
+  slider($('scanSliders'),'scan_amount','Amount',0,200,1,defaults.scan_amount,'%',0,'Set the strength of the scan grain independently of film strength'),
+  slider($('scanSliders'),'scan_size','Size',40,250,1,defaults.scan_size,'%',0,'Move right for larger grain'),
+  slider($('scanSliders'),'scan_roughness','Roughness',0,100,1,defaults.scan_roughness,'%',0,'Move right for a more uneven grain texture'),
+  slider($('scanSliders'),'scan_color','Color grain',0,100,1,defaults.scan_color,'%',0,'Move right for more color variation. Monochrome images keep neutral grain.')
+];
+function hasScanGrain(settings) {
+  return settings.scan_enabled && settings.scan_amount > 0;
+}
+function syncScanGrain() {
+  const on = hasScanGrain(edit);
+  $('scan').classList.toggle('active',on);
+  $('scan').title = on ? 'Scan grain on · ' + edit.scan_amount + '%' : 'Add a separate layer of scan grain';
+  $('scanEnabled').checked = on;
+  $('scanSeed').value = edit.scan_seed;
+  for (const button of $('scanPresets').children) {
+    const preset = scanPresets[button.dataset.preset];
+    const match = Object.keys(preset).every(key => edit[key] === preset[key]);
+    button.setAttribute('aria-pressed', String(on && match));
+  }
+}
+function applyScanGrain(changes) {
+  Object.assign(edit, {scan_enabled:true}, changes);
+  if (edit.scan_enabled && !edit.scan_amount) edit.scan_amount = defaults.scan_amount;
+  syncScanGrain();
+  scanSliders.forEach(update => update());
+  setView(view, false);
+}
+$('scanEnabled').onchange = e => applyScanGrain({scan_enabled:e.target.checked});
+for (const button of $('scanPresets').children) {
+  button.onclick = () => applyScanGrain(scanPresets[button.dataset.preset]);
+}
+$('newPattern').onclick = () => applyScanGrain({scan_seed:(edit.scan_seed + 1) % 10000});
+$('scanSeed').onchange = e => {
+  const seed = e.target.valueAsNumber;
+  if (!Number.isInteger(seed) || seed < 0 || seed > 9999) e.target.value = edit.scan_seed;
+  else applyScanGrain({scan_seed:seed});
+};
+$('scanSeed').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('scanInspect').onclick = () => setView('detail', false);
+$('scanFit').onclick = () => setView('fit', false);
+slider($('sliders'),'exposure','Exposure',-4,4,.1,0,'EV',1);
+slider($('sliders'),'shadows','Shadows',-2,2,.05,0,'EV',2);
+slider($('sliders'),'highlights','Highlights',-2,2,.05,0,'EV',2);
+const refreshTemperature = slider($('colorSliders'),'temperature','Temperature',2000,12000,50,null,'K',0);
+const refreshTint = slider($('colorSliders'),'tint','Tint',-100,100,1,0,'',0);
+slider($('colorSliders'),'saturation','Saturation',-100,100,1,0,'%',0);
+slider($('irSliders'),'ir_separation','IR separation',0,200,5,100,'%',0,
+  'Control how strongly the infrared and visible colors separate. Start at 100%');
+slider($('irSliders'),'ir_gain','IR exposure',-2,2,.1,0,'EV',1,
+  'Adjust infrared brightness relative to visible light, in stops');
+const refreshIRBalance = slider($('irSliders'),'ir_balance','Red / yellow',-100,100,1,0,'',0,
+  'Move left toward red or right toward yellow');
+slider($('qualityControl'),'quality','Quality',75,100,1,95,'%',0);
+function syncMode() {
+  cancelPicker();
+  $('sourceMode').hidden = !rawFile || !stocks.has('ir590aero');
+  pressed('standard', !edit.infrared);
+  pressed('infrared', edit.infrared);
+  $('ir').hidden = !edit.infrared;
+  $('irNote').textContent = edit.infrared ? 'Balancing the infrared channels…' : '';
+  if (edit.infrared) showPanel('ir');
+  else if (!$('irPanel').hidden) showPanel('light');
+  $('stockName').replaceChildren(...availableStocks().map(stock => {
+    const option = new Option(stock.name, stock.id);
+    option.title = stock.hint || stock.description;
+    return option;
+  }));
+  $('compare').title = edit.infrared ? 'Compare 590 nm infrared stocks' : 'Compare all film stocks';
+  syncEdit();
+}
+function switchMode(infrared) {
+  if (!rawFile || edit.infrared === infrared) return;
+  edit.infrared = infrared;
+  syncMode();
+  setView(view, false);
+}
+$('standard').onclick = () => switchMode(false);
+$('infrared').onclick = () => switchMode(true);
+function syncStock() {
+  const profile = currentProfile();
+  const stock = stocks.get(profile.stock) || availableStocks()[0];
+  if (!stock) return;
+  profile.stock = stock.id;
+  $('stockName').value = stock.id;
+  $('stockName').title = stock.hint ? stock.name + ' — ' + stock.hint : stock.name;
+  $('box').textContent = stock.box;
+  $('box').style.setProperty('--film',stock.color);
+  $('stockDescription').textContent = stock.description;
+  const tintRange = $('ir_balanceSlider');
+  const tintRow = tintRange.closest('.slider');
+  tintRow.hidden = stock.infrared && stock.monochrome;
+  if (stock.infrared && !stock.monochrome) {
+    const tints = {ir590snow:['Lilac','Green','#c494e3','#93d4a4'],
+                   ir590mint:['Teal','Green','#50bbcb','#79e194'],
+                   ir590gold:['Amber','Yellow','#eb8741','#f5dc51'],
+                   ir590violet:['Violet','Pink','#b899f2','#f1accc'],
+                   ir590rose:['Pink','Peach','#ef85b9','#f6b185']};
+    const [low,high,a,b] = tints[stock.id] || ['Red','Yellow','#d74c4a','#f6da69'];
+    const label = low + ' / ' + high.toLowerCase();
+    const help = 'Shift IR-rich foliage toward ' + low.toLowerCase() + ' or ' + high.toLowerCase();
+    tintRow.querySelector('label').textContent = label;
+    const number = tintRow.querySelector('input[type=number]');
+    number.setAttribute('aria-label',label + ' value');
+    number.title = tintRow.querySelector('label').title = help;
+    tintRange.setAttribute('aria-description',help);
+    tintRange.dataset.low = low.toLowerCase();
+    tintRange.dataset.high = high.toLowerCase();
+    tintRange.title = help + ' · Double-click to reset';
+    tintRange.style.setProperty('--bar','linear-gradient(90deg,' + a + ',' + b + ')');
+    refreshIRBalance();
+  }
+  const hasVariations = stock.id === 'revologkolor';
+  const hasFilters = xe1 && stock.id === 'ir590aero';
+  $('stockDescription').hidden = hasVariations || hasFilters;
+  $('irFilter').hidden = !hasFilters;
+  $('irFilter').value = edit.ir.ir_filter;
+  $('variation').hidden = !hasVariations;
+  $('variationCount').textContent = edit.variation + ' / 12';
+}
+function chooseStock(id) {
+  currentProfile().stock = id;
+  syncStock();
+  setView(view, false);
+}
+$('stockName').onchange = event => chooseStock(event.target.value);
+$('irFilter').onchange = event => {
+  edit.ir.ir_filter = event.target.value;
+  setView(view, false);
+};
+$('variation').onclick = () => {
+  edit.variation = edit.variation % 12 + 1;
+  syncStock();
+  setView(view, false);
+};
+
+const comparison = $('comparison');
+const sheet = $('contactSheet');
+const stockFilters = $('stockFilters');
+const matchesFilter = {
+  all: () => true,
+  experimental: stock => stock.experimental,
+  color: stock => !stock.monochrome,
+  mono: stock => stock.monochrome
+};
+let stockFilter = 'all';
+let thumbnailRequest;
+const standardCache = {tiles:new Map()};
+const infraredCache = {tiles:new Map()};
+function clearThumbnails(cache) {
+  for (const url of cache.tiles.values()) URL.revokeObjectURL(url);
+  cache.tiles.clear();
+  cache.signature = null;
+}
+
+function stockSample(stock) {
+  const button = document.createElement('button');
+  button.className = 'sample';
+  button.disabled = true;
+  const hint = stock ? stock.hint : 'Your edits without film or grain';
+  button.title = hint || stock.description;
+  button.setAttribute('aria-description', button.title);
+  button.setAttribute('aria-pressed',stock ? !before && stock.id === currentProfile().stock : before);
+  const image = document.createElement('div');
+  image.className = 'sampleImage';
+  image.textContent = 'Developing…';
+  const label = document.createElement('span');
+  label.className = 'sampleName';
+  label.textContent = stock ? stock.name : 'Before';
+  button.setAttribute('aria-label', label.textContent);
+  button.append(image, label);
+  if ((edit.infrared || stockFilter === 'experimental') && hint) {
+    const note = document.createElement('span');
+    note.className = 'sampleHint';
+    note.textContent = hint;
+    button.append(note);
+  }
+  button.onclick = () => {
+    comparison.close();
+    if (stock) chooseStock(stock.id);
+    else setView(view, true);
+  };
+  sheet.append(button);
+  return {stock, button, image};
+}
+
+for (const button of stockFilters.children) {
+  button.onclick = () => {
+    if (button.dataset.filter === stockFilter) return;
+    stockFilter = button.dataset.filter;
+    showComparison();
+  };
+}
+$('compare').onclick = showComparison;
+async function showComparison() {
+  if (!edgeValid()) return;
+  cancelPicker();
+  thumbnailRequest?.abort();
+  const settings = {...options(), view:'thumb'};
+  const cache = edit.infrared ? infraredCache : standardCache;
+  const thumbnails = cache.tiles;
+  const signature = JSON.stringify([settings.id, settings.auto, settings.exposure,
+    settings.shadows, settings.highlights, settings.grain, settings.strength, settings.variation, settings.edge,
+    hasScanGrain(settings) && [settings.scan_amount, settings.scan_size, settings.scan_roughness, settings.scan_color, settings.scan_seed],
+    settings.temperature, settings.tint, settings.saturation, settings.sharpen, settings.denoise,
+    edit.infrared && [settings.ir_filter, settings.ir_separation, settings.ir_gain, settings.ir_balance, settings.ir_x, settings.ir_y]]);
+  if (cache.signature !== signature) clearThumbnails(cache);
+  cache.signature = signature;
+  sheet.replaceChildren();
+  const allStocks = availableStocks();
+  $('compareTitle').textContent = edit.infrared ? '590 nm infrared' : 'Compare film stocks';
+  stockFilters.hidden = edit.infrared;
+  for (const button of stockFilters.children) {
+    const filter = button.dataset.filter;
+    const count = allStocks.filter(matchesFilter[filter]).length;
+    button.setAttribute('aria-pressed', filter === stockFilter);
+    button.querySelector('span').textContent = count;
+    button.setAttribute('aria-label', button.firstChild.textContent);
+    button.setAttribute('aria-description', count + ' stocks and the Before preview');
+  }
+  comparison.dataset.filter = edit.infrared ? 'infrared' : stockFilter;
+  const visible = edit.infrared ? allStocks : allStocks.filter(matchesFilter[stockFilter]);
+  const samples = [null, ...visible].map(stockSample);
+  const ratio = output[0] / output[1] || 4/3;
+  comparison.style.setProperty('--ratio', ratio);
+  $('compareStrength').textContent = (settings.strength === 0 ? '0% · Film off' : Math.round(settings.strength * 100) + '% strength')
+    + (hasScanGrain(settings) ? ' · Scan grain ' + settings.scan_amount + '%' : '');
+  if (!comparison.open) comparison.showModal();
+  comparison.scrollTop = 0;
+  thumbnailRequest = new AbortController();
+  const signal = thumbnailRequest.signal;
+  // Restore cached tiles first, then develop Before and the current stock.
+  const keyFor = stock => !stock ? 'before' : settings.strength > 0 ? stock.id :
+    hasScanGrain(settings) ? 'scanOnly' : 'before';
+  const priority = ({stock}) => thumbnails.has(keyFor(stock)) ? 0 :
+    !stock ? 1 : stock.id === settings.stock ? 2 : 3;
+  samples.sort((a, b) => priority(a) - priority(b));
+  // The local renderer handles one job at a time. Stop requesting frames
+  // when the viewer changes filters, chooses a stock or dismisses the comparison.
+  for (const {stock, button, image} of samples) {
+    const key = keyFor(stock);
+    try {
+      if (!thumbnails.has(key)) {
+        const data = {...settings, stock: stock?.id ?? settings.stock, before: !stock};
+        const response = await request('preview', data, null, signal);
+        const blob = await response.blob();
+        if (signal.aborted) return;
+        thumbnails.set(key, URL.createObjectURL(blob));
+      }
+      const preview = new Image();
+      preview.src = thumbnails.get(key);
+      preview.alt = '';
+      await preview.decode();
+      if (signal.aborted) return;
+      image.replaceChildren(preview);
+      button.disabled = false;
+    } catch (error) {
+      if (signal.aborted) return;
+      image.textContent = 'Preview unavailable';
+      button.title = error.message;
+    }
+  }
+}
+comparison.onkeydown = event => {
+  const cols = Number(getComputedStyle(comparison).getPropertyValue('--cols'));
+  const step = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-cols, ArrowDown:cols}[event.key];
+  if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  if (stockFilters.contains(event.target) && Math.abs(step) === 1) {
+    const next = step < 0 ? event.target.previousElementSibling : event.target.nextElementSibling;
+    next?.focus();
+    return;
+  }
+  const index = Array.prototype.indexOf.call(sheet.children, event.target);
+  if (index < 0) {
+    (sheet.querySelector('[aria-pressed=true]:enabled') || sheet.querySelector(':enabled'))?.focus();
+    return;
+  }
+  if (step === -cols && index < cols) {
+    (stockFilters.hidden ? $('closeCompare') : stockFilters.querySelector('[aria-pressed=true]')).focus();
+    return;
+  }
+  sheet.children[index + step]?.focus();
+};
+$('closeCompare').onclick = () => comparison.close();
+comparison.onclose = () => {
+  if (comparison.open) return;
+  thumbnailRequest.abort();
+  sheet.replaceChildren();
+};
+comparison.onclick = event => {
+  if (event.target === comparison) comparison.close();
+};
+
+function showPanel(mode) {
+  if (mode !== 'ir') cancelPicker();
+  for (const button of $('adjustModes').children) {
+    $(button.id + 'Panel').hidden = button.id !== mode;
+    pressed(button.id, button.id === mode);
+  }
+}
+for (const button of $('adjustModes').children) button.onclick = () => showPanel(button.id);
+for (const group of [$('sourceMode'), $('adjustModes'), $('scanPresets')]) {
+  group.onkeydown = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.stopPropagation();
+    event.preventDefault();
+    const buttons = Array.from(group.children).filter(button => !button.hidden);
+    const offset = event.key === 'ArrowRight' ? 1 : -1;
+    const next = buttons[(buttons.indexOf(event.target) + buttons.length + offset) % buttons.length];
+    next.focus();
+    next.click();
+  };
+}
+function syncWhiteBalance() {
+  const profile = currentProfile();
+  $('balanceLabel').textContent = edit.infrared ? 'Final color · 6500 K reference' : 'White balance';
+  $('wbReset').textContent = rawFile && !edit.infrared ? 'As shot' : 'Reset WB';
+  $('wbReset').disabled = profile.temperature === null && profile.tint === 0;
+}
+function syncSourceControls() {
+  syncWhiteBalance();
+  $('sharpen').checked = edit.sharpen ?? rawFile;
+  $('denoise').checked = edit.denoise ?? rawFile;
+}
+$('wbReset').onclick = () => {
+  currentProfile().temperature = null;
+  currentProfile().tint = 0;
+  syncWhiteBalance();
+  refreshTemperature();
+  refreshTint();
+  schedule(0);
+};
+for (const key of ['sharpen', 'denoise']) {
+  $(key).onchange = () => { edit[key] = $(key).checked; schedule(0); };
+}
+function syncEdit() {
+  syncStock();
+  syncSourceControls();
+  syncScanGrain();
+  $('auto').checked = edit.auto;
+  $('grainEnabled').checked = edit.grainEnabled;
+  refreshSliders.forEach(update => update());
+}
+$('auto').onchange = () => { edit.auto = $('auto').checked; schedule(0); };
+$('reset').onclick = () => {
+  edit = newEdit(edit.infrared, edit.standard.stock, edit.ir.stock);
+  cancelPicker();
+  syncEdit();
+  setView(view,false);
+};
+
+async function loadPhoto(route, data, file) {
+  if (busy) return;
+  busy = true;
+  enableControls();
+  $('notice').hidden = true;
+  showProgress(route === 'open' ? 'Choose a photo…' : 'Opening…');
+  try {
+    const state = await request(route, data, file);
+    clearThumbnails(standardCache);
+    clearThumbnails(infraredCache);
+    if (state.stocks) {
+      stocks.clear();
+      for (const stock of state.stocks) stocks.set(stock.id, stock);
+    }
+    const list = $('photoList');
+    fileIds = state.files.map(item => item.id);
+    list.replaceChildren(...state.files.map(item => {
+      const option = new Option(item.name, String(item.id));
+      option.selected = item.id === state.current;
+      return option;
+    }));
+    $('files').hidden = !state.files.length;
+    if (photo !== null) adjustments.set(photo,edit);
+    photo = state.current;
+    asShot = null;
+    const fileState = state.files.find(item => item.id === photo);
+    rawFile = fileState?.raw === true;
+    xe1 = rawFile && fileState.irDefault === true;
+    const useIR = xe1 && stocks.has('ir590aero');
+    edit = adjustments.get(photo) || newEdit(useIR, edit.standard.stock);
+    if (!rawFile || !stocks.has('ir590aero')) edit.infrared = false;
+    syncMode();
+    frame.hidden = $('histogram').hidden = $('originalFlag').hidden = true;
+    for (const id of ['size','iso','camera','resolution','meter']) $(id).textContent = '';
+    $('empty').hidden = photo !== null;
+    x = y = .5;
+    setView(overview, false);
+  } catch (error) {
+    $('photoList').value = String(photo);
+    notify(error.message, true);
+    $('empty').hidden = photo !== null;
+  } finally {
+    busy = false;
+    showProgress('');
+    enableControls();
+    if (queued) render();
+  }
+}
+$('open').onclick = $('emptyOpen').onclick = () => loadPhoto('open',{});
+$('photoList').onchange = event => loadPhoto('select', {id:fileIds[event.target.selectedIndex]});
+function move(direction) {
+  const list = $('photoList');
+  const index = list.selectedIndex + direction;
+  if (list.options[index]) loadPhoto('select',{id:fileIds[index]});
+}
+$('prev').onclick = () => move(-1);
+$('next').onclick = () => move(1);
+document.addEventListener('dragover', e => {
+  if (comparison.open || !e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  if (!busy) document.body.classList.add('dragging');
+});
+document.addEventListener('dragleave', e => {
+  if (!e.relatedTarget) document.body.classList.remove('dragging');
+});
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  document.body.classList.remove('dragging');
+  if (busy || comparison.open) return;
+  const files = e.dataTransfer.files;
+  if (files.length !== 1) return notify('Drop one photo at a time.', true);
+  loadPhoto('upload', null, files[0]);
+});
+
+function pressed(id, state) { $(id).setAttribute('aria-pressed', String(state)); }
+function setView(mode, original = before) {
+  if (mode === 'detail') cancelPicker();
+  view = mode;
+  if (mode !== 'detail') overview = mode;
+  before = original;
+  pressed('fast',view === 'fast');
+  pressed('fit',view === 'fit');
+  pressed('detail',view === 'detail');
+  pressed('before',before);
+  schedule(0);
+}
+$('before').onclick = () => setView(view,!before);
+$('fast').onclick = () => setView('fast');
+$('fit').onclick = () => setView('fit');
+$('detail').onclick = () => setView('detail');
+// Positions are relative to the displayed photograph, never the surrounding stage.
+let pickingNeutral = null;
+function positionTarget() {
+  if (!pickingNeutral || frame.classList.contains('detail')) return;
+  const photoRect = frame.getBoundingClientRect();
+  const stageRect = $('stage').getBoundingClientRect();
+  const target = $('irTarget');
+  target.style.left = (photoRect.left - stageRect.left + pickingNeutral.x * photoRect.width) + 'px';
+  target.style.top = (photoRect.top - stageRect.top + pickingNeutral.y * photoRect.height) + 'px';
+  target.hidden = false;
+}
+function cancelPicker() {
+  if (pickingNeutral) frame.title = 'Click to inspect at 100%';
+  pickingNeutral = null;
+  frame.classList.remove('picking');
+  $('irPickHint').hidden = $('irTarget').hidden = true;
+  $('irPickerText').textContent = 'Pick neutral';
+  pressed('irPicker', false);
+  $('irAuto').disabled = edit.ir_x === null;
+}
+function sampleNeutral(px, py) {
+  edit.ir_x = px;
+  edit.ir_y = py;
+  cancelPicker();
+  $('irNote').textContent = 'Balancing the infrared channels…';
+  schedule(0);
+}
+$('irAuto').onclick = () => sampleNeutral(null, null);
+$('irPicker').onclick = () => {
+  if (pickingNeutral) return cancelPicker();
+  if (view !== 'fit') setView('fit');
+  pickingNeutral = {x:edit.ir_x ?? .5, y:edit.ir_y ?? .5};
+  $('irPickerText').textContent = 'Cancel picker';
+  pressed('irPicker', true);
+  $('irAuto').disabled = false;
+  $('irPickHint').hidden = false;
+  frame.classList.add('picking');
+  frame.title = $('irPicker').title;
+  frame.scrollIntoView({block:'nearest'});
+  positionTarget();
+};
+const fractional = v => Math.max(0, Math.min(1, v));
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || busy || photo === null || comparison.open) return;
+  if (pickingNeutral && event.key === 'Escape') return cancelPicker();
+  if (pickingNeutral && event.target === $('irPicker')) {
+    const offset = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[event.key];
+    if (offset) {
+      event.preventDefault();
+      const step = event.shiftKey ? .05 : .01;
+      pickingNeutral.x = fractional(pickingNeutral.x + step * offset[0]);
+      pickingNeutral.y = fractional(pickingNeutral.y + step * offset[1]);
+      return positionTarget();
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!frame.classList.contains('detail')) sampleNeutral(pickingNeutral.x, pickingNeutral.y);
+      return;
+    }
+  }
+  if (event.repeat) return;
+  if (event.target.matches('input, select')) return;
+  if (event.key === '\\') setView(view,!before);
+  if (event.key === 'ArrowLeft') move(-1);
+  if (event.key === 'ArrowRight') move(1);
+});
+let drag = null;
+frame.onpointerdown = e => {
+  if (busy || e.button !== 0) return;
+  frame.setPointerCapture(e.pointerId);
+  drag = {left:e.clientX,top:e.clientY};
+};
+frame.onpointermove = e => {
+  if (pickingNeutral) $('irTarget').hidden = true;
+  if (!drag || view !== 'detail') return;
+  const dx = e.clientX - drag.left, dy = e.clientY - drag.top;
+  frame.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+};
+frame.onpointercancel = () => { drag = null; frame.style.transform = ''; };
+frame.onpointerup = e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.left, dy = e.clientY - drag.top;
+  frame.onpointercancel();
+  if (busy) return;
+  if (pickingNeutral) {
+    if (frame.classList.contains('detail')) return;
+    const rect = frame.getBoundingClientRect();
+    return sampleNeutral(fractional((e.clientX - rect.left) / rect.width),
+                         fractional((e.clientY - rect.top) / rect.height));
+  }
+  if (view !== 'detail') {
+    const rect = frame.getBoundingClientRect();
+    x = (e.clientX - rect.left) / rect.width;
+    y = (e.clientY - rect.top) / rect.height;
+  } else if (Math.hypot(dx,dy) < 4) {
+    return setView(overview);
+  } else {
+    const shift = (center,delta,dim,crop) => {
+      if (!dim || dim <= crop) return .5;
+      const clamp = n => Math.max(crop/2,Math.min(dim-crop/2,n));
+      return clamp(clamp(center * dim) - delta)/dim;
+    };
+    const density = window.devicePixelRatio || 1;
+    x = shift(x,dx*density,output[0],frame.naturalWidth);
+    y = shift(y,dy*density,output[1],frame.naturalHeight);
+  }
+  x = Math.max(0,Math.min(x,1));
+  y = Math.max(0,Math.min(y,1));
+  setView('detail');
+};
+new ResizeObserver(() => {
+  if (pickingNeutral) positionTarget();
+  if (view !== 'detail' || busy) return;
+  const settings = options();
+  if (settings.detailWidth !== lastDimensions[0] || settings.detailHeight !== lastDimensions[1]) schedule(200);
+}).observe($('stage'));
+
+function chooseFormat(next) {
+  format = next;
+  pressed('tiff',format === 'tiff');
+  pressed('jpeg',format === 'jpeg');
+  $('qualityControl').hidden = format !== 'jpeg';
+  $('profile').textContent = format === 'tiff' ? '16-bit · ProPhoto RGB' : '8-bit · sRGB';
+  $('saveLabel').textContent = 'Export ' + format.toUpperCase();
+}
+$('tiff').onclick = () => chooseFormat('tiff');
+$('jpeg').onclick = () => chooseFormat('jpeg');
+$('edge').onchange = () => {
+  $('customLine').hidden = $('edge').value !== 'custom';
+  if (!$('customLine').hidden) $('custom').select();
+  schedule(0);
+};
+$('custom').onchange = () => schedule(0);
+$('custom').onkeydown = e => { if (e.key === 'Enter') $('custom').blur(); };
+$('save').onclick = async () => {
+  if (busy || !edgeValid()) return;
+  const settings = {...options(),before:false,view:'fit'};
+  busy = true;
+  enableControls();
+  $('notice').hidden = true;
+  showProgress('Exporting ' + format.toUpperCase() + '…');
+  try {
+    const result = await request('export', settings);
+    notify('Saved ' + format.toUpperCase() + ' · ' + result.width + ' × ' + result.height + ' px\n' + result.path, false, result.folder);
+  } catch (error) {
+    notify(error.message,true);
+  } finally {
+    busy = false;
+    showProgress('');
+    enableControls();
+    if (queued) render();
+  }
+};
+loadPhoto('state');
+</script>
+</body>
+</html>

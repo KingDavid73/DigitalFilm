@@ -1,0 +1,174 @@
+"""Camera corrections in linear Rec.2020 and output saturation in linear sRGB."""
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.ndimage import gaussian_filter, uniform_filter
+
+LUMA = np.array([.2627, .6780, .0593], dtype='f')
+
+REC2020_TO_XYZ = np.array([
+    [.636958, .144617, .168881],
+    [.262700, .677998, .059302],
+    [0., .028073, 1.060985],
+])
+# A generic adaptation space for rendered files and missing camera metadata.
+BRADFORD = np.array([
+    [.8951, .2664, -.1614],
+    [-.7502, 1.7135, .0367],
+    [.0389, -.0685, 1.0296],
+])
+SRGB_LUMA = np.array([.2126, .7152, .0722], dtype='f')
+
+
+def illuminant(kelvin):
+    """Planckian locus in XYZ with Y=1, using Kang et al. (2002)."""
+    t = 1000. / kelvin
+    if kelvin <= 4000:
+        x = -.2661239*t**3 - .2343589*t**2 + .8776956*t + .179910
+    else:
+        x = -3.0258469*t**3 + 2.1070379*t**2 + .2226347*t + .24039
+    if kelvin <= 2222:
+        y = -1.1063814*x**3 - 1.34811020*x**2 + 2.18555832*x - .20219683
+    elif kelvin <= 4000:
+        y = -.9549476*x**3 - 1.37418593*x**2 + 2.09137015*x - .16748867
+    else:
+        y = 3.081758*x**3 - 5.8733867*x**2 + 3.75112997*x - .37001483
+    return np.array([x / y, 1., (1. - x - y) / y])
+
+
+def uv(xyz):
+    x, y, z = xyz
+    return np.array([4*x, 6*y]) / (x + 15*y + 3*z)
+
+
+TEMPERATURES = np.arange(2000, 12001, 50)
+LOCUS = np.array([uv(illuminant(k)) for k in TEMPERATURES])
+
+
+@dataclass
+class WhiteBalance:
+    kelvin: int
+    xyz_to_camera: np.ndarray
+
+    @classmethod
+    def from_camera(cls, camera_matrix, wb):
+        # For the GFX, LibRaw supplies the daylight XYZ -> sensor matrix.
+        # The balanced white in sensor space is proportional to 1 / WB.
+        matrix = np.asarray(camera_matrix[:3], dtype=float)
+        gains = np.asarray(wb[:3], dtype=float)
+        if (matrix.shape == (3, 3) and np.isfinite(matrix).all()
+                and np.isfinite(gains).all() and np.all(gains > 0)
+                and np.linalg.cond(matrix) < 100):
+            white = np.linalg.solve(matrix, 1. / gains)
+            if np.all(white > 0):
+                distance = np.sum((LOCUS - uv(white))**2, axis=1)
+                return cls(int(TEMPERATURES[distance.argmin()]), matrix)
+        return cls(6500, BRADFORD)
+
+    def transform(self, temperature, tint):
+        target = self.kelvin if temperature is None else temperature
+        if target == self.kelvin and tint == 0:
+            return None
+        # The RAW decode already includes as-shot WB. Applying a ratio keeps
+        # the camera's residual tint and avoids a fresh demosaic on every edit.
+        source = self.xyz_to_camera @ illuminant(self.kelvin)
+        desired = self.xyz_to_camera @ illuminant(target)
+        gains = np.maximum(source, .03) / np.maximum(desired, .03)
+        gains[1] *= 2. ** (-tint / 250.)
+        basis = self.xyz_to_camera @ REC2020_TO_XYZ
+        transform = np.linalg.solve(basis, gains[:, None] * basis)
+        # Avoid changing the exposure of a neutral patch when tuning color.
+        neutral_y = LUMA @ transform.sum(axis=1)
+        return (transform / max(.1, neutral_y)).astype('f')
+
+
+def local_stats(values, size):
+    mean = uniform_filter(values, size=size)
+    var = uniform_filter(values * values, size=size) - mean * mean
+    return mean, np.maximum(var, 0.)
+
+
+def noise_profile(pixels, scale, iso):
+    """Estimate luminance and two chroma noise levels from small contiguous tiles."""
+    # Camera ISO provides a bounded prior for frames with little flat texture.
+    prior = np.array([.0024, .0036, .008], dtype='f') * np.sqrt(
+        np.float32(np.clip((iso or 100) / 100., 1., 128.)))
+    height, width = pixels.shape[:2]
+    if min(width, height) < 48:
+        return prior
+    ys = np.linspace(0, height-32, 10, dtype=int)
+    xs = np.linspace(0, width-32, 14, dtype=int)
+    tiles = np.stack([pixels[y:y+32, x:x+32] for y in ys for x in xs]).astype('f')
+    tiles *= scale / 65535.
+    y = tiles @ LUMA
+    root = np.sqrt(y + .0004)
+    usable = (y > .003) & (y < .65)
+    if usable.sum() < 2000:
+        return prior
+    signals = (root, (tiles[..., 0] - y) / root, (tiles[..., 2] - y) / root)
+    estimates = []
+    for signal in signals:
+        # No filtering across tile boundaries. The low percentile discounts
+        # corners, hair, text and foliage, which otherwise inflate the estimate.
+        _, variance = local_stats(signal, (1, 5, 5))
+        estimates.append(1.22 * np.sqrt(np.percentile(variance[usable], 20)))
+    return np.clip(np.asarray(estimates, dtype='f'), .65 * prior, 1.65 * prior)
+
+
+def correct_detail(rgb, noise, ratio, denoise, sharpen):
+    """Suppress color speckle and sharpen luminance edges before exposing film."""
+    y = rgb @ LUMA
+    light = np.sqrt(y + .0004)
+    # Resizing averages sensor noise. Radius and noise scale track output size.
+    sigma_y, sigma_r, sigma_b = noise * min(1., ratio ** .8)
+    mean, variance = local_stats(light, 5)
+    noise_var = sigma_y**2
+    smooth = noise_var / (variance + .65 * noise_var)
+    smooth = np.minimum(smooth, 1.)
+    if denoise:
+        # Red and blue opponents determine the third through the luma constraint.
+        # In low-variance areas favor the local mean. At edges preserve chroma.
+        red = rgb[..., 0] - y
+        blue = rgb[..., 2] - y
+        for chroma, sigma in ((red, sigma_r), (blue, sigma_b)):
+            local, var = local_stats(chroma, 5 if ratio > .55 else 3)
+            predicted = sigma**2 * (y + .0004)
+            weight = np.minimum(1., predicted / (var + .45 * predicted))
+            chroma += .87 * weight * (local - chroma)
+        rgb[..., 0] = y + red
+        rgb[..., 1] = y - (LUMA[0] * red + LUMA[2] * blue) / LUMA[1]
+        rgb[..., 2] = y + blue
+    detail = light
+    if denoise:
+        # Keep fine luminance texture, with more smoothing at higher noise.
+        amount = min(.72, .38 + 15. * float(noise[0]))
+        detail = light + amount * smooth * (mean - light)
+    if sharpen:
+        residual = detail - gaussian_filter(detail, .85, truncate=3.5)
+        # A texture gate and bounded overshoot limit ringing at hard edges.
+        edge = np.clip((variance - 1.4 * noise_var) / (variance + 2. * noise_var), 0., 1.)
+        residual = np.clip(residual, -.036, .036)
+        detail = detail + (.32 + .26 * ratio) * edge * residual
+    rgb += (detail * detail - light * light)[..., None]
+    np.maximum(rgb, 0., out=rgb)
+
+
+def saturate(rgb, value):
+    """Adjust final color including scanner toning. Zero is a precise bypass."""
+    if value == 0:
+        return rgb
+    gray = rgb @ SRGB_LUMA
+    if value == -100:
+        return np.repeat(gray[..., None], 3, axis=-1)
+    chroma = rgb - gray[..., None]
+    gain = value / 100.
+    if value > 0:
+        # Ease into gamut boundaries. Extended RGB from the scan is retained
+        # until the final output profile is applied.
+        min_channel = rgb.min(axis=2)
+        max_channel = rgb.max(axis=2)
+        lower = min_channel / np.maximum(gray - min_channel, 1e-6)
+        upper = (1. - max_channel) / np.maximum(max_channel - gray, 1e-6)
+        room = np.maximum(0., np.minimum(lower, upper))
+        gain = (gain * room / (gain + room))[..., None]
+    return rgb + gain * chroma

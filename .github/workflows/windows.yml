@@ -1,0 +1,78 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+    paths: ['packaging/version.nsh']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(cut -d '"' -f 2 packaging/version.nsh)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Package the embedded Windows runtime
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src python:3.12-slim-trixie sh -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends nsis
+            python packaging/build.py
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: dist/Digital-Film-Setup-*
+          if-no-files-found: error
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-setup
+          path: dist
+      - name: Install, render, check regressions and uninstall
+        shell: pwsh
+        run: ./packaging/test-install.ps1
+
+  release:
+    needs: [build, test]
+    if: github.ref == 'refs/heads/main' && github.repository == 'KingDavid73/DigitalFilm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-setup
+          path: dist
+      - name: Attach the tested Windows installer and checksum
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          sha256sum -c *.sha256
+          gh release create "v$VERSION" ./*.exe ./*.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Digital Film $VERSION for Windows" \
+            --notes "Run the unsigned x64 setup to install Digital Film for your Windows account. The installer includes the RAW decoder, Python runtime and all processing libraries. Close Digital Film before installing. An SHA-256 checksum is attached."

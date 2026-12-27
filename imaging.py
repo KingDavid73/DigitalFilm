@@ -1,0 +1,392 @@
+"""RAF input, preview and color-managed photo export for Digital Film."""
+import io
+import os
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+import struct
+import tempfile
+import zlib
+
+import numpy as np
+from PIL import Image, ImageCms, ImageOps
+import rawpy
+import tifffile
+
+from portra import render
+from scan_grain import apply_scan_grain
+from infrared import IRCalibration
+from corrections import BRADFORD, LUMA, WhiteBalance, correct_detail, noise_profile, saturate
+from stocks import STOCKS, PORTRA
+
+FORMATS = {'.raf', '.png', '.jpg', '.jpeg', '.tiff', '.tif'}
+SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+SRGB_TO_2020 = np.array([[.627404, .329283, .043313],
+                         [.069097, .919540, .011363],
+                         [.016391, .088013, .895596]], dtype='f')
+# D65 sRGB -> D50 ROMM RGB, Bradford chromatic adaptation included.
+SRGB_TO_ROMM = np.array([[.529345, .330072, .140583],
+                         [.098374, .873462, .028164],
+                         [.016884, .117673, .865443]], dtype='f')
+
+
+def romm_profile():
+    """Small ICC v2 matrix profile, D50 with the ISO 22028-2 piecewise TRC."""
+    def xyz(*values):
+        return b'XYZ ' + bytes(4) + struct.pack('>3i', *(round(v * 65536) for v in values))
+
+    white = xyz(.9642, 1., .8249)
+    desc = b'Digital Film - ROMM RGB (ProPhoto RGB)\0'
+    u = np.linspace(0, 1, 4097)
+    linear = np.where(u < .03125, u / 16, u**1.8)
+    trc = b'curv' + bytes(4) + struct.pack('>I', len(u)) + np.round(linear * 65535).astype('>u2').tobytes()
+    tags = {
+        b'desc': b'desc' + bytes(4) + struct.pack('>I', len(desc)) + desc + bytes(78),
+        b'cprt': b'text' + bytes(4) + b'Public domain. Digital Film.\0',
+        b'wtpt': white,
+        b'rXYZ': xyz(.797675, .288040, 0),
+        b'gXYZ': xyz(.135192, .711874, 0),
+        b'bXYZ': xyz(.031333, .000086, .8249),
+        b'rTRC': trc, b'gTRC': trc, b'bTRC': trc,
+    }
+    header = bytearray(128)
+    header[8:24] = b'\x02\x40\0\0mntrRGB XYZ '
+    header[24:36] = struct.pack('>6H', 2026, 12, 27, 0, 0, 0)
+    header[36:40] = b'acsp'
+    header[68:80] = white[8:]
+    directory = bytearray(struct.pack('>I', len(tags)))
+    payload = bytearray()
+    start = 132 + 12 * len(tags)
+    for tag, value in tags.items():
+        directory.extend(tag + struct.pack('>II', start + len(payload), len(value)))
+        payload.extend(value + bytes(-len(value) % 4))
+    header[:4] = struct.pack('>I', start + len(payload))
+    return bytes(header + directory + payload)
+
+
+ROMM = romm_profile()
+
+
+def encode(rgb, tiff):
+    if tiff:
+        x = np.clip(rgb @ SRGB_TO_ROMM.T, 0, 1)
+        y = np.where(x < 1 / 512, x * 16, x ** (1 / 1.8))
+        return np.rint(y * 65535).astype('uint16')
+    x = np.clip(rgb, 0, 1)
+    y = np.where(x <= .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055)
+    return np.rint(y * 255).astype('uint8')
+
+
+def decode_raf(path, infrared=False):
+    with rawpy.imread(str(path)) as raw:
+        camera, iso = 'Fujifilm RAF', 0
+        try:
+            thumb = raw.extract_thumb()
+            with Image.open(io.BytesIO(thumb.data)) as preview:
+                exif = preview.getexif()
+                camera = str(exif.get(272, camera)).strip('\0 ')
+                iso = int(exif.get_ifd(34665).get(34855, 0))
+        except (rawpy.LibRawError, OSError, ValueError, TypeError, AttributeError):
+            pass
+        sizes = raw.sizes
+        if camera == 'Fujifilm RAF':
+            with path.open('rb') as f:
+                header = f.read(48)
+            if header.startswith(b'FUJIFILMCCD-RAW'):
+                camera = header[28:48].split(b'\0')[0].decode('ascii', 'ignore').strip() or camera
+        common = dict(gamma=(1, 1), output_bps=16, no_auto_bright=True, user_flip=0,
+                      demosaic_algorithm=rawpy.DemosaicAlgorithm.AHD)
+        if infrared:
+            # Keep the three CFA responses independent. A visible-light profile
+            # or RGB highlight reconstruction destroys useful IR differences.
+            # Parallel X-Trans demosaicing can vary at a few tile boundaries.
+            # Anchor grain to the original mosaic, before interpolation.
+            seed = zlib.crc32(np.ascontiguousarray(raw.raw_image_visible[::13, ::13]))
+            pixels = raw.postprocess(**common, use_camera_wb=False, use_auto_wb=False,
+                                     user_wb=[1., 1., 1., 1.], output_color=rawpy.ColorSpace.raw,
+                                     highlight_mode=rawpy.HighlightMode.Clip)
+            balance = WhiteBalance(6500, BRADFORD)
+            scale = 1.
+        else:
+            wb = raw.camera_whitebalance[:3]
+            if min(wb) <= 0:
+                wb = raw.daylight_whitebalance[:3]
+            balance = WhiteBalance.from_camera(raw.rgb_xyz_matrix.copy(), wb)
+            # Blend normalizes WB to the largest multiplier. Restore green-channel
+            # headroom later in float, after decoding, so highlights can exceed 1.
+            scale = max(wb) / max(wb[1], 1e-6)
+            pixels = raw.postprocess(**common, use_camera_wb=True, output_color=rawpy.ColorSpace.Rec2020,
+                                     highlight_mode=rawpy.HighlightMode.Blend)
+        h, w = pixels.shape[:2]
+        left, top = sizes.crop_left_margin, sizes.crop_top_margin
+        cw, ch = sizes.crop_width, sizes.crop_height
+        # Some X-E1 RAFs report a 4894-pixel active crop in LibRaw.
+        # Include an extra photosite on either side for Fuji's 3:2 frame.
+        if (camera.upper() == 'X-E1' and (cw, ch) == (4894, 3264)
+                and left >= 1 and left + cw < w):
+            left -= 1
+            cw += 2
+        if 'GFX 50R' in camera.upper() and w >= 8256 and h >= 6192:
+            if (cw, ch) != (8256, 6192):
+                cw, ch = 8256, 6192
+                left, top = (w - cw) // 2, (h - ch) // 2
+        if cw > 0 and ch > 0 and 0 <= left <= w-cw and 0 <= top <= h-ch:
+            pixels = pixels[top:top+ch, left:left+cw]
+        pixels = np.rot90(pixels, {3: 2, 5: 1, 6: -1}.get(sizes.flip, 0))
+    result = (pixels, scale, camera, iso, balance)
+    return (*result, seed) if infrared else result
+
+
+def decode_rendered(path):
+    """Convenience input for rendered files. Preserve uint16 sRGB/ROMM TIFFs."""
+    if path.suffix.lower() in {'.tiff', '.tif'}:
+        with tifffile.TiffFile(path) as tif:
+            page = tif.pages[0]
+            if page.bitspersample == 16:
+                icc = page.tags.valueof(34675, default=None)
+                profile = ImageCms.getProfileName(io.BytesIO(icc)).strip().lower() if icc else 'srgb'
+                romm = 'romm rgb' in profile or 'prophoto' in profile
+                if not romm and 'srgb' not in profile:
+                    raise ValueError('Use an sRGB or ProPhoto RGB TIFF, or open the original RAF.')
+                if page.photometric != 2 or page.planarconfig != 1 or page.tags.valueof(274, default=1) != 1:
+                    raise ValueError('Use a flat, upright RGB TIFF with interleaved samples.')
+                pixels = page.asarray()[..., :3]
+                matrix = SRGB_TO_2020 @ np.linalg.inv(SRGB_TO_ROMM) if romm else SRGB_TO_2020
+                result = np.empty_like(pixels, dtype=np.uint16)
+                for y in range(0, len(pixels), 256):
+                    x = pixels[y:y+256].astype('f') / 65535
+                    if romm:
+                        x = np.where(x < .03125, x / 16, x**1.8)
+                    else:
+                        x = np.where(x <= .04045, x / 12.92, ((x + .055) / 1.055)**2.4)
+                    result[y:y+256] = np.rint(np.clip(x @ matrix.T, 0, 1) * 65535)
+                return result, 1., 'RGB TIFF', 0
+    with Image.open(path) as original:
+        image = ImageOps.exif_transpose(original).convert('RGB')
+        if original.info.get('icc_profile'):
+            source = ImageCms.ImageCmsProfile(io.BytesIO(original.info['icc_profile']))
+            image = ImageCms.profileToProfile(image, source, SRGB, outputMode='RGB')
+        values = np.arange(256, dtype='f') / 255
+        lut = np.where(values <= .04045, values / 12.92, ((values + .055) / 1.055)**2.4)
+        result = np.empty((image.height, image.width, 3), dtype=np.uint16)
+        for y in range(0, image.height, 256):
+            band = image.crop((0, y, image.width, min(y+256, image.height)))
+            result[y:y+256] = np.rint((lut[np.asarray(band)] @ SRGB_TO_2020.T) * 65535)
+        return result, 1., 'Rendered RGB', 0
+
+
+def size_for(shape, edge):
+    height, width = shape[:2]
+    scale = min(1., edge / max(width, height)) if edge else 1.
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
+
+def resize(pixels, size):
+    if pixels.shape[:2] == size[::-1]:
+        return pixels
+    result = np.empty((size[1], size[0], 3), dtype=np.uint16)
+    for channel in range(3):
+        layer = Image.fromarray(pixels[..., channel])
+        result[..., channel] = np.asarray(layer.resize(size, Image.Resampling.LANCZOS))
+    return result
+
+
+@dataclass
+class Frame:
+    pixels: np.ndarray
+    scale: float
+    camera: str
+    iso: int
+    seed: int
+    meter: float
+    cache: np.ndarray | None = None
+    previews: dict = field(default_factory=dict)
+    is_raw: bool = False
+    balance: WhiteBalance = field(default_factory=lambda: WhiteBalance(6500, BRADFORD))
+    noise: np.ndarray | None = None
+    ir: IRCalibration | None = None
+
+    @classmethod
+    def open(cls, path, infrared=False):
+        is_raw = path.suffix.lower() == '.raf'
+        if path.suffix.lower() not in FORMATS:
+            raise ValueError('Open a RAF, TIFF, JPEG or PNG photograph.')
+        if infrared and not is_raw:
+            raise ValueError('590 nm processing needs an original infrared RAF.')
+        if infrared:
+            pixels, scale, camera, iso, balance, seed = decode_raf(path, True)
+        elif is_raw:
+            pixels, scale, camera, iso, balance = decode_raf(path)
+        else:
+            pixels, scale, camera, iso = decode_rendered(path)
+            balance = WhiteBalance(6500, BRADFORD)
+        samples = np.ascontiguousarray(pixels[::13, ::13])
+        if not infrared:
+            seed = zlib.crc32(samples)
+        meter = 0.
+        ir = IRCalibration.estimate(samples, camera) if infrared else None
+        if ir:
+            meter = ir.meter
+        elif is_raw:
+            y = (samples.astype('f') * (scale / 65535)) @ LUMA
+            # Key off diffuse highlights. Constrain the correction to preserve
+            # the intent of dark scenes and to ignore tiny clipped light sources.
+            white = max(float(np.percentile(y, 99)), 1e-5)
+            meter = float(np.clip(np.log2(.83 / white), -.55, 1.45))
+        return cls(pixels, scale, camera, iso, seed, meter, is_raw=is_raw, balance=balance, ir=ir)
+
+    def at_size(self, size, preview_limit=None):
+        if self.pixels.shape[:2] == size[::-1]:
+            return self.pixels
+        if preview_limit and max(size) == preview_limit:
+            # Keep the three fixed preview buffers across stock and zoom
+            # changes. Arbitrary export sizes share just one scratch buffer.
+            if size not in self.previews:
+                source = self.pixels
+                if preview_limit == 320:
+                    source = self.at_size(size_for(self.pixels.shape, 800), 800)
+                self.previews[size] = resize(source, size)
+            return self.previews[size]
+        if self.cache is None or self.cache.shape[:2] != size[::-1]:
+            self.cache = None
+            self.cache = resize(self.pixels, size)
+        return self.cache
+
+    def photo(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
+              preview_limit=1600):
+        """Render with overlap so filters see real neighbors at band and crop edges."""
+        size = size_for(self.pixels.shape, edge)
+        export_edge = max(size)
+        limit = preview_limit if preview and detail is None else None
+        if limit:
+            size = size_for(self.pixels.shape, min(limit, max(size)))
+        pixels = self.at_size(size, limit)
+        width, height = size
+        x0 = y0 = 0
+        w, h = width, height
+        if detail is not None:
+            x, y, dw, dh = detail
+            w, h = min(dw, width), min(dh, height)
+            x0 = int(np.clip(round(x * width - w / 2), 0, width - w))
+            y0 = int(np.clip(round(y * height - h / 2), 0, height - h))
+        pitch = 56000 / max(width, height)
+        stock = STOCKS[settings.stock]
+        if stock.infrared != (self.ir is not None):
+            raise ValueError('Reopen the RAF in the matching processing mode.')
+        pad = int(np.ceil(3.5 * (stock.halo + stock.spread + stock.cloud) / pitch)) + 3
+        wb = self.balance.transform(settings.temperature, settings.tint)
+        if self.ir:
+            gains, _ = self.ir.balance(self.pixels, settings.ir_point)
+            if wb is not None:
+                wb = np.linalg.solve(SRGB_TO_2020, wb @ SRGB_TO_2020)
+            pad += 12 if self.ir.xe1 else 4
+            if self.ir.xe1 and settings.stock == 'ir590aero' and settings.ir_filter in ('river', 'garden'):
+                # Additional low-signal ratio smoothing in the two reference looks.
+                pad += int(np.ceil(3.5 * min(6., 64. / pitch)))
+        denoise = self.is_raw if settings.denoise is None else settings.denoise
+        sharpen = self.is_raw if settings.sharpen is None else settings.sharpen
+        ratio = max(size) / max(self.pixels.shape[:2])
+        if denoise or sharpen:
+            if self.noise is None:
+                self.noise = noise_profile(self.pixels, self.scale, self.iso)
+            pad += 5  # 2 px local statistics followed by a 3 px blur
+        left = max(0, x0 - pad)
+        right = min(width, x0 + w + pad)
+        if self.ir:
+            # Match vectorized row boundaries in the full and cropped renders.
+            # Tiny rounding changes can otherwise flip a grain count at an edge.
+            left -= left % 16
+            right += (width - right) % 16
+        out = np.empty((h, w, 3), np.uint16 if tiff else np.uint8)
+        rows = max(128, min(1024, 1_600_000 // w))
+
+        def draw_band(y):
+            end = min(y + rows, y0+h)
+            top, bottom = max(0, y-pad), min(height, end+pad)
+            band = pixels[top:bottom, left:right].astype('f', order='C')
+            band *= self.scale / 65535
+            if self.ir:
+                band *= gains
+            if denoise or sharpen:
+                correct_detail(band, self.noise, ratio, denoise, sharpen)
+            if wb is not None and not self.ir:
+                band = band @ wb.T
+            scan = render(band, settings, self.meter, pitch, (left, top), self.seed, before, size,
+                          xe1_ir=self.ir is not None and self.ir.xe1)
+            visible = scan[y-top:end-top, x0-left:x0-left+w]
+            if self.ir and wb is not None:
+                visible = visible @ wb.T
+            visible = saturate(visible, settings.saturation)
+            if settings.scan_enabled and settings.scan_amount and not before:
+                mono = (settings.saturation <= -100 or
+                        (settings.strength >= 1. and stock.sensitivity.shape[0] == 1))
+                apply_scan_grain(visible, (x0, y), self.seed, settings, export_edge,
+                                 export_edge / max(size), mono)
+            out[y-y0:end-y0] = encode(visible, tiff)
+
+        # NumPy and SciPy release the GIL in these kernels. Render the first
+        # band once to populate the count table before starting other workers.
+        draw_band(y0)
+        if h > rows:
+            with ThreadPoolExecutor(max_workers=3) as workers:
+                list(workers.map(draw_band, range(y0 + rows, y0 + h, rows)))
+        return out
+
+
+def jpeg(pixels, file, quality):
+    Image.fromarray(pixels).save(file, format='JPEG', quality=quality,
+                                 subsampling=0, icc_profile=SRGB.tobytes(), dpi=(300, 300))
+
+
+def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1., variation=1,
+               ir_filter=None, scan=None):
+    """Publish complete files only. Reserve a new name even across app instances."""
+    directory.mkdir(parents=True, exist_ok=True)
+    ext = '.tif' if fmt == 'tiff' else '.jpg'
+    slug = stock.slug
+    description = f'{stock.name.replace("·", "-")} / 645'
+    if ir_filter is not None:
+        look = {'15':'Yellow15', '16':'Orange16', '21':'Orange21', 'classic':'Classic',
+                'river':'River', 'garden':'Garden'}[ir_filter]
+        slug += '-' + look
+        description += ' / ' + look
+    if stock.slug == 'RevologKolor':
+        slug += f'-V{variation:02d}'
+        description += f' / variation {variation}'
+    if strength == 0:
+        slug = description = 'IR590-Clean' if stock.infrared else 'Clean'
+    elif strength != 1:
+        slug += f'-{strength * 100:.0f}pct'
+        description += f' / {strength:.0%}'
+    if scan is not None:
+        slug += f'-Scan{scan.scan_amount}'
+        description += (f' / scan grain {scan.scan_amount}% size {scan.scan_size}%'
+                        f' roughness {scan.scan_roughness}% color {scan.scan_color}%'
+                        f' pattern {scan.scan_seed}')
+    temp = tempfile.NamedTemporaryFile(dir=directory, suffix=ext, delete=False)
+    try:
+        temp.close()
+        if fmt == 'tiff':
+            tifffile.imwrite(temp.name, pixels, photometric='rgb', iccprofile=ROMM,
+                             metadata=None, resolution=(300, 300), resolutionunit='INCH',
+                             software='Digital Film', description=f'{description} / D50 ROMM RGB')
+        else:
+            jpeg(pixels, temp.name, quality)
+        count = 1
+        while True:
+            suffix = '' if count == 1 else f'-{count}'
+            dest = directory / f'{stem}-{slug}{suffix}{ext}'
+            try:
+                with dest.open('xb'):
+                    pass
+                break
+            except FileExistsError:
+                count += 1
+        try:
+            os.replace(temp.name, dest)
+        except OSError:
+            dest.unlink(missing_ok=True)
+            raise
+        return dest
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
