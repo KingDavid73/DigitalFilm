@@ -53,6 +53,7 @@ const editTransfer = (() => {
   const groups = [
     ['look', 'Film & development', ['base','strength','development','spectral','variation','crossover','interlayer','film_scale']],
     ['grain', 'Stock & scan grain', ['grainEnabled','grain','emulsion','scan_enabled','scan_amount','scan_size','scan_roughness','scan_color']],
+    ['effects', 'Film borders, leaks & roll ends', Object.keys(filmEffectDefaults)],
     ['tone', 'Contrast, shadows & highlights', ['contrast','shadows','highlights']],
     ['color', 'Vibrance & saturation', ['vibrance','saturation']],
     ['retention', 'Highlight color retention', ['retention_on','highlight_color']],

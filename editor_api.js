@@ -13,6 +13,10 @@
     strength:range(0,3,.05),grain:range(0,2,.05),film_scale:['645','35mm'],
     emulsion:['classic','auto','full'],crossover:range(0,200),interlayer:bool,variation:range(1,12),
     scan_enabled:bool,scan_amount:range(0,200),scan_color:pct,scan_size:range(40,250),scan_roughness:pct,
+    film_border:['off','35mm','120'],border_labels:bool,frame_number:range(1,99),
+    leak_style:['off','amber','ruby','prism'],leak_amount:pct,leak_width:range(5,100),
+    leak_side:['left','right','top','bottom'],leak_seed:range(0,9999),
+    roll_side:['off','left','right','top','bottom'],roll_finish:['burn','blank'],roll_cut:range(1,90),
     vignette:range(-2,3,.05),vignette_midpoint:pct,vignette_roundness:signed,
     vignette_feather:pct,vignette_protect:pct,post_vignette:exposure,post_midpoint:pct,
     post_roundness:signed,post_feather:pct,
@@ -143,6 +147,7 @@
   }
   function capabilities() {
     return structuredClone({version:1,settings:keysOf(),studio,add_masks:{linear,radial,local},add_brush:{layer,stroke},
+      effects_guidance:'Add film effects only when requested. film_border wraps the photo in perforated 35mm or unperforated 120 film with optional stock and frame markings, independent of film_scale. leak_style selects amber, ruby or prism light from leak_side. roll_side covers roll_cut percent from one edge. Use roll_finish burn for a bright edge or blank for dark unexposed film. Keep important details visible. Use off on the relevant selector to remove an effect.',
       studio_guidance:'In studio, key_temperature and rim_temperature control each light independently of global white balance. 5600 K is neutral, lower is warmer, higher is cooler. Each light can also use a gel. Set key_gel_hue or rim_gel_hue in degrees (0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta) and its matching key_gel_strength or rim_gel_strength above 0%. Set rim above 0% for rim light. Check the preview because existing surface colors affect the result.',
       grade_hues:'3 integers 0..359',grade_amounts:'3 integers 0..100 (shadows, mids, highlights)',
       hsl:'8 triples [hue -60..60, saturation -100..100, lightness -100..100] in '+bandNames.join(', ')+' order',
@@ -284,7 +289,7 @@
       'Optional color arrays. '+[c.grade_hues,c.grade_amounts,c.hsl,c.tone_curve].map((d,i)=>['grade_hues','grade_amounts','hsl','tone_curve'][i]+' '+d).join('. '),
       'Coordinates are 0..1 from top left within the cropped photograph, excluding export margins. Angles clockwise. Protect highlights. Local controls go inside settings.',
       'studio (object, set amount above zero to enable, place ellipse on subject, angle rotates the oval; key_angle and rim_angle rotate their lighting directions clockwise relative to the preset side; key_softness and rim_softness 0 hard, 50 preset, 100 soft) '+JSON.stringify(schema(c.studio)),
-      c.studio_guidance,
+      c.studio_guidance,c.effects_guidance,
       'add_masks (array, 8 total including existing). Each has type radial or linear, with corresponding fields '+JSON.stringify({radial:schema(c.add_masks.radial),linear:schema(c.add_masks.linear),either:schema(c.add_masks.local)}),
       'add_brush (array, 12 total layers including existing). Use descriptive short names and sparse normalized point paths. Radius r is relative to the short side. Example '+JSON.stringify([{name:'Ridge',ev:.3,range:'midtones',strokes:[{r:.04,feather:85,flow:45,points:[[.2,.45],[.45,.3]]}]}])+' Each layer '+JSON.stringify(schema(c.add_brush.layer))+' each stroke '+JSON.stringify(schema(c.add_brush.stroke))
     ].join('\n');

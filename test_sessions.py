@@ -82,6 +82,9 @@ class SessionTests(unittest.TestCase):
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',
                    settings=dict(stock='portra400', temperature=None, grain=.65,
+                                 film_border='120', border_labels=True, frame_number=4, leak_style='ruby',
+                                 leak_width=36, leak_amount=40, leak_side='top', leak_seed=218,
+                                 roll_side='left', roll_cut=12, roll_finish='blank',
                                  contrast=10, studio=dict(key_angle=60, rim_angle=-90, key_softness=5, rim_softness=100,
                                                          key_temperature=3200, key_gel_hue=0, key_gel_strength=25,
                                                          rim_temperature=12000, rim_gel_hue=200, rim_gel_strength=100),

@@ -255,7 +255,7 @@ const studioLight = (() => {
     const version = sequence;
     let next;
     try {
-      const settings = {...options(), trial:true, view:'fast', before:false, edge:0, preset:'',
+      const settings = {...options(), trial:true, content_only:true, view:'fast', before:false, edge:0, preset:'',
         studio:proof==='off' ? {...draft,amount:0} : draft};
       if (proof==='diff') settings.difference = 'studio';
       const response = await request('preview',settings);

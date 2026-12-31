@@ -424,6 +424,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="editor_api.css">
 <link rel="stylesheet" href="codex_panel.css">
 <link rel="stylesheet" href="darkroom.css">
+<link rel="stylesheet" href="film_effects.css">
 <link rel="stylesheet" href="color_tools.css">
 </head>
 <body>
@@ -602,8 +603,75 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             </button>
             <button id="darkroom" aria-pressed="false" aria-controls="darkroomPanel"
                     title="Halation, bloom, diffusion, print curves and black-and-white filters">Darkroom</button>
+            <button id="effects" aria-pressed="false" aria-controls="effectsPanel" aria-label="Film effects"
+                    title="Film borders, light leaks and partial frames">FX</button>
           </div>
-          <button class="plain" id="reset" title="Reset this photo’s adjustments and retain its film stock"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset all</button>
+          <button class="plain" id="reset" aria-label="Reset all" title="Reset this photo’s adjustments and retain its film stock"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset all</button>
+        </div>
+        <div id="effectsPanel" hidden>
+          <div class="row spread">
+            <h2>Film effects</h2>
+            <button id="effectsDiff" aria-pressed="false" disabled title="Show 6× the change from the light leak and roll cutoff. Film borders are hidden.">6× diff</button>
+            <button class="plain" id="resetEffects">Reset effects</button>
+          </div>
+          <div class="effectGroup">
+            <div class="row spread">
+              <strong>Film border</strong>
+              <button id="borderFit" class="plain" hidden>Fit to see border</button>
+            </div>
+            <div id="filmBorder" class="segment" role="group" aria-label="Film border">
+              <button data-value="off" aria-pressed="true">Off</button>
+              <button data-value="35mm" aria-pressed="false" title="35 mm strip with perforations">35 mm</button>
+              <button data-value="120" aria-pressed="false" title="Unperforated 120 medium format film">120 film</button>
+            </div>
+            <div id="borderSettings" hidden>
+              <div class="row spread">
+                <label class="row" title="Print the film stock and frame number on the border. Clean RAW and Camera use generic markings."><input type="checkbox" id="borderLabels" checked>Edge markings</label>
+                <label class="row">Frame <input id="frameNumber" type="number" min="1" max="99" step="1" value="1" aria-label="Frame number"></label>
+              </div>
+              <p class="muted" id="edgeStock"></p>
+            </div>
+          </div>
+          <div class="effectGroup">
+            <div class="row spread">
+              <strong>Light leak</strong>
+              <label class="row" id="leakPosition">Edge
+                <select id="leakSide" aria-label="Light leak edge">
+                  <option value="left">Left</option><option value="right">Right</option>
+                  <option value="top">Top</option><option value="bottom">Bottom</option>
+                </select>
+              </label>
+            </div>
+            <div id="leakStyle" class="segment" role="group" aria-label="Light leak style">
+              <button data-value="off" aria-pressed="true">Off</button>
+              <button data-value="amber" aria-pressed="false">Amber</button>
+              <button data-value="ruby" aria-pressed="false">Ruby</button>
+              <button data-value="prism" aria-pressed="false">Prism</button>
+            </div>
+            <div id="leakSettings" hidden>
+              <div id="leakSliders"></div>
+              <div class="row spread">
+                <label class="row">Pattern <input id="leakSeed" type="number" min="0" max="9999" step="1" value="0" title="Repeat a light leak on this photo with the same pattern number"></label>
+                <button class="plain" id="newLeak">New pattern</button>
+              </div>
+            </div>
+          </div>
+          <div class="effectGroup">
+            <div class="row spread">
+              <label for="rollSide"><strong>End of roll</strong></label>
+              <select id="rollSide" aria-label="End of roll edge">
+                <option value="off">Off</option><option value="left">Left</option><option value="right">Right</option>
+                <option value="top">Top</option><option value="bottom">Bottom</option>
+              </select>
+            </div>
+            <p class="muted" id="rollHint">Choose an edge for a burned or unexposed frame.</p>
+            <div id="rollSettings" hidden>
+              <div id="rollFinish" class="segment" role="group" aria-label="End of roll finish">
+                <button data-value="burn" aria-pressed="true" title="Simulate light striking the film at the end of the roll">Burned</button>
+                <button data-value="blank" aria-pressed="false" title="Leave the end of the roll dark and unexposed">Unexposed</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div id="darkroomPanel" hidden>
           <div id="roomTabs" role="group" aria-label="Darkroom tools">
@@ -1010,6 +1078,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <script src="lens_tools.js"></script>
 <script src="curve_editor.js"></script>
 <script src="darkroom.js"></script>
+<script src="film_effects.js"></script>
 <script src="color_tools.js"></script>
 <script>
 'use strict';
@@ -1027,7 +1096,7 @@ const $ = id => document.getElementById(id);
     if (!photo) return 'start';
     if (document.activeElement?.closest('#export')) return 'export';
     for (const [id,topic] of Object.entries({subjectPanel:'masks',repairPanel:'repair',
-         colorPanel:'color',irPanel:'infrared',scanPanel:'grain',darkroomPanel:'darkroom'})) {
+         colorPanel:'color',irPanel:'infrared',scanPanel:'grain',darkroomPanel:'darkroom',effectsPanel:'effects'})) {
       if ($(id).getClientRects().length) return topic;
     }
     return 'workspace';
@@ -1065,7 +1134,7 @@ if (location.hash === '#desktop') {
 }
 const frame = $('frame');
 const defaults = {
-  ...roomDefaults,
+  ...roomDefaults, ...filmEffectDefaults,
   base:'film', angle:0, crop:null,
   vignette:0, ...lensDefaults,
   strength:1, grain:1, grainEnabled:true, emulsion:'auto', film_scale:'645', interlayer:false, variation:1,
@@ -1255,7 +1324,7 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
   } else if (settings.dust_view) {
     $('originalFlag').hidden = false;
     $('originalFlag').textContent = 'Visualize dust · Preview only';
@@ -1292,6 +1361,7 @@ async function render() {
   const version = renderVersion;
   const settings = options();
   darkroom.preview(settings);
+  filmEffects.preview(settings);
   colorTools.preview(settings);
   lensTools.preview(settings);
   subject.preview(settings);
@@ -1448,6 +1518,8 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
       if (parent === $('lensSliders')) syncLens();
       const inDarkroom = parent.closest('#darkroomPanel');
       if (inDarkroom) darkroom.changed();
+      const inEffects = parent.closest('#effectsPanel');
+      if (inEffects) filmEffects.sync();
       if (key === 'strength') darkroom.sync();
       if (key === 'grain') $('grainEnabled').checked = edit.grainEnabled = edit.grain > 0;
       if (key === 'grain' || key === 'strength') syncEmulsion();
@@ -1456,7 +1528,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
         syncScanGrain();
       }
       if (key === 'vignette') lensTools.sync();
-      if (before && (inDarkroom || edit.base === 'clean' || key === 'grain' || key === 'strength' || key === 'crossover' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
+      if (before && (inDarkroom || inEffects || edit.base === 'clean' || key === 'grain' || key === 'strength' || key === 'crossover' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
       else schedule();
     }
     update();
@@ -1491,7 +1563,7 @@ function syncEmulsion() {
   if (before) {
     hint = 'Before hides film effects and scan grain.';
   } else if (!edit.strength) {
-    hint = 'Raise Film strength to enable film effects.';
+    hint = 'Raise Film strength to enable the stock emulsion.';
   } else if (!edit.grainEnabled || !edit.grain) {
     hint = 'Enable Stock grain to see the emulsion texture.';
   } else if (edit.emulsion === 'classic') {
@@ -1675,6 +1747,8 @@ function syncStock() {
   if (!stock) return;
   profile.stock = stock.id;
   darkroom.stockChanged();
+  filmEffects.endProof();
+  filmEffects.sync();
   colorTools.stockChanged();
   $('stockName').value = stock.id;
   $('stockName').title = stock.hint ? stock.name + ' — ' + stock.hint : stock.name;
@@ -1798,6 +1872,7 @@ async function showComparison() {
   const thumbnails = cache.tiles;
   const signature = JSON.stringify([settings.id, settings.auto, settings.exposure, settings.preset, settings.angle, settings.crop,
     ...Object.keys(roomDefaults).map(key=>settings[key]),
+    ...Object.keys(filmEffectDefaults).map(key=>settings[key]),
     ...Object.keys(colorDefaults).map(key=>settings[key]), settings.format,
     settings.contrast, settings.texture, settings.clarity, settings.gradation, settings.microcontrast,
     settings.vignette, ...Object.keys(lensDefaults).map(key=>settings[key]), settings.masks, settings.repairs, settings.studio, settings.brush,
@@ -1897,6 +1972,7 @@ comparison.onclick = event => {
 
 function showPanel(mode) {
   darkroom.endProof();
+  filmEffects.endProof();
   colorTools.panel(mode);
   if (mode !== 'ir') cancelPicker();
   if (mode !== 'light') { subject.close(); retouch.close(); lensTools.endProof(); }
@@ -1910,7 +1986,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('colorTabs'), $('roomTabs'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
+for (const group of [$('colorTabs'), $('roomTabs'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -2087,8 +2163,9 @@ function setView(mode, original = before) {
   view = mode;
   if (mode !== 'detail') overview = mode;
   before = original;
-  if (before) { darkroom.endProof(); colorTools.endProof(); lensTools.endProof(); subject.endProof(); retouch.endProof(); }
+  if (before) { darkroom.endProof(); filmEffects.endProof(); colorTools.endProof(); lensTools.endProof(); subject.endProof(); retouch.endProof(); }
   syncEmulsion();
+  filmEffects.sync();
   pressed('fast',view === 'fast');
   pressed('fit',view === 'fit');
   pressed('detail',view === 'detail');
@@ -2280,6 +2357,7 @@ $('save').onclick = async () => {
 const lensTools = initLensTools();
 $('subjectOpen').addEventListener('click',()=>lensTools.endProof(),true);
 const darkroom = initDarkroom();
+const filmEffects = initFilmEffects();
 const colorTools = initColorTools();
 </script>
 <script src="browser.js"></script>

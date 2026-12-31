@@ -1,5 +1,15 @@
 # Digital Film · RAW editor
 
+## Film effects in 0.19.0
+
+Leak positions and roll cutoffs are measured from a chosen edge of the straightened crop. A seed derived from the source and the Pattern control fixes the leak shape across bands, zoomed details and output sizes. The cutoff uses a separate seed so **New pattern** leaves the partial frame in place.
+
+The renderer models additional exposure in display-linear RGB after grading and highlight retention, before scan grain and output encoding. A broad veil, narrower streak and bright core contribute different amounts to each channel. Each dose d moves a channel c toward white by `max(1 - c, 0) × (1 - exp(-d))`. Monochrome uses an equal dose in all three channels. The roll end replaces the obscured area with a pale base and dye fringe or a dark base with a short transition. These are visual approximations of stray light and a partial exposure.
+
+The border is drawn after output sharpening. A 3:2 crop uses the proportions of a 36 × 24 mm gate on a 35 mm strip, with eight rounded holes per long edge. Wide crops can show additional holes. The 120 option uses the proportions of a 56 mm opening on 61.5 mm roll film. The strip rotates for portrait images. Other crop ratios keep their composition. Markings and density use the active profile, including generic markings outside Film mode. Type, arrows and bars are decorative approximations. Some stock and format combinations are creative interpretations.
+
+At Full size the original crop remains at native resolution. At fixed sizes the app calculates the largest inner photo that fits before rendering. The frame uses the same sRGB or 16-bit ProPhoto RGB encoding as its photo. Detail, the 6× effects difference, local editing and AI region coordinates use the inner photograph. The export proof includes the complete strip and any outer platform margins.
+
 ## Studio light color in 0.18.0
 
 Each lamp has a relative temperature and an optional gel. The existing Planckian white-point approximation supplies XYZ values converted to the processing primaries. Each channel is divided by its 5600 K reference and the result is normalized for constant luminance on a gray surface. A lower value warms the light. Global white balance is independent.

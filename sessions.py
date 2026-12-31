@@ -9,6 +9,7 @@ import secrets
 from tempfile import NamedTemporaryFile
 
 from imaging import FORMATS
+from film_effects import EFFECT_CHOICES, EFFECT_RANGES, effect_settings
 from local_light import LocalLight, Mask
 from print_curve import parse_points
 from repairs import parse_repairs
@@ -49,6 +50,7 @@ def _validate_edit(edit):
     """Reject malformed nested controls before they can be saved and restored."""
     if not isinstance(edit, dict) or edit.get('base', 'film') not in ('film', 'clean', 'camera'):
         raise ValueError('Invalid photo edit.')
+    effect_settings(edit)
     LocalLight.from_data(edit)
     parse_crop(edit.get('crop'))
     parse_repairs(edit.get('repairs', []))
@@ -91,8 +93,9 @@ _PIN_SCALARS = frozenset("""
     halo_tint bloom diffusion black_point white_point print_contrast print_fade
     print_shoulder print_toe glare defringe_green defringe_purple spectral
     filter_strength filter_compensate tone_amount ir_balance ir_gain ir_separation
-""".split())
+""".split()) | frozenset(EFFECT_RANGES) | {'border_labels'}
 _PIN_CHOICES = {
+    **EFFECT_CHOICES,
     'base': ('film', 'clean', 'camera'), 'stock': STOCKS,
     'film_scale': ('35mm', '645'), 'emulsion': ('classic', 'auto', 'full'),
     'halation': ('stock', 'custom', 'off'), 'development': ('normal', 'under', 'push', 'over', 'pull'),

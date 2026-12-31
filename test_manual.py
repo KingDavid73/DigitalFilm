@@ -46,7 +46,7 @@ class ManualTests(unittest.TestCase):
         self.assertFalse({'browse', 'shortcuts', 'cameras', 'trouble'} - targets)
         # F1 opens these chapters directly, outside the menu.
         targets.update('start workspace crop film masks brush repair studio color infrared '
-                       'grain darkroom export proof sets sessions chat recipes'.split())
+                       'grain darkroom effects export proof sets sessions chat recipes'.split())
         targets.update(url[1:] for url in manual.links if url.startswith('#'))
         self.assertEqual(targets.difference(manual.ids), set())
         text = ' '.join(manual.words)

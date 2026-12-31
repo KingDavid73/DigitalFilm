@@ -135,7 +135,7 @@ const brushLight = (() => {
     if (controller || !waiting || !panel.open) return;
     waiting = false;
     const token = controller = new AbortController(), version = revision;
-    const optionsDraft = {...options(),preset:'',edge:0,trial:true,view:'fit',before:false,
+    const optionsDraft = {...options(),preset:'',edge:0,trial:true,content_only:true,view:'fit',before:false,
       brush:proof==='before'?[]:draft};
     if (proof==='mask') optionsDraft.show_brush = index;
     if (proof==='diff') optionsDraft.difference = 'brush';

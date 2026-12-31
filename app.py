@@ -28,6 +28,7 @@ from imaging import display_rgb, ColorPreview, FORMATS, Frame, jpeg, save_photo,
 from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
+from film_effects import effect_settings, film_layout
 from local_light import LocalLight
 from lens_tools import LensTools
 from straighten import crop_box, crop_size, parse_crop, rotate
@@ -171,6 +172,8 @@ def color_settings(data):
 
 def without_group(settings, group):
     """Use the same stock and seed, replacing only the selected effect."""
+    if group == 'effects':
+        return replace(settings, leak_style='off', roll_side='off')
     if group == 'retention':
         return replace(settings, highlight_color=0)
     if group == 'grade':
@@ -581,7 +584,7 @@ class Library:
         if not isinstance(development, str) or development not in DEVELOPMENT:
             raise ValueError('Select an available Portra development setting.')
         settings = Adjustments(
-            **darkroom_settings(data), **color_settings(data),
+            **darkroom_settings(data), **color_settings(data), **effect_settings(data),
             development=development,
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),
@@ -660,7 +663,12 @@ class Library:
             repairs = ()
         frame, sources = self.repair_frame(frame, repairs)
         frame = self.straighten(frame, angle, crop)
-        target = plan(preset, *size_for(frame.pixels.shape, 0)) if preset else None
+        native = size_for(frame.pixels.shape, 0)
+        framed = settings.film_border != 'off' and not before
+        if framed:
+            target = film_layout(*native, settings, stock if base == 'film' else None, edge, preset)
+        else:
+            target = plan(preset, *native) if preset else None
         if target:
             edge = target.edge
         content = size_for(frame.pixels.shape, edge)
@@ -821,7 +829,8 @@ class Library:
                 raise ValueError('The comparison framing changed.')
             diff = np.abs(np.subtract(photo, ref, dtype=np.int16))
             photo = np.minimum(diff * 6, 255).astype('uint8')
-        if target and not detail and data.get('view') != 'thumb' and not data.get('content_only'):
+        if (target and not detail and not thumb and not data.get('content_only')
+                and not (framed and group is not None)):
             photo = target.preview(photo)
         px, py = (photo.shape[1]-pw)//2, (photo.shape[0]-ph)//2
         output = io.BytesIO()
@@ -878,7 +887,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(manual_document(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
                 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
-                'brush.css', 'brush.js', 'studio.css', 'studio.js', 'viewing.js', 'viewing.css', 'editor_api.css',
+                'brush.css', 'brush.js', 'studio.css', 'studio.js', 'film_effects.css', 'film_effects.js', 'viewing.js', 'viewing.css', 'editor_api.css',
                 'sessions.js', 'sessions.css', 'repairs.js', 'repairs.css', 'editor_api.js',
                 'darkroom.css', 'darkroom.js', 'color_tools.js', 'color_tools.css',
                 'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',

@@ -18,6 +18,8 @@ Studio's angle parameter rotates the subject oval. The key_angle and rim_angle p
 
 ### Set light color
 
+Use FX when the brief requests a film border or light leak. For example, `{"film_border":"35mm","border_labels":true,"frame_number":14,"leak_style":"amber","leak_side":"right","leak_amount":42,"leak_width":25,"leak_seed":4}` keeps the crop and adds a warm flare. The other border is `120`. Use `roll_side` with `roll_cut` and `roll_finish` (`burn` or `blank`) to make a partial frame. Avoid obscuring important details. The AI draft shows the inside of the photo for region alignment. Check the complete border in Fit after applying, or in the export proof.
+
 For a warm key and cool rim, try `key_temperature: 3800` and `rim_temperature: 8200` inside `studio`. Both lights start at a neutral 5600 K and accept 2000–12000 K in 100 K steps. Lower values warm the light and higher values cool it. Changing a light leaves the photo's white balance alone. Set `amount` above zero to enable Studio and `rim` above zero to see the edge light.
 
 Combine temperature with a gel on either light. Set `key_gel_hue` or `rim_gel_hue` in degrees from 0 to 360. Red is 0°, yellow 60°, green 120°, cyan 180°, blue 240° and magenta 300°. The starting hues are 30° for the key and 210° for the rim. The matching `key_gel_strength` and `rim_gel_strength` controls run from 0 to 100%. A strength of zero removes that gel while keeping the light's temperature.

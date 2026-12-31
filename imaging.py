@@ -366,6 +366,13 @@ class Frame:
             from color_grade import apply_color
         if settings.highlight_color:
             from highlight_color import retain_highlights
+        fog = not before and (settings.roll_side != 'off' or
+                              (settings.leak_style != 'off' and settings.leak_amount))
+        if fog:
+            from film_fog import apply_fog
+        apply_grain = not before and settings.scan_enabled and settings.scan_amount
+        mono = (settings.saturation <= -100 or
+                (settings.strength >= 1. and stock.sensitivity.shape[0] == 1))
         rows = max(128, min(1024, 1_600_000 // w))
 
         def draw_band(y):
@@ -421,9 +428,9 @@ class Frame:
                 lens.finish(visible, x0, y, width, height)
             if settings.highlight_color:
                 visible = retain_highlights(visible, settings, SRGB_TO_ROMM if tiff or proof_tiff else None)
-            if settings.scan_enabled and settings.scan_amount and not before:
-                mono = (settings.saturation <= -100 or
-                        (settings.strength >= 1. and stock.sensitivity.shape[0] == 1))
+            if fog:
+                apply_fog(visible, settings, x0, y, width, height, self.seed, mono)
+            if apply_grain:
                 apply_scan_grain(visible, (x0, y), self.seed, settings, export_edge,
                                  export_edge / max(size), mono)
             if clipped is not None or shadows is not None:
@@ -510,6 +517,14 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
             description += f' / vibrance {color.vibrance:+g}%'
         if color.highlight_color:
             description += f' / highlight color {color.highlight_color}%'
+        if color.film_border != 'off':
+            description += ' / film border ' + color.film_border
+            description += f' frame {color.frame_number}' if color.border_labels else ' unmarked'
+        if color.leak_style != 'off' and color.leak_amount:
+            description += (f' / {color.leak_style} leak {color.leak_side} {color.leak_amount}%'
+                            f' width {color.leak_width}% pattern {color.leak_seed}')
+        if color.roll_side != 'off':
+            description += f' / roll {color.roll_finish} {color.roll_side} {color.roll_cut}%'
         if color.tone_curve:
             description += f' / luminance points {color.tone_curve}'
         if color.grade_strength and any(color.grade_amounts):

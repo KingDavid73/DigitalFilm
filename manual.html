@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.18.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.19.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.18.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.19.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -203,23 +203,24 @@ th,td{padding:4px 7px}
 <a href="#stocks"><span>09</span>Film stock guide</a>
 <a href="#grain"><span>10</span>Grain &amp; film scale</a>
 <a href="#darkroom"><span>11</span>Glow, curves &amp; filters</a>
-<a href="#infrared"><span>12</span>590 nm infrared</a>
+<a href="#effects"><span>12</span>Film borders, leaks &amp; roll ends</a>
+<a href="#infrared"><span>13</span>590 nm infrared</a>
 <div class="label">Local edits</div>
-<a href="#masks"><span>13</span>Radial &amp; linear masks</a>
-<a href="#studio"><span>14</span>Studio lighting</a>
-<a href="#brush"><span>15</span>Dodge &amp; Burn</a>
-<a href="#repair"><span>16</span>Heal, clone &amp; dust</a>
+<a href="#masks"><span>14</span>Radial &amp; linear masks</a>
+<a href="#studio"><span>15</span>Studio lighting</a>
+<a href="#brush"><span>16</span>Dodge &amp; Burn</a>
+<a href="#repair"><span>17</span>Heal, clone &amp; dust</a>
 <div class="label">Working in sets</div>
-<a href="#sets"><span>17</span>Copy, paste &amp; batch export</a>
-<a href="#export"><span>18</span>Export files &amp; sizes</a>
-<a href="#proof"><span>19</span>Preview a phone, screen or print</a>
+<a href="#sets"><span>18</span>Copy, paste &amp; batch export</a>
+<a href="#export"><span>19</span>Export files &amp; sizes</a>
+<a href="#proof"><span>20</span>Preview a phone, screen or print</a>
 <div class="label">Assisted editing</div>
-<a href="#chat"><span>20</span>Edit with ChatGPT</a>
-<a href="#recipes"><span>21</span>External Codex &amp; recipes</a>
+<a href="#chat"><span>21</span>Edit with ChatGPT</a>
+<a href="#recipes"><span>22</span>External Codex &amp; recipes</a>
 <div class="label">Reference</div>
-<a href="#cameras"><span>22</span>Camera support</a>
-<a href="#shortcuts"><span>23</span>Keyboard shortcuts</a>
-<a href="#trouble"><span>24</span>Troubleshooting</a>
+<a href="#cameras"><span>23</span>Camera support</a>
+<a href="#shortcuts"><span>24</span>Keyboard shortcuts</a>
+<a href="#trouble"><span>25</span>Troubleshooting</a>
 </nav>
 <div id="results" hidden><div id="count" class="label" role="status"></div><nav id="matches" aria-label="Search results"></nav><p id="empty" hidden>Try a tool or a shorter phrase, such as “mask”, “grain” or “export”.</p></div>
 </div>
@@ -463,8 +464,24 @@ th,td{padding:4px 7px}
 <p>On <b>Tri-X</b>, <b>HP5 Plus</b> or <b>Delta 3200</b>, try Red to darken a blue sky or Green to lighten foliage. <b>Compensate for filter exposure</b> helps keep neutrals steady. Use Warm or Selenium for print tone. Both High Speed IR looks use separate processing.</p>
 <p><b>6× diff</b> compares a group with its defaults. The comparison and solo views never export.</p>
 </section>
+<section id="effects" data-group="Film &amp; print">
+<div class="cap">12 &nbsp;/&nbsp; Film &amp; print</div><h2>Film borders, leaks &amp; roll ends</h2>
+<p class="lead">Open <b>FX</b> beside Darkroom. You can use any of these effects on its own, even with Clean RAW or Camera. All three start off. <b>Reset effects</b> clears just this panel.</p>
+<h3>Choose a strip</h3>
+<p><b>35 mm</b> adds sprocket holes on both long edges. <b>120 film</b> adds thin, continuous edges. The strip turns with a portrait crop. <b>Edge markings</b> prints the selected film name and a <b>Frame</b> number from 1 to 99. Clean RAW and Camera use a generic Digital Film label. Hide the markings for a plain strip. The lettering and bars are decorative.</p>
+<p>The border sits outside the photograph. It leaves your crop intact and does not change the grain or optical scale set under <a href="#grain">Film scale</a>.</p>
+<h3>Let light in</h3>
+<p>Try <b>Amber</b> for a golden streak, <b>Ruby</b> for a deeper red wash or <b>Prism</b> for a violet and cyan leak. Pick an edge. <b>Amount</b> controls brightness. <b>Width</b> controls how far the leak reaches. A monochrome film at full strength keeps the leak neutral.</p>
+<p><b>New pattern</b> moves the bright spots while keeping your other choices. Enter a previous <b>Pattern</b> number to restore that leak on the same photo. The same number can give a different pattern on another image.</p>
+<h3>Leave a partial frame</h3>
+<p>Set <b>End of roll</b> to any edge. Choose <b>Burned</b> for a pale strip with a bright fringe or <b>Unexposed</b> for a dark strip. <b>Cutoff</b> covers 1–90% of the image from that edge. Set the edge to <b>Off</b> to reveal the original picture again.</p>
+<p>Try a 35 mm border on Portra 400, a 12% burn from the left, and an Amber leak from the right at 40% Amount and 25% Width. <b>6× diff</b> hides the border and shows where the leak and cutoff change the picture.</p>
+<h3>Check the finished file</h3>
+<p>Use <b>Fit</b> to see the edges and <b>100%</b> for the picture itself. At <b>Full size</b>, the border adds pixels outside the crop. For a custom long edge or a platform preset, both photo and film fit inside that size. Check the <a href="#proof">export preview</a> before saving.</p>
+<p>To share the effect, choose <a href="#sets">Apply to…</a> and select <b>Film borders, leaks &amp; roll ends</b>. This copies the frame number too. Change it on individual photos to make a sequence.</p>
+</section>
 <section id="infrared" data-group="Film &amp; print">
-<div class="cap">12 &nbsp;/&nbsp; Film &amp; print</div><h2>590 nm infrared</h2>
+<div class="cap">13 &nbsp;/&nbsp; Film &amp; print</div><h2>590 nm infrared</h2>
 <p class="lead">Start with an original RAF from a suitably converted Fujifilm camera. An ordinary color capture can use Aerochrome · RGB or High Speed IR · RGB for a creative interpretation. It lacks the recorded infrared information.</p>
 <h3>A blue sky and scarlet foliage</h3>
 <ol>
@@ -486,7 +503,7 @@ th,td{padding:4px 7px}
 <div class="tip"><b>Unconverted X-E1?</b> Digital Film recognizes the camera model and starts every X-E1 RAF in IR. Choose <b>Clean RAW</b> or <b>Film</b> for a standard camera. Palette names describe simulated responses. A single converted file cannot reproduce every stock and filter combination exactly.</div>
 </section>
 <section id="masks" data-group="Local edits">
-<div class="cap">13 &nbsp;/&nbsp; Local edits</div><h2>Radial &amp; linear masks</h2>
+<div class="cap">14 &nbsp;/&nbsp; Local edits</div><h2>Radial &amp; linear masks</h2>
 <p class="lead">Separate a subject from its background or hold detail in a sky. Use Fast or Fit and leave Before view so you can place the guides.</p>
 <figure><img src="manual-images/masks.jpg" alt="An oval mask over the aircraft with the mask overlay visible"><figcaption>Use Show mask to check coverage. Turn it off to judge the actual brightness.</figcaption></figure>
 <h3>Lift a subject</h3>
@@ -502,7 +519,7 @@ th,td{padding:4px 7px}
 <p>Use a numbered pin or the menu to select, disable, duplicate or delete a mask. <b>H</b> toggles Guides and <b>O</b> toggles Show mask. <b>Reset edits</b> preserves placement. Changes are live. <b>Done</b> or <b>Esc</b> leaves the panel with your adjustments in place.</p>
 </section>
 <section id="studio" data-group="Local edits">
-<div class="cap">14 &nbsp;/&nbsp; Local edits</div><h2>Studio lighting</h2>
+<div class="cap">15 &nbsp;/&nbsp; Local edits</div><h2>Studio lighting</h2>
 <p class="lead">Start with the direction of the real light. Studio shapes existing tones with a soft oval. You position it by eye, so check hair, shoulders and the background.</p>
 <h3>Build a soft window portrait</h3>
 <ol>
@@ -525,7 +542,7 @@ th,td{padding:4px 7px}
 <p>Try <b>Split</b> for stronger direction, <b>Beauty</b> for more even light, <b>Low key</b> for deep shadows or <b>High key</b> for a brighter frame. For an irregular edge, finish with a separate <a href="#brush">Dodge &amp; Burn</a> layer. Studio has no face or depth detection.</p>
 </section>
 <section id="brush" data-group="Local edits">
-<div class="cap">15 &nbsp;/&nbsp; Local edits</div><h2>Dodge &amp; Burn</h2>
+<div class="cap">16 &nbsp;/&nbsp; Local edits</div><h2>Dodge &amp; Burn</h2>
 <p class="lead">Dodge lightens. Burn darkens. Name layers after the part of the picture they shape so you can change the balance later.</p>
 <figure><img src="manual-images/brush.jpg" alt="Dodge and Burn panel with a stroke painted over the engine cowling"><figcaption>The mask view shows where the brush landed. M returns to the photo.</figcaption></figure>
 <h3>Lead the eye through a landscape</h3>
@@ -541,7 +558,7 @@ th,td{padding:4px 7px}
 <p>Use <b>[</b> and <b>]</b> to resize the brush. Zoom with the wheel and Space-drag to pan. <b>Ctrl+Z</b> and <b>Ctrl+Y</b> work inside the dialog. Each photo allows 12 layers, 300 strokes and 6,000 path points. Use a <a href="#masks">gradient</a> for broad, even coverage.</p>
 </section>
 <section id="repair" data-group="Local edits">
-<div class="cap">16 &nbsp;/&nbsp; Local edits</div><h2>Heal, clone &amp; dust</h2>
+<div class="cap">17 &nbsp;/&nbsp; Local edits</div><h2>Heal, clone &amp; dust</h2>
 <p class="lead">Press J or choose Light → Repair. Work at 100% and choose a sample with similar texture and lighting.</p>
 <table>
 <tr><th>Tool</th><th>Good for</th></tr>
@@ -561,7 +578,7 @@ th,td{padding:4px 7px}
 <p>Choose <b>Apply to… → Replace sensor dust (matching RAWs)</b>. Confirm the same camera body and sensor area. For non-RAF files a matching body identifier is required. The transfer replaces target Dust marks with active source marks and samples the destination afresh. Check each result. Heal and Clone stay on their own frame.</p>
 </section>
 <section id="sets" data-group="Working in sets">
-<div class="cap">17 &nbsp;/&nbsp; Working in sets</div><h2>Copy, paste &amp; batch export</h2>
+<div class="cap">18 &nbsp;/&nbsp; Working in sets</div><h2>Copy, paste &amp; batch export</h2>
 <p class="lead">Start with one representative frame. Share the look across the shoot, then adjust framing, brightness and local work on individual photos.</p>
 <h3>One other photo</h3>
 <p>Choose <b>Copy</b> or <b>Ctrl+C</b>, switch to the target and choose <b>Paste</b> or <b>Ctrl+V</b>. The snapshot stays inside Digital Film. The default global transfer keeps location-specific edits on each frame.</p>
@@ -582,7 +599,7 @@ th,td{padding:4px 7px}
 <p>Each frame keeps its current crop and edits. Format, size and finishing choices are shared. <b>Stop after this photo</b> pauses the queue. Use <b>Export N photos</b> again in the same dialog for the pending items. <b>Done</b> closes the progress view. Reopening preselects the whole group.</p>
 </section>
 <section id="export" data-group="Working in sets">
-<div class="cap">18 &nbsp;/&nbsp; Working in sets</div><h2>Export files &amp; sizes</h2>
+<div class="cap">19 &nbsp;/&nbsp; Working in sets</div><h2>Export files &amp; sizes</h2>
 <p class="lead">Choose a file for its destination. Use a JPEG for delivery and a 16-bit TIFF when you want to keep editing in another application.</p>
 <table>
 <tr><th>Format</th><th>What the file contains</th></tr>
@@ -613,7 +630,7 @@ th,td{padding:4px 7px}
 <div class="tip"><b>Size</b> controls file dimensions. <b>Output for</b> controls finishing and <a href="#proof">the viewing preview</a>. Choose both before making a proof.</div>
 </section>
 <section id="proof" data-group="Working in sets">
-<div class="cap">19 &nbsp;/&nbsp; Working in sets</div><h2>Preview a phone, screen or print</h2>
+<div class="cap">20 &nbsp;/&nbsp; Working in sets</div><h2>Preview a phone, screen or print</h2>
 <p class="lead">Check what people will actually notice. A branch that distracts on a big print may disappear on a phone. A small face can disappear too.</p>
 <figure><img src="manual-images/proof.jpg" alt="Preview output dialog set to Phone"><figcaption>Phone approximates a 390 CSS-pixel view. Use Render proof for the finished file settings.</figcaption></figure>
 <h3>Select Output for</h3>
@@ -633,7 +650,7 @@ th,td{padding:4px 7px}
 <p>This preview estimates viewing scale. It cannot predict a specific paper profile, every phone display or a platform’s recompression.</p>
 </section>
 <section id="chat" data-group="Assisted editing">
-<div class="cap">20 &nbsp;/&nbsp; Assisted editing</div><h2>Edit with ChatGPT</h2>
+<div class="cap">21 &nbsp;/&nbsp; Assisted editing</div><h2>Edit with ChatGPT</h2>
 <p class="lead">Describe where the eye should go, what the light should feel like and which details to preserve. Digital Film renders editable proposals. You choose whether to apply them.</p>
 <figure><img src="manual-images/brief.jpg" alt="ChatGPT Brief pane with intent and protected details beside the plane photograph"><figcaption>Write the visual goal in Brief. Put constraints, such as preserving clean whites, in the separate field.</figcaption></figure>
 <h3>Make a first pass</h3>
@@ -657,7 +674,7 @@ th,td{padding:4px 7px}
 <p><b>Sign out</b> ends the connection. <b>Forget</b> removes the saved account from this installation. <b>Manage usage</b> opens usage settings. If access is unavailable, keep editing locally or use <a href="#recipes">a recipe</a>.</p>
 </section>
 <section id="recipes" data-group="Assisted editing">
-<div class="cap">21 &nbsp;/&nbsp; Assisted editing</div><h2>External Codex &amp; recipes</h2>
+<div class="cap">22 &nbsp;/&nbsp; Assisted editing</div><h2>External Codex &amp; recipes</h2>
 <p class="lead">The native ChatGPT panel works independently. Use External Codex if you already run a local Codex client, or exchange a text recipe manually.</p>
 <h3>Connect a local client once</h3>
 <ol>
@@ -679,7 +696,7 @@ th,td{padding:4px 7px}
 <p>Reference files may be JPEG, PNG, WebP, TIFF or supported RAW, up to 512 MiB each. The editor prepares reduced display JPEGs up to 960 pixels on the long edge. A RAW reference uses its embedded look when available.</p>
 </section>
 <section id="cameras" data-group="Reference">
-<div class="cap">22 &nbsp;/&nbsp; Reference</div><h2>Camera support</h2>
+<div class="cap">23 &nbsp;/&nbsp; Reference</div><h2>Camera support</h2>
 <p class="lead">A familiar extension is a starting point. The camera model, file variant and compression determine whether a particular RAW can be developed.</p>
 <table>
 <tr><th>File type</th><th>Coverage for this edition</th></tr>
@@ -700,7 +717,7 @@ th,td{padding:4px 7px}
 </ol>
 </section>
 <section id="shortcuts" data-group="Reference">
-<div class="cap">23 &nbsp;/&nbsp; Reference</div><h2>Keyboard shortcuts</h2>
+<div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>Keyboard shortcuts</h2>
 <p class="lead">Shortcuts depend on the active tool. Click outside a text or number field before using a letter key.</p>
 <h3>Editor</h3>
 <table>
@@ -738,7 +755,7 @@ th,td{padding:4px 7px}
 <p>Use <b>/</b> or <b>Ctrl+K</b> to focus search, <b>Enter</b> for the first result and <b>Esc</b> to clear. Click a screenshot or press Enter on it to enlarge. Press Esc to close it. Browser Back returns to the preceding chapter.</p>
 </section>
 <section id="trouble" data-group="Reference">
-<div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>Troubleshooting</h2>
+<div class="cap">25 &nbsp;/&nbsp; Reference</div><h2>Troubleshooting</h2>
 <p class="lead">Start with the symptom. Save an editable session before closing the editor, updating or changing projects.</p>
 <h3>I can see only one photo</h3>
 <p>Press <b>B</b>. Pick at least two frames with <b>P</b>, highlight one marked Picked and press Enter. Check the filename list and expand the filmstrip. <a href="#browse">Browse &amp; pick photos</a></p>
@@ -757,7 +774,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.18.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.19.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

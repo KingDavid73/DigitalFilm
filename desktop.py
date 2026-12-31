@@ -255,7 +255,8 @@ def self_test(app):
     from PIL import Image
     import chatgpt_auth, intent_client
     assets = ['manual.html', 'raw_formats.py', 'chatgpt_auth.py', 'intent_client.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
-              'brush.py', 'brush.js', 'brush.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
+              'brush.py', 'brush.js', 'brush.css', 'film_effects.py', 'film_border.py', 'film_fog.py',
+              'film_effects.js', 'film_effects.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
               'sessions.py', 'sessions.js', 'sessions.css', 'repairs.py', 'repairs.js', 'repairs.css', 'editor_api.js',
               'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
               'color_tools.js', 'color_tools.css', 'darkroom.js', 'darkroom.css', 'index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
@@ -268,9 +269,12 @@ def self_test(app):
         path = Path(tmp) / 'Test frame.png'
         Image.linear_gradient('L').convert('RGB').save(path)
         photos = app.Library([path], Path(tmp) / 'scratch')
+        from film_border import frame_size
         for fmt in ('jpeg', 'tiff'):
+            border = '35mm' if fmt == 'jpeg' else '120'
             result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True,
                                      'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True,
+                                     'film_border': border, 'leak_style': 'amber', 'roll_side': 'right',
                                      'repairs': [dict(kind='heal', x=.4, y=.55, r=.025)],
                                      'intent': 'phone', 'amount': 2, 'studio': dict(amount=65),
                                      'vibrance': 25, 'crossover': 100, 'development': 'push',
@@ -291,7 +295,7 @@ def self_test(app):
             if '-35mm-Interlayer-ThreeSpeed-EI800-Push1-D65-Cross100' not in dest.name:
                 raise RuntimeError('Missing development settings on export.')
             with Image.open(dest) as image:
-                if image.size != (192, 256) or not image.info.get('icc_profile'):
+                if image.size != frame_size(192, 256, border) or not image.info.get('icc_profile'):
                     raise RuntimeError('Invalid export dimensions or missing color profile.')
                 image.load()
             if fmt == 'tiff' and tifffile.imread(dest).dtype.name != 'uint16':

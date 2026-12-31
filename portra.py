@@ -96,6 +96,19 @@ class Adjustments:
     grade_strength: int = 100
     hsl: tuple[tuple[int, ...], ...] = ((0, 0, 0),) * 8
 
+    # Optional light exposure and film presentation, after photographic edits.
+    film_border: str = 'off'
+    border_labels: bool = True
+    frame_number: int = 1
+    leak_style: str = 'off'
+    leak_amount: int = 55
+    leak_width: int = 38
+    leak_side: str = 'left'
+    leak_seed: int = 0
+    roll_side: str = 'off'
+    roll_cut: int = 25
+    roll_finish: str = 'burn'
+
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
             return reference_pitch

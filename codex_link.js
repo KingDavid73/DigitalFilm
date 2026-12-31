@@ -126,6 +126,7 @@ const codexLink = (() => {
     if (name==='film_controls') {
       return result({...api.capabilities(),stocks:availableStocks().map(s=>[s.id,s.name]),
         guide:[
+          'Draft images show the cropped photo, excluding its film border. When changing film_border, border_labels or frame_number, explain that the border appears in Fast or Fit after applying the draft and on export.',
           'settings are absolute changes from current. Film strength and grain 1 mean 100%. A stock activates Film. Development and spectral require portra400. Studio.amount must be positive to turn on.',
           'Use normalized crop coordinates x/y from top left, clockwise degrees, EV in stops. Local masks and brush layers append to the original edit. On refine the complete add_masks or add_brush array replaces only the proposed group. Use [] to remove a proposed group.',
           'Each add_masks entry needs type radial or linear, shape fields, and optional local fields. Limit 8 masks total. add_brush allows 12 layers total, up to 300 strokes and 6000 points. Use meaningful names. Radius is a fraction of the short side. Positive EV dodges, negative burns.',

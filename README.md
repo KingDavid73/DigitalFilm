@@ -1,16 +1,26 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.18.0/Digital-Film-Setup-0.18.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.18.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.19.0/Digital-Film-Setup-0.19.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.19.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.18.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.19.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.19.0
+
+The new **FX** panel beside Darkroom has three independent controls. They start off and work with Film, Clean RAW and Camera.
+
+- **Film border** adds a perforated 35 mm strip or slim, unperforated 120 edges. Edge markings follow your selected stock. Set the frame number or hide the markings. The printed bars and letters are simulated.
+- **Light leak** adds an Amber, Ruby or Prism flare. Choose an edge, set the amount and width, then try **New pattern**. The pattern number recalls the same leak on that photograph.
+- **End of roll** obscures part of the frame with a bright **Burned** edge or a dark **Unexposed** strip. Choose the edge and set the cutoff from 1% to 90%.
+
+Try Portra 400 with a 35 mm border, a small Amber leak on the right and 12% burned from the left. Use **6× diff** to isolate the change inside the picture. **Fit** shows the full border. Full-size export adds the film outside your crop, while a custom long edge or platform size includes the border in the chosen output dimensions. Film scale stays independent. Save the edit in a session or use **Apply to…** to share it across a set.
 
 ## What's new in 0.18.0
 
@@ -36,7 +46,7 @@ Light color follows the direction and softness of each source. The renderer comb
 
 **Help → User manual** opens the [illustrated manual](manual.html) in a separate browser tab or window. It ships with the Windows installer and works offline. Press **F1** in the editor for the current tool, or use the **?** in Browse. Help also links directly to keyboard shortcuts, camera support and troubleshooting.
 
-- Follow a first edit from folder to export, apply a look to a set, or find a specific control in 24 chapters.
+- Follow a first edit from folder to export, apply a look to a set, or find a specific control in 25 chapters.
 - Compare four renderings of the same GFX 50R photograph and inspect 100% grain samples at two film scales.
 - Press **/** to search, click an illustration to enlarge it, or choose **Print manual** for the complete guide.
 
