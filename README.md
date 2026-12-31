@@ -1,16 +1,40 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.8.0/Digital-Film-Setup-0.8.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.8.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.9.0/Digital-Film-Setup-0.9.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.9.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.8.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.9.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
+
+## What's new in 0.9.0
+
+### Local masks
+
+Choose **Light → Masks**. Add up to eight adjustments to a photo. Use Fast or Fit to position the shapes and 100% to inspect the result.
+
+- **Shift+M** adds a radial mask with a gentle subject lift (+0.30 EV) and background reduction (−0.25 EV). Drag the center, pull a side to resize or drag the curved arrow to rotate. The **Angle** field accepts tenths of a degree. Drag outside the oval to redraw it.
+- **M** adds a linear gradient starting at −0.35 EV. Drag from full effect toward zero, then move either endpoint to change the angle or extent. Move the center to shift the whole gradient.
+- **O** toggles a red overlay for the selected area. **H** toggles guides. With the guide focused, arrow keys move, Shift+arrows resize and **[** or **]** rotates by a degree. **Invert** flips the shape. **6× diff** shows the selected mask's contribution, including any outside adjustment.
+- **Tone and color** offers local contrast, shadows, highlights, clarity, warmth, tint and saturation. **Luminance range** limits the adjustment to a brightness range. To darken a sky while leaving dark branches alone, lower exposure on a gradient and raise **Low** until the branches drop out of the overlay. Adjust **Softness** to blend the transition.
+- Use the selector or a numbered pin to switch masks. You can duplicate, disable or delete each one. **Reset edits** clears the local adjustments and luminance limits while keeping the shape. **Done** returns to Light.
+
+**Copy** and quick **Paste** preserve each photo's masks, framing and lens corrections. **Apply to…** lets you replace masks or copy individual correction groups explicitly. Guides, overlays and differences never export.
+
+### Lens corrections, curves and clipping
+
+Under **Light → Lens corrections**, adjust Midpoint, Roundness and Feather for the existing Vignette amount. Protection limits positive lifts near the corners. This correction stays centered on the lens when you crop. **Post-crop** gives the final composition a separate vignette. For visible-light shots, **Cleanup** reduces narrow purple and green fringes and veiling glare. Check at 100%. **6× diff · all** compares all three tabs together.
+
+Open **Darkroom → Print → Point curve** to add or drag luminance points. Use the input and output fields for precise values. The endpoints set black and white. Use **[** and **]** to select a point, arrows to move it or Delete to remove an interior point. **Reset curve** keeps the print sliders. **Color → Highlights** now checks shadow clipping as well as highlight clipping in the selected export space.
+
+### Undo and redo
+
+Use **Ctrl+Z** and **Ctrl+Y** (or **Ctrl+Shift+Z**) for up to 60 steps on the current photo, including mask drags, curve edits, cropping and Reset all. The arrow next to **Apply to…** still undoes a batch transfer separately. History lives in the current session. Export your work before closing.
 
 ## What's new in 0.8.0
 
@@ -52,7 +76,7 @@ Pick photos in Browse, then edit any picked frame to open the picked set togethe
 
 For one photo, use **Copy** (Ctrl+C), switch photos and **Paste** (Ctrl+V). Ctrl+Shift+C and Ctrl+Shift+V also work in the editor. Copy takes a snapshot inside Digital Film. Choose **Apply to… → From** to use a copied snapshot for a group later.
 
-Quick paste leaves crop, straightening, vignette and subject light alone. Include them explicitly in **Apply to…** if the compositions match. Auto exposure and As shot use each recipient’s own data. IR reference points and scan grain seeds stay with each photo. Incompatible modes and unavailable photos are skipped. The undo arrow reverses the last paste or group edit, preserving photos you have adjusted since. Edits and picks live in memory. Export before closing.
+Quick paste leaves crop, straightening, lens corrections and masks alone. Include them explicitly in **Apply to…** if the compositions match. Auto exposure and As shot use each recipient’s own data. IR reference points and scan grain seeds stay with each photo. Incompatible modes and unavailable photos are skipped. The undo arrow reverses the last paste or group edit, preserving photos you have adjusted since. Edits and picks live in memory. Export before closing.
 
 ### Light and lens rendering
 
@@ -67,7 +91,7 @@ Try **Summicron** for gentle transitions (+48 Gradation, +14 Microcontrast), or 
 
 Press **C** or click **Crop / level**. Draw a rectangle, drag its edges to resize or drag inside to recompose. Choose Free, Original, Square or a fixed ratio. Press **X** to switch between portrait and landscape. For a vertical crop from a horizontal GFX image, select **4:5**, then drag the frame over the subject. The dimensions show native pixels before any export resize.
 
-Use arrow keys to nudge the crop by one pixel or Shift+arrows for ten. **R** switches to rotation, **G** toggles the grid and **Enter** applies. **Clear crop** keeps the angle. **Reset** inside this tool restores the original framing and angle. If you crop out a subject center or an IR sample, Digital Film reports the change and disables that subject adjustment or returns to automatic IR balance.
+Use arrow keys to nudge the crop by one pixel or Shift+arrows for ten. **R** switches to rotation, **G** toggles the grid and **Enter** applies. **Clear crop** keeps the angle. **Reset** inside this tool restores the original framing and angle. Masks follow recropping and straightening, even if a handle moves off the photo. Use Recenter to bring a shape back. If a crop excludes an IR sample, Digital Film reports the change and returns to automatic IR balance.
 
 ## Browsing and RAW editing
 
@@ -99,7 +123,7 @@ New visible-light RAFs opened from the browser start on **Clean RAW**. **Open ph
 
 Press **R** for rotation in **Crop / level**. Drag left or right to rotate. Hold Shift to slow down or use the − and + buttons for 0.01° steps. Zoom up to 8× with the wheel or buttons, then hold Space and drag to pan. **G** toggles the grid. The amber horizontal guide stays visible. **Draw horizon** lets you trace a tilted edge. **Apply** trims exposed corners and respects your chosen crop. **Cancel** or Escape discards the change.
 
-Under **Light**, raise **Vignette** to lift dark lens corners or lower it to darken the edges. **Subject light** opens a single feathered oval. Drag the center to move it and the four handles to resize it. Adjust Subject and Background separately in stops. **H** hides the guide, the checkbox beside Subject light toggles the effect, and **Done** returns to Light with the adjustment in place.
+Under **Light**, raise **Vignette** to lift dark lens corners or lower it to darken the edges. Open **Masks** for radial and linear local adjustments. See the [mask controls](#local-masks) above.
 
 ### Export for a destination
 

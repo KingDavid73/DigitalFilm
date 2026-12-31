@@ -229,7 +229,8 @@ def self_test(app):
     import rawpy
     import tifffile
     from PIL import Image
-    assets = ['color_tools.js', 'color_tools.css', 'darkroom.js', 'darkroom.css', 'index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
+    assets = ['lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
+              'color_tools.js', 'color_tools.css', 'darkroom.js', 'darkroom.css', 'index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
               'subject.js', 'subject.css', 'transfer.js', 'export_set.js', 'transfer.css', 'camera_look.py', 'straighten.py']
     if not rawpy.libraw_version or not all((app.ROOT / name).is_file() for name in assets):
         raise RuntimeError('Missing LibRaw or editor interface.')
@@ -241,7 +242,11 @@ def self_test(app):
             result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True,
                                      'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True,
                                      'vibrance': 25, 'crossover': 100, 'development': 'push',
-                                     'vignette': .5, 'subject_enabled': True, 'subject_ev': .25,
+                                     'vignette': .5, 'vignette_midpoint': 65, 'post_vignette': -.4,
+                                     'defringe_purple': 40, 'glare': 15,
+                                     'masks': [dict(type='radial', angle=35, ev=.25, clarity=20),
+                                               dict(type='linear', low=42, ev=-.2, warmth=8)],
+                                     'tone_curve': [[0, 0], [150, 162], [255, 255]],
                                      'contrast': 15, 'texture': 10, 'clarity': -8,
                                      'gradation': 32, 'microcontrast': 24,
                                      'halation': 'custom', 'bloom': 20, 'diffusion': 12,

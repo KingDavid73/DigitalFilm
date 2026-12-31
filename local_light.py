@@ -1,7 +1,168 @@
-"""Lens falloff and one elliptical exposure mask in linear camera light."""
+"""Lens falloff and feathered local masks in linear camera light."""
 from dataclasses import dataclass
+from math import cos, hypot, radians, sin
 
 import numpy as np
+
+from corrections import LUMA, SRGB_LUMA, detail_radii, detail_signal
+
+
+def _number(data, key, default, lo, hi):
+    value = data.get(key, default)
+    if type(value) not in (int, float) or not lo <= value <= hi:
+        raise ValueError(f'{key} must be between {lo} and {hi}.')
+    return float(value)
+
+
+def _smooth(t):
+    np.clip(t, 0., 1., out=t)
+    t *= t * (3. - 2. * t)
+    return t
+
+
+def _ellipse(dx, dy, rx, ry, angle, feather):
+    # Rotate displacements in pixels before normalizing by the two radii.
+    if angle:
+        a = radians(angle)
+        c, s = cos(a), sin(a)
+        dx, dy = c*dx + s*dy, c*dy - s*dx
+    u, v = dx / rx, dy / ry
+    t = u*u + v*v
+    if feather:
+        np.sqrt(t, out=t)
+        np.subtract(1., t, out=t)
+        t /= max(1e-7, feather / 100.)
+    else:
+        # Approximate signed distance with the local gradient of r².
+        # Even a hard edge gets a 1.5 pixel transition on each axis.
+        if min(rx, ry) < .001:
+            # Extreme recrops can reduce one axis far below a pixel.
+            gradient = np.hypot(u/rx, v/ry)
+        else:
+            gradient = (u/rx)**2 + (v/ry)**2
+            np.sqrt(gradient, out=gradient)
+        np.maximum(gradient, 1e-12, out=gradient)
+        np.subtract(1., t, out=t)
+        t /= gradient
+        t *= 1. / 3.
+        t += .5
+    return _smooth(t)
+
+
+@dataclass(frozen=True)
+class Mask:
+    type: str
+    enabled: bool
+    invert: bool
+    x: float
+    y: float
+    rx: float
+    ry: float
+    angle: float
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    feather: float
+    low: float
+    high: float
+    softness: float
+    ev: float
+    outside: float
+    contrast: float
+    highlights: float
+    shadows: float
+    clarity: float
+    warmth: float
+    tint: float
+    saturation: float
+
+    @classmethod
+    def from_data(cls, data):
+        if not isinstance(data, dict) or data.get('type') not in ('radial', 'linear'):
+            raise ValueError('Choose a radial or linear mask.')
+        kind = data['type']
+        enabled, invert = data.get('enabled', True), data.get('invert', False)
+        if type(enabled) is not bool or type(invert) is not bool:
+            raise ValueError('Mask switches must be on or off.')
+        low = _number(data, 'low', 0, 0, 100)
+        high = _number(data, 'high', 100, low, 100)
+        # A recrop can move the center, axes or endpoints beyond the frame.
+        coords = {'x': .5, 'y': .5, 'x1': .5, 'y1': .25, 'x2': .5, 'y2': .75}
+        adjustments = ('contrast', 'highlights', 'shadows', 'clarity', 'warmth', 'tint', 'saturation')
+        return cls(
+            type=kind, enabled=enabled, invert=invert, low=low, high=high,
+            softness=_number(data, 'softness', 10, 0, 100),
+            rx=_number(data, 'rx', .25, 1e-8, 10000),
+            ry=_number(data, 'ry', .35, 1e-8, 10000),
+            angle=_number(data, 'angle', 0, -180, 180),
+            feather=_number(data, 'feather', 65 if kind == 'radial' else 100, 0, 100),
+            ev=_number(data, 'ev', 0, -2, 2),
+            outside=_number(data, 'outside', 0, -2, 2),
+            **{key: _number(data, key, value, -10000, 10000) for key, value in coords.items()},
+            **{key: _number(data, key, 0, -100, 100) for key in adjustments})
+
+    @property
+    def active(self):
+        return self.enabled and any((self.ev, self.outside, self.contrast, self.highlights,
+                                     self.shadows, self.clarity, self.warmth, self.tint, self.saturation))
+
+    def shape(self, x, y, width, height):
+        if self.type == 'radial':
+            t = _ellipse(x - self.x * width, y - self.y * height,
+                         self.rx * width, self.ry * height, self.angle, self.feather)
+        else:
+            dx, dy = (self.x2-self.x1)*width, (self.y2-self.y1)*height
+            length = hypot(dx, dy)
+            if not length:
+                return np.zeros((len(y), x.size), 'f')
+            # A plane through the midpoint, perpendicular to the drag line.
+            u = x - (self.x1+self.x2)*width/2
+            v = y - (self.y1+self.y2)*height/2
+            distance = u*(dx/length) + v*(dy/length)
+            t = _smooth(.5 - distance / max(1.5, self.feather * length / 100.))
+        if self.invert:
+            np.subtract(1., t, out=t)
+        return t
+
+    def tonal_range(self, light):
+        # Fall off just outside the interval. Open ends include clipped values.
+        if self.softness < 1e-6:
+            return ((light >= self.low) & (light <= self.high)).astype('f')
+        weight = 1.
+        if self.low:
+            weight = _smooth(1. + (light - self.low) / self.softness)
+        if self.high < 100:
+            weight *= _smooth(1. + (self.high - light) / self.softness)
+        return weight
+
+
+def _luminance(rgb, weights):
+    r, g, b = np.moveaxis(rgb, -1, 0)
+    return g + weights[0]*(r - g) + weights[2]*(b - g)
+
+
+def _color(rgb, fields, weights):
+    """Normalize the temperature and tint gains on a gray patch."""
+    if 'warmth' in fields or 'tint' in fields:
+        warm = .36 * fields.get('warmth', 0.)
+        tint = .40 * fields.get('tint', 0.)
+        red, blue = np.exp2(tint + warm), np.exp2(tint - warm)
+        gain = 1. / (1. + weights[0]*(red - 1.) + weights[2]*(blue - 1.))
+        rgb[..., 0] *= gain * red
+        rgb[..., 1] *= gain
+        rgb[..., 2] *= gain * blue
+    if 'saturation' in fields:
+        amount = fields['saturation']
+        gray = _luminance(rgb, weights)
+        # Limit increased chroma at the lower gamut boundary. Retain highlights
+        # above display white for later film development or output compression.
+        low = rgb.min(axis=2)
+        limit = np.maximum(0., low) / np.maximum(gray - low, 1e-7)
+        amount = np.clip(amount, -1., limit)
+        for channel in np.moveaxis(rgb, -1, 0):
+            channel += amount * (channel - gray)
+    return rgb
 
 
 @dataclass(frozen=True)
@@ -17,69 +178,127 @@ class LocalLight:
     background_ev: float
     # Safe canvas dimensions and the selected crop in its native pixels.
     lens_frame: tuple[int, int, int, int, int, int] | None = None
+    masks: tuple[Mask, ...] = ()
 
     @classmethod
     def from_data(cls, data):
-        def number(key, default, lo, hi):
-            value = data.get(key, default)
-            if type(value) not in (int, float) or not lo <= value <= hi:
-                raise ValueError(f'{key} must be between {lo} and {hi}.')
-            return float(value)
-
         enabled = data.get('subject_enabled', False)
         if type(enabled) is not bool:
             raise ValueError('Subject exposure must be on or off.')
+        masks = data.get('masks', [])
+        if not isinstance(masks, list) or len(masks) > 8:
+            raise ValueError('Use up to eight masks per photo.')
         light = cls(
-            vignette=number('vignette', 0, -2, 3),
+            vignette=_number(data, 'vignette', 0, -2, 3),
             subject_enabled=enabled,
-            subject_x=number('subject_x', .5, 0, 1),
-            subject_y=number('subject_y', .5, 0, 1),
-            radius_x=number('radius_x', .25, .03, 1),
-            radius_y=number('radius_y', .35, .03, 1),
-            feather=number('feather', 65, 0, 100),
-            subject_ev=number('subject_ev', 0, -2, 2),
-            background_ev=number('background_ev', 0, -2, 2))
-        if light.vignette or enabled and (light.subject_ev or light.background_ev):
+            subject_x=_number(data, 'subject_x', .5, 0, 1),
+            subject_y=_number(data, 'subject_y', .5, 0, 1),
+            radius_x=_number(data, 'radius_x', .25, .03, 1),
+            radius_y=_number(data, 'radius_y', .35, .03, 1),
+            feather=_number(data, 'feather', 65, 0, 100),
+            subject_ev=_number(data, 'subject_ev', 0, -2, 2),
+            background_ev=_number(data, 'background_ev', 0, -2, 2),
+            masks=tuple(Mask.from_data(mask) for mask in masks))
+        if masks or light.vignette or enabled and (light.subject_ev or light.background_ev):
             return light
         return None
+
+    def padding(self, width, height):
+        """Two pixels of prefilter support plus two guided-filter windows."""
+        if any(m.enabled and m.clarity for m in self.masks):
+            return 2 + 2 * detail_radii(max(width, height))[1]
+        return 0
 
     def _subject_gain(self, x, y, width, height):
         if self.subject_ev == self.background_ev:
             return np.float32(2. ** self.subject_ev)
-        rx, ry = self.radius_x * width, self.radius_y * height
-        u = (x - self.subject_x * width) / rx
-        v = (y - self.subject_y * height) / ry
-        t = u*u + v*v
-        if self.feather:
-            # The feather extends inward from the ellipse outline.
-            np.sqrt(t, out=t)
-            np.subtract(1., t, out=t)
-            t /= max(1e-7, self.feather / 100.)
-        else:
-            # Approximate signed distance in pixels using the local gradient
-            # of r². Even a hard edge gets a 1.5 pixel transition on each axis.
-            gradient = (u/rx)**2 + (v/ry)**2
-            np.sqrt(gradient, out=gradient)
-            np.maximum(gradient, 1e-12, out=gradient)
-            np.subtract(1., t, out=t)
-            t /= gradient
-            t *= 1. / 3.
-            t += .5
-        np.clip(t, 0., 1., out=t)
-        t *= t * (3. - 2. * t)
+        t = _ellipse(x - self.subject_x * width, y - self.subject_y * height,
+                     self.radius_x * width, self.radius_y * height, 0, self.feather)
         # Interpolate in stops so the midpoint is the mean exposure in EV.
         t *= self.subject_ev - self.background_ev
         t += self.background_ev
         return np.exp2(t, out=t)
 
-    def apply(self, rgb, x0, y0, width, height):
+    def _mask_gain(self, rgb, x, y, width, height, infrared, proof, ir_color):
+        # All masks read one exposure. A lift in one mask must never shift
+        # another mask's luminance limits or feed an edge into its clarity.
+        gray = light = stops = detail = None
+        delta = None
+        fields = {}
+        for index, mask in enumerate(self.masks):
+            show = proof is not None and proof[0] == index
+            if not (show or mask.active):
+                continue
+            area = mask.shape(x, y, width, height)
+            limited = mask.low > 0 or mask.high < 100
+            tonal = mask.contrast or mask.shadows or mask.highlights
+            if gray is None and (limited or tonal):
+                gray = _luminance(rgb, (.38, .32, .30) if infrared else LUMA)
+                np.maximum(gray, 0., out=gray)
+            gate = 1.
+            if limited:
+                if light is None:
+                    # sRGB-encoded scene luminance, measured before development.
+                    light = 100. * np.where(gray <= .0031308, gray * 12.92, 1.055 * gray**(1/2.4) - .055)
+                    np.minimum(light, 100., out=light)
+                gate = mask.tonal_range(light)
+                area *= gate
+            if show:
+                proof[1](int(x[0, 0]), int(y[0, 0]), area)
+            if not mask.active:
+                continue
+            if tonal or mask.ev or mask.outside or mask.clarity:
+                if delta is None:
+                    delta = np.zeros_like(area)
+                if mask.outside:
+                    delta += mask.outside * gate
+                change = mask.ev - mask.outside
+                if tonal:
+                    if stops is None:
+                        stops = np.log2(np.maximum(gray, 1e-7) / .18)
+                    if mask.contrast:
+                        change += (.0032 * mask.contrast) * np.clip(stops, -4., 4.)
+                    if mask.shadows:
+                        change += (.015 * mask.shadows) * _smooth(-stops / 4.)
+                    if mask.highlights:
+                        change += (.0125 * mask.highlights) * _smooth(stops / 3.25)
+                if mask.clarity:
+                    if detail is None:
+                        detail = detail_signal(rgb, detail_radii(max(width, height)), 1., 0, 100)
+                    change += (.06 * mask.clarity) * detail
+                delta += area * change
+            for key in ('warmth', 'tint', 'saturation'):
+                value = getattr(mask, key)
+                if value:
+                    fields[key] = fields.get(key, 0.) + (value / 100.) * area
+        if fields:
+            if infrared:
+                # Keep local color away from calibrated IR signal ratios.
+                if ir_color is not None:
+                    ir_color.update(fields)
+            else:
+                _color(rgb, fields, LUMA)
+        if delta is None:
+            return np.float32(1.)
+        np.clip(delta, -8., 8., out=delta)
+        return np.exp2(delta, out=delta)
+
+    @staticmethod
+    def finish_ir(scan, ir_color):
+        """Apply deferred local color in linear sRGB after IR reconstruction."""
+        return _color(scan, ir_color, SRGB_LUMA)
+
+    def apply(self, rgb, x0, y0, width, height, *, infrared=False, proof=None,
+              ir_color=None, custom_gain=None):
         """Scale a linear RGB band in place. Return gain for the IR noise floor."""
         h, w = rgb.shape[:2]
         # Global pixel centers keep previews, padded bands and detail crops aligned.
         x = np.arange(x0, x0 + w, dtype='f')[None, :] + .5
         y = np.arange(y0, y0 + h, dtype='f')[:, None] + .5
         gain = np.float32(1.)
-        if self.vignette:
+        if custom_gain is not None:
+            gain = np.asarray(custom_gain, dtype='f')
+        elif self.vignette:
             # Approximate cos⁴ light falloff using distance from the optical
             # center. Calibrate the reciprocal gain at the four corner pixels.
             # Cropping off-center must not move the optical center. Only
@@ -98,9 +317,8 @@ class LocalLight:
                 np.reciprocal(gain, out=gain)
         if self.subject_enabled and (self.subject_ev or self.background_ev):
             subject = self._subject_gain(x, y, width, height)
-            if self.vignette:
-                gain *= subject
-            else:
-                gain = subject
+            gain = gain * subject
+        if self.masks:
+            gain = gain * self._mask_gain(rgb, x, y, width, height, infrared, proof, ir_color)
         rgb *= gain[..., None]
         return gain

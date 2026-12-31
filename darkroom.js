@@ -2,7 +2,7 @@
 // with bypassed groups restored to their defaults, leaving the edit untouched.
 const roomGroups = {
   glow: {halation:'stock', halo_amount:70, halo_radius:55, halo_threshold:1.5, halo_tint:85, bloom:0, diffusion:0},
-  print: {black_point:0, white_point:0, print_toe:0, print_contrast:0, print_shoulder:0, print_fade:0},
+  print: {tone_curve:[], black_point:0, white_point:0, print_toe:0, print_contrast:0, print_shoulder:0, print_fade:0},
   mono: {mono_filter:'none', filter_strength:100, filter_compensate:true, print_tone:'neutral', tone_amount:60}
 };
 const roomDefaults = Object.assign({glow_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
@@ -10,6 +10,7 @@ const silverStocks = ['trix400', 'hp5plus', 'delta3200'];
 const silverFilm = s => s.base==='film' && !s.infrared && silverStocks.includes(s.standard.stock);
 
 function initDarkroom() {
+  const curve = initCurveEditor(()=>sync());
   const tabs = $('roomTabs');
   const refresh = [];
   let active = 'glow', solo = null, difference = false;
@@ -143,6 +144,7 @@ function initDarkroom() {
   }
 
   function sync() {
+    curve.draw();
     const film = edit.base==='film', silver = silverFilm(edit);
     const mono = stocks.get(currentProfile().stock)?.monochrome;
     $('glowTab').hidden = !film;
@@ -168,9 +170,9 @@ function initDarkroom() {
     $('toneSlider').hidden = edit.print_tone==='neutral';
     $('glowSolo').hidden = !edit.glow_on || !(edit.bloom || edit.diffusion);
     for (const {button,values} of buttons)
-      button.setAttribute('aria-pressed',Object.entries(values).every(([k,v])=>edit[k]===v));
+      button.setAttribute('aria-pressed',Object.entries(values).every(([k,v])=>k==='tone_curve'?!edit[k].length:edit[k]===v));
     const glow = film && edit.strength && edit.glow_on && (edit.halation!=='stock'||edit.bloom||edit.diffusion);
-    const print = edit.print_on && Object.keys(roomGroups.print).some(k=>edit[k]);
+    const print = edit.print_on && Object.keys(roomGroups.print).some(k=>k==='tone_curve'?edit[k].some(([x,y])=>x!==y):edit[k]);
     const bw = silver && edit.strength && edit.mono_on &&
       ((edit.mono_filter!=='none' && edit.filter_strength) || (edit.print_tone!=='neutral' && edit.tone_amount));
     $('darkroom').classList.toggle('active',Boolean(glow || print || bw));

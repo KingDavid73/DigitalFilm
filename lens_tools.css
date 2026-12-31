@@ -1,0 +1,22 @@
+#lensCorrections { margin-top: 9px; border: 1px solid var(--line); border-radius: 5px; }
+#lensCorrections summary { font-size: 13px; padding: 6px 9px; cursor: pointer; }
+#lensCorrections summary::marker { color: var(--muted); }
+#lensCorrections summary:hover { background: var(--raised); }
+#lensCorrectionState { float: right; color: var(--amber); line-height: 18px; }
+#lensControls { margin: 3px 8px 8px; }
+#lensControls button { padding: 5px 4px; font-size: 12px; position: relative; }
+#lensTabs button[aria-pressed=true] { color: var(--amber); }
+#lensTabs .hasEdits::after { content: ''; position: absolute; top: 3px; right: 3px; background: var(--amber); width: 4px; height: 4px; border-radius: 50%; }
+#lensControls p { margin: 7px 1px; font-size: 12px; color: var(--muted); }
+#lensControls .slider { display: grid; grid-template-columns: 88px minmax(0,1fr) auto; align-items: center; gap: 6px; margin: 3px 0 0; }
+#lensControls .slider>.row { display: contents; }
+#lensControls .slider .value { order: 1; gap: 3px; }
+#lensControls .slider input[type=number] { width: 48px; padding-inline: 4px; }
+#lensControls .slider input[type=range] { margin: 0; background-size: 100% 3px; }
+#lensControls .slider input:disabled { cursor: default; }
+#lensControls .slider:has(#vignette_protectSlider:disabled) { opacity: .6; }
+#defringe_purpleSlider { --bar: linear-gradient(90deg,#555550,#ba83d8); }
+#defringe_greenSlider { --bar: linear-gradient(90deg,#555550,#83c580); }
+#lensActions { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
+#lensActions #lensDiff { padding: 4px 7px; }
+#lensActions #lensDiff[aria-pressed=true] { background: #342d22; color: var(--amber); border-color: var(--amber); }

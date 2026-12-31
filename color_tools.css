@@ -8,7 +8,7 @@
 #colorAdjust .row { gap: 5px; }
 #colorAdjust button, #pickProperty { font-size: 12px; padding: 4px 7px; }
 #colorAdjust button.plain { padding-inline: 0; }
-#colorAdjust :is(#colorDiff,#showBand,#pickBand,#showHighs)[aria-pressed=true] { background: #342d22; color: var(--amber); border-color: var(--amber); }
+#colorAdjust :is(#colorDiff,#showBand,#pickBand,#showHighs,#showLows)[aria-pressed=true] { background: #342d22; color: var(--amber); border-color: var(--amber); }
 #colorActions { margin-block: 3px 8px; }
 #colorActions label { cursor: pointer; }
 #colorAdjust.bypassed > div:not(#colorActions) { opacity: .68; }
@@ -21,11 +21,11 @@
 #colorAdjust .slider input[type=range] { background-size: 100% 3px; margin: 0; }
 #retentionLevels { margin-top: 7px; }
 #clipReadout,#gradeControls,#pickerTools { border-top: 1px solid var(--line); margin-top: 9px; padding-top: 6px; }
-#highCounts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; padding: 8px 10px; background: var(--bg); border-radius: 4px; font: 12px var(--mono); }
-#highCounts:empty { display: none; }
-#highCounts span:nth-child(1) { color: #ff9686; }
-#highCounts span:nth-child(2) { color: #88d9a0; }
-#highCounts span:nth-child(3) { color: #8abffc; }
+:is(#lowCounts,#highCounts) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; padding: 8px 10px; background: var(--bg); border-radius: 4px; font: 12px var(--mono); }
+:is(#lowCounts,#highCounts):empty { display: none; }
+:is(#lowCounts,#highCounts) span:nth-of-type(1) { color: #ff9686; }
+:is(#lowCounts,#highCounts) span:nth-of-type(2) { color: #88d9a0; }
+:is(#lowCounts,#highCounts) span:nth-of-type(3) { color: #8abffc; }
 #gradeWheels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 #gradeWheels button { flex-direction: column; background: transparent; border: 1px solid transparent; padding: 7px 3px 4px; color: var(--muted); gap: 5px; }
 #gradeWheels button[aria-pressed=true] { background: #282824; border-color: #65553a; color: var(--amber); }
@@ -51,3 +51,6 @@
   #gradeWheels .disc { width: 60px; }
   #gradeControls { margin-top: 6px; padding-top: 3px; }
 }
+
+#clipReadout strong { grid-column: 1/-1; font-family: inherit; }
+#clipReadout .segment { margin-top: 8px; }

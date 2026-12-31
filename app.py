@@ -27,6 +27,7 @@ from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
 from local_light import LocalLight
+from lens_tools import LensTools
 from straighten import crop_box, crop_size, parse_crop, rotate
 from monochrome import FILTERS, PRINT_TONES
 from print_curve import preview_curve
@@ -122,6 +123,9 @@ def darkroom_settings(data):
         result[key] = number(data, key, 0, -100, 100, True)
     for key in ('print_fade', 'bloom', 'diffusion'):
         result[key] = number(data, key, 0, 0, 100, True)
+    from print_curve import parse_points
+    if 'tone_curve' in data:
+        result['tone_curve'] = parse_points(data['tone_curve'])
     return dict(result,
                 halo_amount=number(data, 'halo_amount', 70, 0, 200, True),
                 halo_radius=number(data, 'halo_radius', 55, 10, 150, True),
@@ -166,7 +170,7 @@ def without_group(settings, group):
         return replace(settings, halation='stock', bloom=0, diffusion=0)
     if group == 'print':
         return replace(settings, black_point=0, white_point=0, print_toe=0,
-                       print_contrast=0, print_shoulder=0, print_fade=0)
+                       print_contrast=0, print_shoulder=0, print_fade=0, tone_curve=())
     if group == 'mono':
         return replace(settings, mono_filter='none', print_tone='neutral')
     raise ValueError('Choose a darkroom group to compare.')
@@ -447,6 +451,7 @@ class Library:
         angle = number(data, 'angle', 0, -15, 15)
         crop = parse_crop(data.get('crop'))
         lighting = LocalLight.from_data(data)
+        lens = LensTools.from_data(data)
         preset = data.get('preset', '')
         if not isinstance(preset, str) or (preset and preset not in PRESETS):
             raise ValueError('Choose an available export size.')
@@ -528,7 +533,7 @@ class Library:
             settings = replace(settings, strength=0., grain=0., scan_enabled=False)
             if before and base == 'clean':
                 settings = Adjustments(strength=0, grain=0)
-                lighting = None
+                lighting = lens = None
             if base == 'camera' and not before:
                 if not frame.is_raw:
                     raise ValueError('Camera look needs a RAF with a camera preview.')
@@ -553,7 +558,7 @@ class Library:
             if fmt not in ('tiff', 'jpeg'):
                 raise ValueError('Select TIFF or JPEG.')
             quality = number(data, 'quality', 95, 75, 100, True)
-            photo = frame.photo(settings, edge, tiff=fmt == 'tiff', camera_look=look, lighting=lighting)
+            photo = frame.photo(settings, edge, tiff=fmt == 'tiff', camera_look=look, lighting=lighting, lens=lens)
             if target:
                 photo = target.apply(photo)
             mark = ir_filter if stock == 'ir590aero' and frame.ir.xe1 else None
@@ -582,7 +587,7 @@ class Library:
                       number(data, 'detailHeight', 640, 1, 1200, True))
         limit = {'thumb': 320, 'fast': 800}.get(data.get('view'), 1600)
         preview = dict(preview=True, detail=detail, before=before, preview_limit=limit,
-                       camera_look=look, lighting=lighting, proof_tiff=data.get('format') == 'tiff')
+                       camera_look=look, lighting=lighting, lens=lens, proof_tiff=data.get('format') == 'tiff')
         thumb = data.get('view') == 'thumb'
         inspect = not before and not thumb
         group = data.get('difference') if inspect else None
@@ -590,6 +595,12 @@ class Library:
                 if inspect and 'show_band' in data else None)
         picking = inspect and data.get('pick_color') is True
         proof = ColorPreview(picking or mask is not None, inspect and data.get('check_highs') is True)
+        proof.check_lows = inspect and data.get('check_lows') is True
+        if inspect and ('show_mask' in data or group == 'mask'):
+            key = 'diff_mask' if group == 'mask' else 'show_mask'
+            index = number(data, key, None, 0, len(data.get('masks', [])) - 1, True)
+            if key == 'show_mask':
+                proof.mask_index = index
         photo = frame.photo(settings, edge, color_preview=proof, **preview)
         headers = {}
         if not thumb:
@@ -598,26 +609,40 @@ class Library:
             token = secrets.token_hex(12)
             self.color_sample = token, proof.samples
             headers['X-Color-Sample'] = token
-        if proof.clipped is not None:
-            counts = np.count_nonzero(proof.clipped, axis=(0, 1))
-            total = int(np.count_nonzero(proof.clipped.any(axis=2)))
-            headers['X-Highs'] = json.dumps([*map(int, counts), total, int(photo.shape[0]*photo.shape[1])])
+        for name, flags in [('X-Highs', proof.clipped), ('X-Lows', proof.shadows)]:
+            if flags is not None:
+                counts = np.count_nonzero(flags, axis=(0, 1))
+                total = int(np.count_nonzero(flags.any(axis=2)))
+                headers[name] = json.dumps([*map(int, counts), total, int(photo.shape[0]*photo.shape[1])])
         if group is not None:
             # Subtract before JPEG compression, at identical crop and grain
             # coordinates. Only this explicit preview needs the second render.
-            reference = frame.photo(without_group(settings, group), edge, **preview)
+            if group == 'mask':
+                ref = replace(lighting, masks=lighting.masks[:index] + lighting.masks[index+1:])
+                reference = frame.photo(settings, edge, **dict(preview, lighting=ref))
+            elif group == 'lens':
+                ref = replace(lighting, vignette=0.) if lighting else None
+                reference = frame.photo(settings, edge, **dict(preview, lighting=ref, lens=None))
+            else:
+                reference = frame.photo(without_group(settings, group), edge, **preview)
             delta = np.subtract(photo, reference, dtype=np.int16)
             np.abs(delta, out=delta)
             photo = np.minimum(delta * 6, 255).astype(np.uint8)
+        elif proof.mask is not None:
+            # A translucent ruby overlay keeps the underlying photo visible.
+            opacity = proof.mask[..., None] * .58
+            photo = np.rint(photo * (1. - opacity) + opacity * np.array([255, 35, 80], 'f')).astype('uint8')
         elif mask is not None:
             from color_grade import band_mask
             # Unaffected colors go dark. White means full influence.
             weights = band_mask(proof.samples, mask)
             photo = np.repeat(np.rint(255 * weights).astype(np.uint8)[..., None], 3, axis=2)
-        elif proof.clipped is not None and data.get('show_highs') is True:
-            active = proof.clipped.any(axis=2)
+        elif ((proof.clipped is not None and data.get('show_highs') is True)
+              or (proof.shadows is not None and data.get('show_lows') is True)):
+            flags = proof.shadows if data.get('show_lows') is True and proof.shadows is not None else proof.clipped
+            active = flags.any(axis=2)
             photo = np.repeat((photo.mean(axis=2) * .35).astype(np.uint8)[..., None], 3, axis=2)
-            photo[active] = proof.clipped[active] * 255
+            photo[active] = flags[active] * 255
         ph, pw = photo.shape[:2]
         if target and not detail and data.get('view') != 'thumb':
             photo = target.preview(photo)
@@ -665,6 +690,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
                 'darkroom.css', 'darkroom.js', 'color_tools.js', 'color_tools.css',
+                'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
                 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
                 'straighten.css', 'straighten.js', 'subject.js', 'subject.css'):
             asset = ROOT / self.path[len(self.server.prefix):]
@@ -719,7 +745,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json(self):
         length = int(self.headers.get('Content-Length', 0))
-        if not 0 <= length <= 8192:
+        # Up to eight local masks, point curves and the global adjustments.
+        if not 0 <= length <= 16384:
             raise ValueError('Invalid request size.')
         data = json.loads(self.rfile.read(length))
         if not isinstance(data, dict):

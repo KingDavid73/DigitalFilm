@@ -1,32 +1,97 @@
 #subjectOpen { margin-top: 8px; width: 100%; padding: 5px 8px; font-size: 12px; gap: 6px; }
 #subjectOpen.active, #subjectOpen.active #subjectState { color: var(--amber); }
 #subjectState { margin-left: auto; }
-#subjectPanel label { cursor: pointer; gap: 7px; }
-#subjectSliders { margin: 7px 0; }
-#subjectSliders .slider { display: grid; grid-template-columns: 82px minmax(0,1fr) auto; align-items: center; gap: 5px; }
-#subjectSliders .row.spread { display: contents; }
-#subjectSliders .value { order: 1; gap: 3px; }
-#subjectSliders input[type=number] { width: 53px; padding-inline: 4px; }
-#subjectSliders input[type=range] { margin: 0; }
-#subjectDone { color: var(--amber); padding: 3px 8px; }
-#subjectHelp { font-size: 12px; margin-top: 4px; }
-#subjectOverlay { position: absolute; overflow: hidden; touch-action: none; cursor: crosshair; }
+#subjectPanel .row { gap: 6px; }
+#subjectPanel button { font-size: 12px; padding: 4px 7px; }
+#subjectPanel label { cursor: pointer; font-size: 12px; }
+#subjectPanel p { font-size: 12px; margin: 4px 0 7px; }
+#subjectPanel button[aria-pressed=true] { color: var(--amber); border-color: var(--amber); }
+#maskHead { margin-bottom: 7px; }
+#subjectPanel #subjectDone { color: var(--amber); margin-left: auto; padding: 3px 10px; }
+#subjectPanel #maskAdd button { flex: 1; }
+#maskSelection { margin: 8px 0; }
+#maskList { flex: 1; min-width: 0; font-size: 13px; padding: 4px 5px; }
+#maskDelete:enabled:hover { color: #ff907a; }
+#maskProofs label { margin-right: auto; }
+#maskActions { border-top: 1px solid var(--line); padding-top: 3px; }
+#maskActions label { margin-right: auto; }
+#maskActions button.plain { padding-inline: 3px; }
+#subjectSliders { margin: 4px 0 8px; }
+#subjectPanel .slider {
+  display: grid; grid-template-columns: 72px minmax(0,1fr) auto; align-items: center; gap: 5px;
+}
+#subjectPanel .slider + .slider { margin-top: 5px; }
+#subjectPanel .slider .row.spread { display: contents; }
+#subjectPanel .slider .value { order: 1; gap: 3px; }
+#subjectPanel .slider input[type=number] { width: 54px; padding-inline: 3px; }
+#subjectPanel .slider input[type=range] { margin: 0; }
+#subjectPanel details { border-top: 1px solid var(--line); }
+#subjectPanel summary { cursor: pointer; padding: 6px 0; font-size: 12px; font-weight: 500; }
+#subjectPanel summary:hover, #maskTone.edited summary { color: var(--amber); }
+#subjectPanel summary::marker { color: var(--muted); }
+#maskToneSliders { margin-bottom: 8px; }
+#maskLumaState { color: var(--muted); float: right; }
+#maskWarmthSlider { --bar: linear-gradient(90deg,#789ce4,#dedbcc,#e7a146); }
+#maskTintSlider { --bar: linear-gradient(90deg,#69b478,#cdcfc7,#d681b9); }
+#maskSaturationSlider { --bar: linear-gradient(90deg,#777673,#ced0ca,#f6ab41); }
+#maskLowSlider, #maskHighSlider { --bar: linear-gradient(90deg,#080808,#f0f0f0); }
+#subjectPanel :is(#maskWarmthSlider,#maskTintSlider,#maskSaturationSlider,#maskLowSlider,#maskHighSlider) {
+  background-size: 100% 4px;
+}
+
+#subjectOverlay {
+  --wire: #fffd; --edge: #000a;
+  position: absolute; overflow: hidden; touch-action: none; cursor: crosshair; user-select: none;
+}
+#subjectOverlay:focus-visible { outline-offset: -2px; }
 #subjectOval, #subjectFeather {
-  position: absolute; border-radius: 50%; border: 1px solid #fffc;
-  box-shadow: 0 0 0 1px #0007; cursor: move;
+  position: absolute; border-radius: 50%; border: 1px solid var(--wire);
+  box-shadow: 0 0 0 1px var(--edge); cursor: move;
 }
-#subjectOval { transform: translate(-50%,-50%); }
-#subjectFeather { border: 1px dashed #fffc; pointer-events: none; box-shadow: none; }
-#subjectOval [data-handle] {
-  position: absolute; width: 22px; height: 22px; display: grid; place-items: center;
-  transform: translate(-50%,-50%); left: 50%; top: 50%;
+#subjectFeather { border: 1px dashed var(--wire); pointer-events: none; box-shadow: none; }
+#subjectOverlay i {
+  position: absolute; width: 24px; height: 24px; display: grid; place-items: center;
+  transform: translate(-50%, -50%); left: 50%; top: 50%;
 }
-#subjectOval [data-handle]::before {
+#subjectOval i::before, #maskLine i::before {
   content: ''; width: 8px; height: 8px; border-radius: 50%;
-  background: white; border: 1px solid #101010; box-shadow: 0 0 3px #0007;
+  background: white; border: 1px solid #101010; box-shadow: 0 0 3px var(--edge);
 }
-#subjectOval [data-handle=center]::before { width: 12px; height: 12px; background: var(--amber); }
-#subjectOval [data-handle=top] { top: 0; cursor: ns-resize; }
-#subjectOval [data-handle=bottom] { top: 100%; cursor: ns-resize; }
-#subjectOval [data-handle=left] { left: 0; cursor: ew-resize; }
-#subjectOval [data-handle=right] { left: 100%; cursor: ew-resize; }
+#subjectOverlay :is([data-handle=center], [data-handle=mid])::before {
+  width: 12px; height: 12px; background: var(--amber);
+}
+#subjectOval [data-handle=top] { top: 0; }
+#subjectOval [data-handle=bottom] { top: 100%; }
+#subjectOverlay :is([data-handle=left], [data-handle=start]) { left: 0; }
+#subjectOverlay :is([data-handle=right], [data-handle=end]) { left: 100%; }
+#subjectOverlay :is([data-handle=start], [data-handle=end]) { cursor: grab; }
+#subjectOverlay i:hover::before { border-color: var(--amber); }
+#subjectOverlay #maskRotate {
+  border-radius: 100%; background: #101110cc; border: 1px solid var(--wire); color: white; cursor: grab;
+}
+#subjectOverlay #maskRotate:hover { background: var(--amber); color: #101110; }
+#subjectOverlay #maskRotate:active, #subjectOverlay #maskLine i:active { cursor: grabbing; }
+#maskLine {
+  cursor: move; position: absolute; height: 22px; display: grid; place-items: center;
+  background: linear-gradient(var(--wire),var(--wire)) center / 100% 1px no-repeat,
+    linear-gradient(var(--edge),var(--edge)) center / 100% 3px no-repeat;
+}
+/* Perpendicular guides extend beyond the image so they cover every angle. */
+#maskLine::before, #maskLine::after, #maskTransition {
+  pointer-events: none; position: absolute; top: 50%; height: 300vmax;
+  transform: translateY(-50%); border-left: 1px solid var(--wire); box-shadow: -1px 0 var(--edge);
+}
+#maskLine::before { content: ''; left: 0; }
+#maskLine::after { content: ''; left: 100%; }
+#maskLine:not(.inverted)::before, #maskLine.inverted::after { border-left: 2px solid var(--amber); }
+#maskLine:not(.inverted) i[data-handle=start]::before,
+#maskLine.inverted i[data-handle=end]::before { background: var(--amber); }
+#maskLine #maskTransition {
+  border-left: 1px dashed var(--wire); border-right: 1px dashed var(--wire); box-shadow: none;
+}
+#maskLine i { z-index: 1; }
+#subjectOverlay [data-pin] {
+  width: 17px; height: 17px; font: 11px var(--mono); border-radius: 50%;
+  cursor: pointer; color: white; background: #101110bc; border: 1px solid var(--wire);
+}
+#subjectOverlay [data-pin]:hover { color: var(--amber); border-color: var(--amber); }

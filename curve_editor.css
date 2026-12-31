@@ -1,0 +1,13 @@
+#pointEditor { margin: 8px 0; border-block: var(--rule); }
+#pointEditor summary { cursor:pointer; padding:8px 0; font-weight:500; }
+#pointCount { float:right; color:var(--amber); font:12px var(--mono); }
+#pointGraph { display:block; width:100%; height:clamp(155px,24vh,230px); touch-action:none;
+  cursor:crosshair; margin-bottom:8px; background:var(--bg); border:1px solid var(--line); border-radius:5px; }
+#pointGraph .guides { stroke:#ffffff18; fill:none; }
+#pointGraph .guide { stroke:#fff5; stroke-dasharray:4 4; }
+#pointGraph .trace { stroke:var(--amber); stroke-width:2; fill:none; }
+#pointGraph circle { cursor:grab; fill:#282827; stroke:#f7f4ec; stroke-width:1.5; }
+#pointGraph .current { stroke:var(--amber); fill:var(--amber); }
+#pointEditor .levels { display:flex; align-items:center; justify-content:space-between; gap:5px; margin-bottom:6px; }
+#pointEditor .levels label { display:flex; align-items:center; gap:5px; font-size:12px; }
+#pointEditor .levels input { width:49px; padding:4px; }

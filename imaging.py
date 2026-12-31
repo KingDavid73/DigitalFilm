@@ -79,6 +79,10 @@ class ColorPreview:
     check_highs: bool = False
     samples: np.ndarray | None = None
     clipped: np.ndarray | None = None
+    check_lows: bool = False
+    shadows: np.ndarray | None = None
+    mask_index: int | None = None
+    mask: np.ndarray | None = None
 
 
 def encode(rgb, tiff):
@@ -268,7 +272,7 @@ class Frame:
 
     def photo(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
               preview_limit=1600, camera_look=None, lighting=None, *,
-              proof_tiff=False, color_preview=None):
+              proof_tiff=False, color_preview=None, lens=None):
         """Render with overlap so filters see real neighbors at band and crop edges."""
         size = size_for(self.pixels.shape, edge)
         export_edge = max(size)
@@ -311,6 +315,8 @@ class Frame:
         if (denoise or sharpen or settings.microcontrast) and self.noise is None:
             self.noise = noise_profile(self.pixels, self.scale, self.iso)
         noise = self.noise[0] * ratio**.8 if settings.microcontrast else 0.
+        if lighting:
+            pad += lighting.padding(width, height)
         source_pad = pad
         if spatial:
             radii = detail_radii(max(size))
@@ -320,6 +326,8 @@ class Frame:
             source_pad = max(pad, 2 + 2 * (radii[1] if settings.clarity else radii[0]))
             if settings.microcontrast:
                 source_pad = max(source_pad, (radii[0] + 1) + 4 * radii[0])
+        if lens:
+            source_pad += lens.padding(width, height)
         if denoise or sharpen:
             pad += 5  # 2 px local statistics followed by a 3 px blur
             source_pad += 5
@@ -333,12 +341,16 @@ class Frame:
         out = np.empty((h, w, 3), np.uint16 if tiff else np.uint8)
         # A temporary pre-grade buffer serves only the HSL eyedropper and
         # range mask. Use the same preview coordinates before padding.
-        samples = clipped = None
+        samples = clipped = shadows = None
         if preview and color_preview:
             if color_preview.sample:
                 samples = color_preview.samples = np.empty((h, w, 3), dtype='f')
             if color_preview.check_highs:
                 clipped = color_preview.clipped = np.empty((h, w, 3), dtype=bool)
+            if color_preview.check_lows:
+                shadows = color_preview.shadows = np.empty((h, w, 3), dtype=bool)
+            if color_preview.mask_index is not None:
+                color_preview.mask = np.zeros((h, w), dtype='f')
         grading = ((settings.grade_strength and any(settings.grade_amounts))
                    or any(any(row) for row in settings.hsl))
         if grading:
@@ -358,6 +370,8 @@ class Frame:
                 correct_detail(band, self.noise, ratio, denoise, sharpen)
             if wb is not None and not self.ir:
                 band = band @ wb.T
+            if lens:
+                lens.apply(band, left, top, width, height, infrared=bool(self.ir))
             signal = None
             if spatial:
                 field = detail_signal(band, radii, exposure, settings.texture, settings.clarity,
@@ -367,9 +381,15 @@ class Frame:
                 film_top = max(0, y-pad)
                 band = band[film_top-top:end+pad-top]
                 top = film_top
+            mask_proof = None
+            if preview and color_preview and color_preview.mask_index is not None:
+                # Copy only the non-overlapping interior of this worker's band.
+                def write_mask(mx, my, weights):
+                    color_preview.mask[y-y0:end-y0] = weights[y-my:end-my, x0-mx:x0-mx+w]
+                mask_proof = color_preview.mask_index, write_mask
             scan = render(band, settings, self.meter, pitch, (left, top), self.seed, before, size,
                           xe1_ir=self.ir is not None and self.ir.xe1, lighting=lighting,
-                          preview_proxy=bool(limit))
+                          preview_proxy=bool(limit), lens=lens, mask_proof=mask_proof)
             visible = scan[y-top:end-top, x0-left:x0-left+w]
             if self.ir and wb is not None:
                 visible = visible @ wb.T
@@ -388,6 +408,8 @@ class Frame:
             visible = saturate(visible, settings.saturation)
             if not before:
                 visible = tone_print(visible, settings)
+            if lens:
+                lens.finish(visible, x0, y, width, height)
             if settings.highlight_color:
                 visible = retain_highlights(visible, settings, SRGB_TO_ROMM if tiff or proof_tiff else None)
             if settings.scan_enabled and settings.scan_amount and not before:
@@ -395,9 +417,12 @@ class Frame:
                         (settings.strength >= 1. and stock.sensitivity.shape[0] == 1))
                 apply_scan_grain(visible, (x0, y), self.seed, settings, export_edge,
                                  export_edge / max(size), mono)
-            if clipped is not None:
+            if clipped is not None or shadows is not None:
                 destination = visible @ SRGB_TO_ROMM.T if proof_tiff or tiff else visible
-                clipped[y-y0:end-y0] = destination > 1.
+                if clipped is not None:
+                    clipped[y-y0:end-y0] = destination > 1.
+                if shadows is not None:
+                    shadows[y-y0:end-y0] = destination <= 0.
             out[y-y0:end-y0] = encode(visible, tiff)
 
         # NumPy and SciPy release the GIL in these kernels. Render the first
@@ -463,6 +488,8 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
             description += f' / vibrance {color.vibrance:+g}%'
         if color.highlight_color:
             description += f' / highlight color {color.highlight_color}%'
+        if color.tone_curve:
+            description += f' / luminance points {color.tone_curve}'
         if color.grade_strength and any(color.grade_amounts):
             description += (f' / grade {color.grade_hues} {color.grade_amounts}'
                             f' balance {color.grade_balance} overlap {color.grade_overlap}'

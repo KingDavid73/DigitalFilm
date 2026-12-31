@@ -13,7 +13,7 @@ is needed for the desktop app. See README.md for export locations.
 
     Use Copy and Paste (Ctrl+C and Ctrl+V) between photos. Apply to…
     lets you choose settings and send them to Picks, Open photos or
-    Folder. Quick paste preserves crop, angle, vignette and subject light.
+    Folder. Quick paste preserves framing, lens corrections and masks.
     Use Export set… to save the last group. Edits last for this session.
 
     Darkroom contains Glow, Print and B&W. Switch the group checkbox
@@ -33,8 +33,12 @@ is needed for the desktop app. See README.md for export locations.
     edges and press X to swap orientation. Enter applies the crop.
     R opens rotation. Hold Shift for fine rotation or Space to pan.
     G toggles the grid. Draw horizon levels a tilted edge.
-    In Light, Vignette lifts or darkens corners. Subject light adds a
-    soft oval with separate exposure for the subject and background.
+    Open Light > Masks. Shift+M adds a radial mask. Drag the curved
+    arrow to rotate it. M adds a linear gradient. Drag either end to
+    rotate. O shows the selected area and H toggles the guides.
+    Use Light > Lens corrections to shape the vignette, reduce fringing
+    and cut glare. Darkroom > Print > Point curve adjusts luminance.
+    Ctrl+Z undoes the last photo edit. Ctrl+Y redoes it.
     Export > Size includes sharing presets. These select sRGB JPEG and
     add margins if needed to keep the whole frame. See README.md.
 

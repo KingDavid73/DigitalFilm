@@ -1,5 +1,27 @@
 # Digital Film · RAW editor
 
+## Local editing in 0.9.0
+
+### Masks
+
+The mask stack evaluates up to eight shapes against a common input after global exposure and before film development. Radial distance uses pixel coordinates rotated around the center, then normalized independently along each local axis. Linear gradients use the signed projection onto the line between their endpoints. Feathering uses a smooth cubic transition. Inverting a shape preserves the selected brightness interval.
+
+Brightness limits use scene luminance after an sRGB transfer. Their 0–100 scale is a guide to pre-development brightness, so the final scan can look lighter or darker. The bounds taper outward by the Softness value. The overlay shows the shape multiplied by this brightness weight. Outside exposure uses the complementary shape with the same brightness limits. The 6× preview removes only the chosen mask.
+
+Exposure and local tonal changes add in stops, bounded to ±8 EV across masks. Clarity uses a shared guided detail signal with extra overlap in the render bands. Warmth and tint adjust channel gains normalized on gray. Saturation scales differences from luminance. Local color changes in 590 nm mode follow false-color reconstruction to preserve the calibrated sensor ratios. Local exposure also scales the IR noise floor.
+
+Cropping reprojects mask centers, axes and endpoints from the previous crop through the straightened canvas. Rotation and length calculations take place in pixels. A mask may extend beyond the new crop. Mask changes have no effect on stored source pixels, reference metering or random seeds.
+
+### Optics
+
+The original corner gain remains the default. Roundness blends it toward frame-shaped or circular falloff. Midpoint shifts the transition and Feather redistributes gain across it. At maximum Protection the strongest positive optical correction is halved in stops. The independent output vignette follows the finished crop after color and print toning, before highlight retention and scan grain.
+
+Visible-light cleanup works in linear Rec.2020. Defringing tests for a narrow purple or green chroma peak at a luminance edge. Broad regions of color should remain unaffected. Cut glare removes an estimated neutral veil from shadows and midtones, tapering toward highlights. Both are approximations. Inspect fine colored edges at 100%. Neither can restore a blocked corner or resolve detail lost to flare. Both stay off on converted 590 nm files.
+
+### Point curve and warnings
+
+The point editor uses an ordered, monotone cubic Hermite curve in square-root luminance after the print controls. Up to twelve points include both endpoints. A raised black level contributes a neutral floor. A positive linear extension preserves separation above the white endpoint. Identity curves bypass the extra processing. The print response graph includes both stages. Clipping estimates mark values at or below zero and above one in the target primaries after grain, before encoding, excluding export margins.
+
 ## Color in 0.8.0
 
 ### Selective color and three-way grading

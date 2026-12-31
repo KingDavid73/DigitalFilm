@@ -26,26 +26,33 @@ function initColorTools() {
   }
   function preview(settings) {
     if ($('colorPanel').hidden || settings.before) return;
-    if (checking()) settings.check_highs = true;
+    if (checking()) settings.check_lows = settings.check_highs = true;
     if (proof==='difference') settings.difference = tool;
     if (proof==='highs') settings.show_highs = true;
+    if (proof==='lows') settings.show_lows = true;
     if (proof==='mask') settings.show_band = band;
     if (proof==='picker') settings.pick_color = true;
   }
   function display(headers,settings) {
+    $('clipSpace').textContent = settings.format==='tiff' ? 'ProPhoto RGB' : 'sRGB';
     sampleToken = headers.get('X-Color-Sample') || '';
     if (proof==='picker' && !gesture) pickerHint();
-    const data = headers.get('X-Highs');
-    const output = $('highCounts');
+    renderCounts($('highCounts'), headers.get('X-Highs'), 'Highlights', 'above white');
+    renderCounts($('lowCounts'), headers.get('X-Lows'), 'Shadows', 'at or below black');
+  }
+  function renderCounts(output,data,title,range) {
+    output.hidden = !data;
     output.replaceChildren();
-    $('clipSpace').textContent = settings.format==='tiff' ? 'ProPhoto RGB' : 'sRGB';
     if (!data) return;
+    const heading = document.createElement('strong');
+    heading.textContent = title;
+    output.append(heading);
     const counts = JSON.parse(data);
     for (const [i,label] of ['R','G','B','Any'].entries()) {
       const item = document.createElement('span');
       const percent = counts[i] * 100 / counts[4];
       item.textContent = label+' '+(percent>0 && percent<.01 ? '<0.01' : percent.toFixed(2))+'%';
-      item.title = counts[i].toLocaleString()+' of '+counts[4].toLocaleString()+' preview pixels over white';
+      item.title = counts[i].toLocaleString()+' of '+counts[4].toLocaleString()+' preview pixels '+range;
       output.append(item);
     }
   }
@@ -74,6 +81,7 @@ function initColorTools() {
     $('colorAdjust').classList.toggle('bypassed',!enabled());
     pressed('colorDiff',proof==='difference');
     pressed('showHighs',proof==='highs');
+    pressed('showLows',proof==='lows');
     pressed('showBand',proof==='mask');
     pressed('pickBand',proof==='picker');
     frame.classList.toggle('pickingBand',proof==='picker');
@@ -147,6 +155,7 @@ function initColorTools() {
     change(()=>Object.assign(edit,structuredClone(colorGroups[tool])));
   };
   $('colorDiff').onclick = () => toggle('difference');
+  $('showLows').onclick = () => toggle('lows');
   $('showHighs').onclick = () => toggle('highs');
   $('showBand').onclick = () => toggle('mask');
   $('pickBand').onclick = () => toggle('picker');

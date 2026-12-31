@@ -53,7 +53,7 @@ const remapCropPoints = (() => {
   // when only a copied crop is pasted onto an already-edited photo.
   function remap(target, nextAngle, nextCrop, id) {
     const warnings = [];
-    if (!target.subject_enabled && target.ir_x==null) return warnings;
+    if (!target.masks.length && target.ir_x==null) return warnings;
     const size = originalDimensions.get(id);
     const bounds = (angle,crop) => size ? pixelBox(size,angle,crop) :
       {sw:1,sh:1,x:0,y:0,w:1,h:1,...crop};
@@ -64,22 +64,25 @@ const remapCropPoints = (() => {
       const u = old.x+px*old.w-old.sw/2, v = old.y+py*old.h-old.sh/2;
       const x = (c*u-s*v+next.sw/2-next.x)/next.w;
       const y = (s*u+c*v+next.sh/2-next.y)/next.h;
-      if (x>=0 && x<=1 && y>=0 && y<=1) return [x,y];
+      return [x,y];
     }
     if (target.ir_x!=null) {
       const dest = project(target.ir_x,target.ir_y);
-      if (!dest) warnings.push('IR sample cropped out. Using automatic balance.');
-      [target.ir_x,target.ir_y] = dest || [null,null];
+      const inside = dest.every(v=>v>=0 && v<=1);
+      if (!inside) warnings.push('IR sample cropped out. Using automatic balance.');
+      [target.ir_x,target.ir_y] = inside ? dest : [null,null];
     }
-    if (target.subject_enabled) {
-      const dest = project(target.subject_x,target.subject_y);
-      if (dest) {
-        [target.subject_x,target.subject_y] = dest;
-        target.radius_x = clamp(target.radius_x*old.w/next.w,.03,1);
-        target.radius_y = clamp(target.radius_y*old.h/next.h,.03,1);
+    // Preserve the original subject even when a handle leaves the frame.
+    // Only apply the aspect ratio change after rotating in pixel space.
+    for (const m of target.masks) {
+      if (m.type==='linear') {
+        [m.x1,m.y1] = project(m.x1,m.y1);
+        [m.x2,m.y2] = project(m.x2,m.y2);
       } else {
-        target.subject_enabled = false;
-        warnings.push('Subject center cropped out. Subject light turned off.');
+        [m.x,m.y] = project(m.x,m.y);
+        m.rx *= old.w/next.w;
+        m.ry *= old.h/next.h;
+        m.angle = (m.angle+nextAngle-target.angle+540)%360-180;
       }
     }
     return warnings;
@@ -189,6 +192,7 @@ const remapCropPoints = (() => {
       const warnings = remap(edit,angle,crop,photo);
       edit.angle = angle;
       edit.crop = crop;
+      subject.refresh();
       $('straightenLabel').textContent = crop ? 'Cropped' : angle ? angle.toFixed(2)+'°' : 'Crop / level';
       $('resolution').textContent = '…';
       cancelPicker();

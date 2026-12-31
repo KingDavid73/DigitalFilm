@@ -75,7 +75,9 @@ body.dragging #drop { display: flex; }
 #toolbar { border-top: 1px solid var(--line); padding: 10px 18px; background: var(--surface); flex-wrap: wrap; }
 #meta { display: flex; flex-wrap: wrap; gap: 4px 15px; color: var(--muted); }
 #camera { color: var(--text); }
-#views { margin-left: auto; font-size: 12px; gap: 8px; }
+#photoHistory { margin-left:auto; gap:4px; }
+#photoHistory button { padding:6px 7px; }
+#views { font-size: 12px; gap: 8px; }
 #views button { padding: 6px 10px; }
 #before[aria-pressed=true] { border-color: var(--amber); color: var(--amber); }
 .segment { background: #101110; padding: 3px; display: flex; border-radius: 6px; gap: 2px; }
@@ -393,6 +395,8 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="browser.css">
 <link rel="stylesheet" href="straighten.css">
 <link rel="stylesheet" href="subject.css">
+<link rel="stylesheet" href="lens_tools.css">
+<link rel="stylesheet" href="curve_editor.css">
 <link rel="stylesheet" href="transfer.css">
 <link rel="stylesheet" href="darkroom.css">
 <link rel="stylesheet" href="color_tools.css">
@@ -433,14 +437,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <p class="muted">Fujifilm RAF, TIFF, JPEG or PNG</p>
       </div>
       <img id="frame" draggable="false" alt="Developed preview" hidden>
-      <div id="subjectOverlay" hidden>
-        <div id="subjectOval" tabindex="0" role="group" aria-label="Move subject with arrow keys. Hold Shift to resize.">
-          <div id="subjectFeather"></div>
-          <div data-handle="left"></div><div data-handle="top"></div>
-          <div data-handle="right"></div><div data-handle="bottom"></div>
-          <div data-handle="center"></div>
-        </div>
-      </div>
+      <div id="subjectOverlay" hidden></div>
       <div id="irTarget" hidden></div>
       <div id="irPickHint" role="status" hidden>Pick a sunlit gray or white patch. Avoid foliage for red leaves. Press Esc to cancel.</div>
       <div id="originalFlag" hidden>Before</div>
@@ -448,6 +445,10 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     </div>
     <div id="toolbar" class="row spread">
       <div id="meta" class="mono"><span id="camera"></span><span id="size"></span><span id="iso"></span></div>
+      <div class="row" id="photoHistory" aria-label="Photo history" role="group">
+        <button id="undoPhoto" disabled title="Undo photo edit (Ctrl+Z)" aria-label="Undo photo edit"><svg viewBox="0 0 24 24"><path d="M3 10h11a6 6 0 0 1 0 12H8M9 4l-6 6 6 6"/></svg></button>
+        <button id="redoPhoto" disabled title="Redo photo edit (Ctrl+Y)" aria-label="Redo photo edit"><svg viewBox="0 0 24 24"><path d="M21 10H10a6 6 0 0 0 0 12h6M15 4l6 6-6 6"/></svg></button>
+      </div>
       <fieldset id="views" class="row" disabled>
         <button id="straighten" title="Crop (C) or straighten (R)">
           <svg viewBox="0 0 24 24"><path d="M2 12h20M5 8l1-5 15 3-1 4M19 16l-1 5-15-3 1-4"/></svg><span id="straightenLabel">Crop / level</span>
@@ -605,8 +606,9 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
                 <path d="M0 64L256 0" stroke="#85877f" stroke-dasharray="4 4"/>
                 <polyline id="responseCurve" points="0,64 256,0"/>
               </svg>
+              <div id="pointEditor"></div>
               <div id="printSliders"></div>
-              <p>Toe shapes deep shadows. Shoulder rolls off highlights. Fade lifts the darkest blacks. Middle gray stays fixed.</p>
+              <p>Toe shapes deep shadows. Shoulder rolls off highlights. Fade lifts the darkest blacks. Toe and shoulder keep middle gray fixed.</p>
             </div>
             <div id="monoTools" hidden>
               <div id="chooseSilver">
@@ -635,7 +637,12 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <div id="lightPanel">
           <div id="generalLight">
           <div class="row spread" id="autoLine"><label class="row"><input id="auto" type="checkbox" checked>Auto exposure</label><span class="mono" id="meter"></span></div>
+          <button id="subjectOpen" title="Edit masks · M for a linear gradient · Shift+M for a radial mask" class="row spread">
+            <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="7"/><circle cx="12" cy="12" r="2"/></svg>
+            Masks<span id="subjectState" class="mono muted"></span><svg><use href="#arrow"/></svg>
+          </button>
           <div id="sliders"></div>
+          <div id="lensTools"></div>
           <details id="lens">
             <summary>Lens rendering<span id="lensState"></span></summary>
             <div class="segment" id="lensPresets" role="group" aria-label="Lens-inspired starting points">
@@ -646,23 +653,8 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             <p class="muted" id="lensNote"></p>
             <div id="lensSliders"></div>
           </details>
-          <button id="subjectOpen" class="row spread">
-            <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="7"/><circle cx="12" cy="12" r="2"/></svg>
-            Subject light<span id="subjectState" class="mono muted"></span><svg><use href="#arrow"/></svg>
-          </button>
           </div>
-          <div id="subjectPanel" hidden>
-            <div class="row spread">
-              <label class="row"><input type="checkbox" id="subjectEnabled">Subject light</label>
-              <button id="subjectDone">Done</button>
-            </div>
-            <div id="subjectSliders"></div>
-            <div class="row spread">
-              <label class="row" title="Show or hide the oval (H)"><input type="checkbox" id="subjectGuide" checked>Show oval</label>
-              <button id="subjectReset" class="plain">Reset oval</button>
-            </div>
-            <p id="subjectHelp" class="muted"></p>
-          </div>
+          <div id="subjectPanel" hidden></div>
         </div>
         <div id="colorPanel" hidden>
           <div id="colorTabs" role="group" aria-label="Color tools">
@@ -702,9 +694,14 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
               </div>
               <p>Ease bright colors toward white while keeping hues distinct. Already clipped capture detail cannot be restored.</p>
               <div id="clipReadout">
-                <div class="row spread"><strong id="clipSpace"></strong><button id="showHighs" aria-pressed="false">Show clipping</button></div>
-                <div id="highCounts" aria-live="polite"></div>
-                <p>Estimated before export. Colored pixels show which channels exceed white in the selected format.</p>
+                <div class="row spread"><strong id="clipSpace"></strong><span class="muted">Clipping estimate</span></div>
+                <div class="segment">
+                  <button id="showHighs" aria-pressed="false">Show highlights</button>
+                  <button id="showLows" aria-pressed="false">Show shadows</button>
+                </div>
+                <div id="highCounts"></div>
+                <div id="lowCounts"></div>
+                <p>Colors mark channels above white or at and below black for the selected export format. White marks all three.</p>
               </div>
             </div>
             <div id="gradeColors" hidden>
@@ -959,6 +956,8 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   </div>
   <div id="contactSheet"></div>
 </dialog>
+<script src="lens_tools.js"></script>
+<script src="curve_editor.js"></script>
 <script src="darkroom.js"></script>
 <script src="color_tools.js"></script>
 <script>
@@ -978,8 +977,7 @@ const frame = $('frame');
 const defaults = {
   ...roomDefaults,
   base:'film', angle:0, crop:null,
-  vignette:0, subject_enabled:false, subject_x:.5, subject_y:.5,
-  radius_x:.25, radius_y:.35, feather:65, subject_ev:.30, background_ev:-.25,
+  vignette:0, ...lensDefaults,
   strength:1, grain:1, grainEnabled:true, emulsion:'auto', film_scale:'645', interlayer:false, variation:1,
   development:'normal', spectral:false,
   scan_enabled:false, scan_amount:100, scan_size:100, scan_roughness:50, scan_color:20, scan_seed:0,
@@ -989,7 +987,7 @@ const defaults = {
 };
 // The camera's white balance and an infrared rendering's final color are independent.
 function newEdit(infrared = false, standardStock = 'portra400', irStock = 'ir590aero') {
-  return {...defaults, ...structuredClone(colorDefaults), infrared,
+  return {...defaults, masks:[], ...structuredClone(colorDefaults), infrared,
     standard:{stock:standardStock, temperature:null, tint:0},
     ir:{stock:irStock, temperature:null, tint:0, ir_filter:'16'}};
 }
@@ -1059,6 +1057,7 @@ function enableControls() {
   $('views').disabled = $('adjust').disabled = $('filmControls').disabled = unavailable;
   $('export').disabled = busy;
   $('save').disabled = unavailable || frame.hidden;
+  photoHistory.sync();
   editTransfer.sync();
   setExport.sync();
   photoBrowser.syncEditorStrip();
@@ -1159,10 +1158,13 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', ...colorLabels}[settings.difference];
-  } else if (settings.show_highs || settings.show_band!==undefined) {
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', ...colorLabels}[settings.difference];
+  } else if (settings.show_mask!==undefined) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = settings.show_highs ? 'Highlight clipping · '+(settings.format==='tiff'?'ProPhoto RGB':'sRGB') :
+    $('originalFlag').textContent = 'Mask '+(settings.show_mask+1)+' · Overlay';
+  } else if (settings.show_highs || settings.show_lows || settings.show_band!==undefined) {
+    $('originalFlag').hidden = false;
+    $('originalFlag').textContent = (settings.show_highs || settings.show_lows) ? (settings.show_lows?'Shadow':'Highlight')+' clipping · '+(settings.format==='tiff'?'ProPhoto RGB':'sRGB') :
       'HSL range · '+bandNames[settings.show_band];
   }
   $('camera').textContent = headers.get('X-Camera') || '';
@@ -1190,6 +1192,8 @@ async function render() {
   const settings = options();
   darkroom.preview(settings);
   colorTools.preview(settings);
+  lensTools.preview(settings);
+  subject.preview(settings);
   let url;
   clearTimeout(progressTimer);
   progressTimer = setTimeout(() => showProgress(frame.hidden ? 'Developing photo…' : 'Updating preview…'), 220);
@@ -1215,6 +1219,7 @@ async function render() {
   }
 }
 function schedule(delay = 110) {
+  photoHistory.record();
   renderVersion++;
   clearTimeout(debounceTimer);
   queued = false;
@@ -1348,7 +1353,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
         edit.scan_enabled = edit.scan_amount > 0;
         syncScanGrain();
       }
-      if (key === 'feather') subject.sync();
+      if (key === 'vignette') lensTools.sync();
       if (before && (inDarkroom || edit.base === 'clean' || key === 'grain' || key === 'strength' || key === 'crossover' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
       else schedule();
     }
@@ -1692,8 +1697,7 @@ async function showComparison() {
     ...Object.keys(roomDefaults).map(key=>settings[key]),
     ...Object.keys(colorDefaults).map(key=>settings[key]), settings.format,
     settings.contrast, settings.texture, settings.clarity, settings.gradation, settings.microcontrast,
-    settings.vignette, settings.subject_enabled && [settings.subject_x,settings.subject_y,
-      settings.radius_x,settings.radius_y,settings.feather,settings.subject_ev,settings.background_ev],
+    settings.vignette, ...Object.keys(lensDefaults).map(key=>settings[key]), settings.masks,
     settings.shadows, settings.highlights, settings.grain, settings.emulsion, settings.film_scale,
     settings.interlayer, settings.strength, settings.variation, settings.edge,
     !edit.infrared && [settings.development, settings.spectral],
@@ -1792,7 +1796,7 @@ function showPanel(mode) {
   darkroom.endProof();
   colorTools.panel(mode);
   if (mode !== 'ir') cancelPicker();
-  if (mode !== 'light') subject.close();
+  if (mode !== 'light') { subject.close(); lensTools.endProof(); }
   for (const button of $('adjustModes').children) {
     $(button.id + 'Panel').hidden = button.id !== mode;
     pressed(button.id, button.id === mode);
@@ -1839,6 +1843,9 @@ for (const key of ['sharpen', 'denoise']) {
 }
 function syncEdit() {
   subject.close();
+  subject.refresh();
+  lensTools.endProof();
+  lensTools.sync();
   $('straightenLabel').textContent = edit.crop ? 'Cropped' : edit.angle ? edit.angle.toFixed(2)+'°' : 'Crop / level';
   syncStock();
   syncSourceControls();
@@ -1914,6 +1921,7 @@ async function loadPhoto(route, data, file, group = []) {
     edit = adjustments.get(photo) || newEdit(useIR, edit.standard.stock);
     if (route === 'browse-edit' && rawFile && !useIR && !adjustments.has(photo)) edit.base = 'clean';
     if (!rawFile || !stocks.has('ir590aero')) edit.infrared = false;
+    photoHistory.open();
     syncMode();
     frame.hidden = $('histogram').hidden = $('originalFlag').hidden = true;
     for (const id of ['size','iso','camera','resolution','meter']) $(id).textContent = '';
@@ -1966,7 +1974,7 @@ function setView(mode, original = before) {
   view = mode;
   if (mode !== 'detail') overview = mode;
   before = original;
-  if (before) { darkroom.endProof(); colorTools.endProof(); }
+  if (before) { darkroom.endProof(); colorTools.endProof(); lensTools.endProof(); subject.endProof(); }
   syncEmulsion();
   pressed('fast',view === 'fast');
   pressed('fit',view === 'fit');
@@ -2027,7 +2035,7 @@ $('irPicker').onclick = () => {
 const fractional = v => Math.max(0, Math.min(1, v));
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || busy || photo === null || document.querySelector('dialog[open]')) return;
-  if (event.key === 'Escape') colorTools.endProof();
+  if (event.key === 'Escape') { colorTools.endProof(); lensTools.endProof(); }
   if (pickingNeutral && event.key === 'Escape') return cancelPicker();
   if (pickingNeutral && event.target === $('irPicker')) {
     const offset = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[event.key];
@@ -2047,6 +2055,12 @@ document.addEventListener('keydown', event => {
   if (event.repeat) return;
   if (event.target.matches('input, select')) return;
   if (event.key === '\\') setView(view,!before);
+  if (event.key.toLowerCase()==='m') {
+    showPanel('light');
+    if ($('subjectPanel').hidden) $('subjectOpen').click();
+    $(event.shiftKey ? 'maskRadial' : 'maskLinear').click();
+    $('subjectPanel').scrollIntoView({block:'nearest'});
+  }
   if (event.key === 'ArrowLeft') move(-1);
   if (event.key === 'ArrowRight') move(1);
 });
@@ -2150,11 +2164,14 @@ $('save').onclick = async () => {
     if (queued) render();
   }
 };
+const lensTools = initLensTools();
+$('subjectOpen').addEventListener('click',()=>lensTools.endProof(),true);
 const darkroom = initDarkroom();
 const colorTools = initColorTools();
 </script>
 <script src="browser.js"></script>
 <script src="straighten.js"></script>
+<script src="edit_history.js"></script>
 <script src="subject.js"></script>
 <script src="transfer.js"></script>
 <script src="export_set.js"></script>

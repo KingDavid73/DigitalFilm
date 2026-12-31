@@ -75,6 +75,7 @@ class Adjustments:
     print_contrast: int = 0
     print_shoulder: int = 0
     print_fade: int = 0
+    tone_curve: tuple[tuple[int, int], ...] = ()
     mono_filter: str = 'none'
     filter_strength: int = 100
     filter_compensate: bool = True
@@ -428,16 +429,23 @@ def scan_slopes(stock, crossover):
 
 
 def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
-           preview_proxy=False, lighting=None):
+           preview_proxy=False, lighting=None, lens=None, mask_proof=None):
     """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
     stock = STOCKS[settings.stock]
     exposure_scale = exposure_adjust(rgb, settings, meter, track=stock.infrared)
+    ir_color = {} if stock.infrared and lighting else None
     if lighting is not None:
-        gain = lighting.apply(rgb, *xy, *(full_size or rgb.shape[1::-1]))
+        size = full_size or rgb.shape[1::-1]
+        gain = (lens.gain(*xy, *rgb.shape[1::-1], *size, lighting.lens_frame)
+                if lens and lens.custom_vignette else None)
+        gain = lighting.apply(rgb, *xy, *size, infrared=stock.infrared,
+                              proof=mask_proof, ir_color=ir_color, custom_gain=gain)
         if stock.infrared:
             exposure_scale = exposure_scale * gain
         del gain
     if before or settings.strength == 0:
+        if ir_color:
+            return lighting.finish_ir(rgb, ir_color)
         return rgb if stock.infrared else clean_conversion(rgb)
     if settings.stock == 'portra400' and settings.development != 'normal':
         stock = portra_variant(settings.development)
@@ -509,14 +517,14 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
     if settings.stock == 'metropolis':
         scan = metropolis_scan(scan)
     if settings.strength < 1.:
-        return mix_lightness(rgb if stock.infrared else clean_conversion(rgb), scan, settings.strength)
-    if boost > 1.:
+        scan = mix_lightness(rgb if stock.infrared else clean_conversion(rgb), scan, settings.strength)
+    elif boost > 1.:
         # Both print curves read the same scan. Blending independent endpoints
         # avoids double processing the grain or extrapolating clipped colors.
         bold = creative_print(scan, stock.bold_look, protect_chroma=True)
-        if boost >= 2.:
-            return bold
-        return mix_lightness(creative_print(scan, stock.print_look), bold, boost - 1.)
-    if boost:
-        return mix_lightness(scan, creative_print(scan, stock.print_look), boost)
+        scan = bold if boost >= 2. else mix_lightness(creative_print(scan, stock.print_look), bold, boost - 1.)
+    elif boost:
+        scan = mix_lightness(scan, creative_print(scan, stock.print_look), boost)
+    if ir_color:
+        return lighting.finish_ir(scan, ir_color)
     return scan

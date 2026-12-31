@@ -67,11 +67,13 @@ const editTransfer = (() => {
     ['balance', 'White balance & tint', []],
     ['sharp', 'Sharpening & noise reduction', ['sharpen','denoise']],
     ['ir', 'Infrared adjustments', ['ir_gain','ir_balance','ir_separation']],
-    ['vignette', 'Vignette', ['vignette']],
+    ['vignette', 'Optical vignette', ['vignette','vignette_midpoint','vignette_roundness','vignette_feather','vignette_protect']],
+    ['cleanup', 'Defringe & glare', ['defringe_purple','defringe_green','glare']],
+    ['post', 'Post-crop vignette', ['post_vignette','post_midpoint','post_roundness','post_feather']],
     ['framing', 'Crop & straighten', ['crop','angle']],
-    ['subject', 'Subject light', ['subject_enabled','subject_ev','background_ev','subject_x','subject_y','radius_x','radius_y','feather']]
+    ['masks', 'Local masks', ['masks']]
   ];
-  const local = new Set(['vignette','framing','subject']);
+  const local = new Set(['vignette','cleanup','post','framing','masks']);
   const fields = new Map();
   for (const [key,text] of groups) {
     const label = document.createElement('label'), input = document.createElement('input');
@@ -88,7 +90,7 @@ const editTransfer = (() => {
   const countText = n => n+' photo'+(n===1?'':'s');
   const current = () => ({id:photo,name:$('photoList').selectedOptions[0].text,edit:structuredClone(edit)});
   const available = (key, s) => (!['grain','glow'].includes(key)||s.base==='film') &&
-    (key!=='mono'||silverFilm(s)) && (key!=='ir'||s.infrared);
+    (key!=='cleanup'||!s.infrared) && (key!=='mono'||silverFilm(s)) && (key!=='ir'||s.infrared);
   const globalGroups = s => new Set(groups.map(([k])=>k).filter(k=>!local.has(k)&&available(k,s)));
   const chosen = () => new Set([...fields].filter(([k,input])=>input.checked && available(k,source.edit)).map(([k])=>k));
   function sync() {
@@ -96,7 +98,7 @@ const editTransfer = (() => {
     $('copyEdits').disabled = $('applyEdits').disabled = busy;
     $('pasteEdits').disabled = busy || !copied;
     $('undoEdits').disabled = busy || !history.length;
-    if (copied) $('pasteEdits').title = 'Paste global edits from '+copied.name+' (Ctrl+V) · Keeps vignette, crop and subject light';
+    if (copied) $('pasteEdits').title = 'Paste global edits from '+copied.name+' (Ctrl+V) · Keeps lens corrections, crop and masks';
   }
 
   // Dormant profiles and per-image calibration points remain with the recipient.
@@ -109,9 +111,8 @@ const editTransfer = (() => {
     const out = structuredClone(target);
     let notes = [];
     if (keys.has('framing')) {
-      // Only reproject a subject we'll keep. Its replacement is already
-      // positioned relative to the incoming crop.
-      if (keys.has('subject')) out.subject_enabled = false;
+      // A replacement mask is already relative to the incoming frame.
+      if (keys.has('masks')) out.masks = [];
       notes = remapCropPoints(out,s.angle,s.crop,id);
     }
     for (const [k,,props] of groups) {
@@ -184,7 +185,7 @@ const editTransfer = (() => {
   function copy() {
     copied = current();
     sync();
-    notify('Copied edits from '+copied.name+'. Paste keeps the destination’s vignette, crop and subject light.');
+    notify('Copied edits from '+copied.name+'. Paste keeps the destination’s lens corrections, crop and masks.');
   }
   function paste() {
     if (!copied) return;
