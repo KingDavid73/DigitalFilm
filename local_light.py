@@ -179,6 +179,8 @@ class Studio:
     fill: float
     rim: float
     background: float
+    key_angle: float = 0.
+    rim_angle: float = 0.
 
     @classmethod
     def from_data(cls, d):
@@ -192,7 +194,8 @@ class Studio:
                    _number(d,'x',.5,-10000,10000), _number(d,'y',.45,-10000,10000),
                    _number(d,'rx',.32,1e-8,10000), _number(d,'ry',.48,1e-8,10000),
                    _number(d,'angle',0,-180,180), _number(d,'fill',50,0,100),
-                   _number(d,'rim',15,0,100), _number(d,'background',-.6,-2,2))
+                   _number(d,'rim',15,0,100), _number(d,'background',-.6,-2,2),
+                   _number(d,'key_angle',0,-180,180), _number(d,'rim_angle',0,-180,180))
 
     def gain(self, rgb, x, y, width, height, infrared):
         # Dimensionless geometry, shared by reduced previews and every tile.
@@ -201,8 +204,7 @@ class Studio:
         a = radians(self.angle)
         u = (cos(a)*dx + sin(a)*dy) / (self.rx*width)
         v = (cos(a)*dy - sin(a)*dx) / (self.ry*height)
-        if self.side == 'left':
-            u = -u
+        sign = -1 if self.side == 'left' else 1
         r2 = u*u + v*v
         subject = _smooth((1.34 - r2) / 1.08)
         # Soft front, grazing side, overhead, narrow side or wraparound key.
@@ -213,7 +215,21 @@ class Studio:
             'low-key': (.92, .48, .55, -1.48, .75),
             'high-key': (.50, .29, 1.45, -.12, 1.0),
         }[self.style]
-        key = _smooth(.5 + (lateral*u - elevation*v)/spread)
+        # Rotate the lighting gradient in image pixels, independent of the
+        # subject ellipse. Keep the gradient's strength in normalized subject
+        # coordinates so a narrow oval does not magnify contrast at 90 degrees.
+        def direction(h, k, rotation):
+            if not rotation:
+                return h, k
+            phi = radians(rotation)
+            rx, ry = self.rx*width, self.ry*height
+            c, s = cos(phi), sin(phi)
+            a, b = c*h - s*k*rx/ry, s*h*ry/rx + c*k
+            scale = hypot(h, k)/hypot(a, b)
+            return a*scale, b*scale
+
+        h, k = direction(sign*lateral, -elevation, self.key_angle)
+        key = _smooth(.5 + (h*u + k*v)/spread)
         # Shadow-side fill in linear light. A broad edge lift on the opposite
         # side favors existing midtones so a dark backdrop stays clean.
         fill = self.fill / 100.
@@ -222,7 +238,8 @@ class Studio:
         gray = _luminance(rgb, (.38, .32, .30) if infrared else LUMA)
         np.maximum(gray, 0., out=gray)
         if self.rim:
-            edge = np.exp(-((r2 - .68)/.34)**2) * _smooth(.38 - u - .25*v)
+            h, k = direction(-sign, -.25, self.rim_angle)
+            edge = np.exp(-((r2 - .68)/.34)**2) * _smooth(.38 + h*u + k*v)
             stops += (self.rim/100.) * 1.8 * edge * (gray / (gray + .045))
         delta = self.background + subject * (stops - self.background)
         # Ease positive gain as scene luminance nears white. Keep channel

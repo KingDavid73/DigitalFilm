@@ -9,7 +9,9 @@ from PIL import Image
 import tifffile
 
 from app import Library
-from imaging import display_rgb
+from imaging import Frame, display_rgb
+from dataclasses import replace
+from portra import Adjustments
 from local_light import LocalLight
 
 
@@ -43,6 +45,42 @@ class LightingOutputTests(unittest.TestCase):
         for invalid in [None, dict(rx=0), dict(side='north'), dict(amount=175), dict(command='open')]:
             with self.assertRaises(ValueError):
                 LocalLight.from_data(dict(studio=invalid))
+
+    def test_independent_key_and_rim_rotation(self):
+        def gain(**patch):
+            studio=dict(style='split', amount=100, fill=0, rim=0,
+                        x=.5,y=.5,rx=.43,ry=.43) | patch
+            return LocalLight.from_data(dict(studio=studio)).apply(
+                np.full((301,301,3),.18,'f'),0,0,301,301)
+        old = gain()
+        np.testing.assert_array_equal(old, gain(key_angle=0, rim_angle=0))
+        # On a circular subject, rotating the key rotates its light field.
+        np.testing.assert_allclose(gain(key_angle=90), np.rot90(old,-1), atol=2e-6)
+        np.testing.assert_allclose(gain(key_angle=-90), np.rot90(old,1), atol=2e-6)
+        np.testing.assert_allclose(gain(key_angle=180), np.rot90(old,2), atol=2e-6)
+        np.testing.assert_array_equal(gain(rim_angle=120), old)
+        # Key strength, background and the subject area remain unchanged
+        # when only the rim rotates. The rim lift moves to another edge.
+        right = gain(rim=100)
+        left = gain(rim=100,rim_angle=180)
+        self.assertGreater(right[150,250]-old[150,250], left[150,250]-old[150,250])
+        self.assertGreater(left[150,50]-old[150,50], right[150,50]-old[150,50])
+        self.assertEqual(right[0,0],left[0,0])
+        for field in ('key_angle','rim_angle'):
+            for val in (181,-181,'90',True,float('nan')):
+                with self.subTest(field=field,val=val), self.assertRaises(ValueError):
+                    gain(**{field:val})
+
+    def test_rotated_studio_native_detail_and_emulsion_parity(self):
+        pixels=np.random.default_rng(43).integers(2000,62000,(450,4096,3),dtype=np.uint16)
+        frame=Frame(pixels,1.7,'Studio band',100,3,0.)
+        settings=Adjustments(stock='portra400',emulsion='auto',film_scale='35mm')
+        light=LocalLight.from_data(dict(studio=dict(amount=85,style='softbox',angle=27,
+            key_angle=98,rim_angle=-71,rx=.22,ry=.47,fill=25,rim=52)))
+        full=frame.photo(settings,tiff=True,lighting=light)
+        np.testing.assert_array_equal(full,frame.photo(replace(settings,emulsion='full'),tiff=True,lighting=light))
+        detail=frame.photo(settings,tiff=True,preview=True,detail=(.5,390/450,320,100),lighting=light)
+        np.testing.assert_allclose(detail,full[340:440,1888:2208],atol=1,rtol=0)
 
     def test_jpeg_proof_matches_export_without_saving(self):
         params = dict(self.edit, quality=81, intent='phone', amount=2, preset='square')

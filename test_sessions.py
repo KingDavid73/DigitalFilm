@@ -29,7 +29,7 @@ class SessionTests(unittest.TestCase):
                     edits={k: dict(exposure=i/4, masks=[dict(type='radial', angle=i)],
                                    brush=[dict(name='Lift', ev=.25, range='shadows',
                                                strokes=[dict(r=.2, points=[[.4, .5], [.6, .5]])])],
-                                   studio=dict(style='low-key', side='right', amount=125, background=-1.3),
+                                   studio=dict(style='low-key', side='right', amount=125, background=-1.3,key_angle=137,rim_angle=-51),
                                    repairs=[dict(kind='dust', x=.25, y=.5, r=.01)]) for i, k in enumerate(ids)},
                     output=dict(format='jpeg', quality=87, edge='2048', intent='glossy', long_inches=26),
                     picks=[ids[-1], 'unopened'], group=ids[::-1])
@@ -79,7 +79,7 @@ class SessionTests(unittest.TestCase):
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',
                    settings=dict(stock='portra400', temperature=None, grain=.65,
-                                 contrast=10, add_masks=[dict(type='radial', x=.4, y=.5)],
+                                 contrast=10, studio=dict(key_angle=60,rim_angle=-90), add_masks=[dict(type='radial', x=.4, y=.5)],
                                  add_brush=[dict(name='Light', ev=.25,
                                                  strokes=[dict(points=[[.3, .55], [.44, .5]])])]))
         return dict(intent='Follow the light', protect='White paint',

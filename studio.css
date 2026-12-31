@@ -80,3 +80,14 @@
   #studioControls { border-top:1px solid var(--line); border-left:none; padding:10px; }
   #studioStage { margin:6px; }
 }
+
+/* The colored direction handles move the lights without moving the subject. */
+.studioLightGuide { position:absolute; inset:0; pointer-events:none; color:#ffc36b; }
+.studioLightGuide.rim { color:#80d3ec; }
+.studioLightGuide i { position:absolute; height:0; border-top:2px solid currentColor; transform-origin:left center; opacity:.85; }
+.studioLightGuide span { position:absolute; transform:translate(-50%,-50%); width:28px; height:28px;
+  display:grid; place-items:center; border:2px solid currentColor; border-radius:50%; color:inherit;
+  background:#171a1ce8; font:700 12px/1 system-ui,sans-serif; box-shadow:0 1px 6px #0008;
+  cursor:grab; pointer-events:auto; touch-action:none; }
+.studioLightGuide span:active { cursor:grabbing; }
+#studioControls #studioDirectionHint { margin-top:6px; }

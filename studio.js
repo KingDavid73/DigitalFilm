@@ -8,6 +8,9 @@ const studioLight = (() => {
     'low-key':['Low key',  8,53,-1.30,'A darker setting with a narrow highlight at the edge.'],
     'high-key':['High key',85,28,.65,'A bright background and gentle, wrapping light.']
   };
+  // Preset direction coefficients match Studio.gain in local_light.py.
+  const keyDirection={softbox:[.82,.46],split:[1,.07],beauty:[.14,.65],
+    'low-key':[.92,.48],'high-key':[.50,.29]};
   panel.setAttribute('aria-labelledby','studioTitle');
   panel.innerHTML = `
     <div id="studioHead" class="row spread">
@@ -26,6 +29,8 @@ const studioLight = (() => {
             <i class="pin"></i><i data-axis="left"></i><i data-axis="right"></i>
             <i data-axis="top"></i><i data-axis="bottom"></i>
           </div>
+          <div class="studioLightGuide" id="studioKeyGuide" aria-hidden="true"><i></i><span data-light="key_angle" title="Drag to rotate the key light">K</span></div>
+          <div class="studioLightGuide rim" id="studioRimGuide" aria-hidden="true"><i></i><span data-light="rim_angle" title="Drag to rotate the rim light">R</span></div>
         </div>
         <span id="studioProof" hidden></span>
         <span id="studioProgress" role="status" hidden></span>
@@ -34,18 +39,19 @@ const studioLight = (() => {
         <div id="studioLooks" role="group" aria-label="Lighting styles"></div>
         <p id="studioDescription" class="muted"></p>
         <div class="row spread" id="studioSide">
-          <span>Key light</span>
+          <span>Light starting side</span>
           <div class="segment" role="group" aria-label="Key light position">
-            <button data-side="left">Left</button><button data-side="right">Right</button>
+            <button data-side="left" title="Restore preset directions from the left">Left</button><button data-side="right" title="Restore preset directions from the right">Right</button>
           </div>
         </div>
         <div id="studioLighting"></div>
+        <p class="muted" id="studioDirectionHint">Drag K (key) or R (rim) on the photo, or use their rotation sliders. Zero restores the preset angle. Adjusting the oval keeps the lights aimed in place. Fill follows the key.</p>
         <div class="row spread" id="studioPosition">
           <strong>Subject area</strong>
           <button id="studioCenter" class="plain">Reset position</button>
         </div>
         <div id="studioShape"></div>
-        <p id="studioHelp" class="muted">Drag the oval over your subject. Pull the dots to resize. Use the arrow keys to nudge, Shift for larger steps and H to hide the guide.</p>
+        <p id="studioHelp" class="muted">Drag the oval over your subject. Pull the white dots to resize. Oval rotation aligns the subject shape. Use the arrow keys to nudge, Shift for larger steps and H to hide the guide.</p>
         <p id="studioNote" class="muted">This effect shapes the existing light inside and around the oval. It approximates studio lighting without detecting faces or depth.</p>
       </div>
     </div>
@@ -91,12 +97,14 @@ const studioLight = (() => {
     input.ondblclick = () => change({[key]:key==='amount' ? 100 : studioDefaults[key]});
   }
   range('studioLighting','amount','Intensity',0,150,1,'%');
+  range('studioLighting','key_angle','Key rotation',-180,180,1,'°');
   range('studioLighting','fill','Fill',0,100,1,'%');
   range('studioLighting','rim','Rim',0,100,1,'%');
+  range('studioLighting','rim_angle','Rim rotation',-180,180,1,'°');
   range('studioLighting','background','Background',-2,2,.05,' EV');
   range('studioShape','rx','Width',4,200,1,'%',200);
   range('studioShape','ry','Height',4,200,1,'%',200);
-  range('studioShape','angle','Rotation',-180,180,1,'°');
+  range('studioShape','angle','Oval rotation',-180,180,1,'°');
   for (const [style,[name,fill,rim,background]] of Object.entries(looks)) {
     const button = document.createElement('button');
     button.dataset.style = style;
@@ -105,7 +113,28 @@ const studioLight = (() => {
     $('studioLooks').append(button);
   }
   for (const button of panel.querySelectorAll('[data-side]')) {
-    button.onclick = () => change({side:button.dataset.side});
+    button.onclick = () => change({side:button.dataset.side,key_angle:0,rim_angle:0});
+  }
+  function baseAngle(key,w,h) {
+    const sign=draft.side==='left'?-1:1;
+    const [lateral,elevation]=keyDirection[draft.style];
+    const [a,b]=key==='key_angle'?[sign*lateral,-elevation]:[-sign,-.25];
+    return Math.atan2(b/(draft.ry*h),a/(draft.rx*w))*180/Math.PI + draft.angle;
+  }
+  function lightGuide(id,key,w,h,fraction) {
+    const g=$(id), line=g.querySelector('i'), handle=g.querySelector('span');
+    const angle=(baseAngle(key,w,h)+draft[key])*Math.PI/180;
+    const c=Math.cos(angle),s=Math.sin(angle),a=angle-draft.angle*Math.PI/180;
+    // Intersect the ray with the ellipse, then keep the handle on the photo.
+    let distance=fraction/Math.hypot(Math.cos(a)/(draft.rx*w),Math.sin(a)/(draft.ry*h));
+    const x=draft.x*w,y=draft.y*h;
+    const edge=(p,dir,size)=>dir>0?(size-14-p)/dir:dir<0?(14-p)/dir:Infinity;
+    distance=Math.min(distance,edge(x,c,w),edge(y,s,h));
+    g.hidden=!guide.checked || !!proof || distance<22 || (key==='rim_angle' && !draft.rim) || !draft.amount
+      || x<0 || x>w || y<0 || y>h;
+    if (g.hidden) return;
+    Object.assign(line.style,{left:x+'px',top:y+'px',width:distance+'px',transform:'rotate('+angle+'rad)'});
+    Object.assign(handle.style,{left:x+c*distance+'px',top:y+s*distance+'px'});
   }
   function layout() {
     if (!panel.open || photoBox.hidden || !image.naturalWidth) return;
@@ -114,6 +143,9 @@ const studioLight = (() => {
     oval.hidden = !guide.checked || !!proof;
     Object.assign(oval.style,{left:draft.x*100+'%',top:draft.y*100+'%',width:draft.rx*200+'%',
       height:draft.ry*200+'%',transform:'translate(-50%,-50%) rotate('+draft.angle+'deg)'});
+    const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
+    lightGuide('studioKeyGuide','key_angle',w,h,.68);
+    lightGuide('studioRimGuide','rim_angle',w,h,.91);
   }
   new ResizeObserver(layout).observe(stage);
 
@@ -158,7 +190,17 @@ const studioLight = (() => {
     }
   }
   function change(values,delay=90) {
+    const w=image.naturalWidth,h=image.naturalHeight;
+    const shapeChanged=w && h && ['rx','ry','angle'].some(k=>Object.hasOwn(values,k));
+    const directions=shapeChanged?Object.fromEntries(['key_angle','rim_angle'].map(k=>[k,baseAngle(k,w,h)+draft[k]])):null;
     Object.assign(draft,values);
+    // Repositioning the oval should not swing the lights with it.
+    if (directions) for (const k of Object.keys(directions)) {
+      if (!Object.hasOwn(values,k)) {
+        const delta=directions[k]-baseAngle(k,w,h);
+        draft[k]=round(((delta+180)%360+360)%360-180);
+      }
+    }
     if (proof==='off' && Object.keys(values).length) proof = '';
     for (const b of panel.querySelectorAll('[data-style],[data-side]')) {
       b.setAttribute('aria-pressed',String(b.dataset.style===draft.style || b.dataset.side===draft.side));
@@ -194,7 +236,7 @@ const studioLight = (() => {
   };
   $('studioOpen').onclick = () => {
     if (busy || !photo) return;
-    draft = {...edit.studio, amount:edit.studio.amount || 100};
+    draft = {...studioDefaults,...edit.studio, amount:edit.studio.amount || 100};
     proof = '';
     guide.checked = true;
     photoBox.hidden = true;
@@ -219,7 +261,8 @@ const studioLight = (() => {
     guide.checked = true;
     photoBox.setPointerCapture(e.pointerId);
     const rect = photoBox.getBoundingClientRect();
-    const axis = e.target.dataset.axis;
+    const axis = e.target.dataset.axis, light=e.target.dataset.light;
+    if (light) {drag={id:e.pointerId,rect,light};return;}
     const dx = e.clientX-rect.left-draft.x*rect.width, dy = e.clientY-rect.top-draft.y*rect.height;
     const inside = oval.contains(e.target);
     drag = {id:e.pointerId,rect,axis,dx:inside?dx:0,dy:inside?dy:0};
@@ -228,8 +271,15 @@ const studioLight = (() => {
   };
   photoBox.onpointermove = e => {
     if (e.pointerId!==drag?.id) return;
-    const {rect,axis,dx,dy} = drag, {width:w,height:h} = rect;
+    const {rect,axis,dx,dy,light} = drag, {width:w,height:h} = rect;
     const px = e.clientX-rect.left, py = e.clientY-rect.top;
+    if (light) {
+      const x=px-draft.x*w,y=py-draft.y*h;
+      if (Math.hypot(x,y)<5) return;
+      let delta=(Math.atan2(y,x)*180/Math.PI-baseAngle(light,w,h)+540)%360-180;
+      if (e.shiftKey) delta=Math.round(delta/15)*15;
+      return change({[light]:Math.round(delta)});
+    }
     if (!axis) return change({x:clamp((px-dx)/w,0,1),y:clamp((py-dy)/h,0,1)});
     const u = px-draft.x*w, v = py-draft.y*h;
     const a = draft.angle*Math.PI/180;

@@ -12,6 +12,10 @@ The native connection is a preview. It uses [Sign in with ChatGPT](https://devel
 4. Choose the version closest to your intention in **Review**. Try **Side by side**, **Detail** or **6× diff**. Name what still feels off, such as “I like the warmer face. Let a little more light into the room.” Choose **Refine draft**. The selected draft is the starting point.
 5. Choose **Apply** for an undoable edit, or **Apply to virtual copy** to preserve the current edit alongside it. Inspect the masks, grading and named brush layers in the normal tools. Render a full output proof before exporting.
 
+### Aim Studio lighting
+
+Studio's angle parameter rotates the subject oval. The key_angle and rim_angle parameters independently turn the key and rim light clockwise in image pixels relative to the style's Left or Right starting direction, within −180° to +180°. Both default to zero. In the editor drag the K or R handle or use the rotation sliders. Fill remains tied to the key's shadow side. These tools shape existing brightness without a physical depth model.
+
 ### Mark a target area
 
 In Brief or Review, choose **Mark area** and drag an oval on the photo. Write an individual instruction for each numbered region. Up to twelve areas can be marked on the current crop, including during a review. The assistant receives normalized ellipse bounds (top-left x/y and width/height) and each note through film_context. The marks guide selection of local masks, Studio or named brush strokes and never appear in a render or export. Save with Include edit briefs and pinned drafts to retain the notes. A changed crop or rotation suppresses the old marks.
