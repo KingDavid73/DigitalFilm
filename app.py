@@ -20,10 +20,12 @@ os.environ.setdefault('OMP_NUM_THREADS', '6')
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
 from imaging import FORMATS, Frame, jpeg, save_photo, size_for
-from portra import Adjustments
+from portra import Adjustments, FILM_WIDTH_UM
 from stocks import STOCKS
 
 ROOT = Path(__file__).resolve().parent
+VERSION = re.fullmatch(r'!define VERSION "(\d+\.\d+\.\d+)"',
+                       (ROOT / 'packaging' / 'version.nsh').read_text(encoding='ascii').strip())[1]
 
 
 def sample_folders():
@@ -137,7 +139,7 @@ class Library:
         return first
 
     def state(self):
-        return dict(files=[dict(id=k, name=p.name, raw=p.suffix.lower() == '.raf',
+        return dict(version=VERSION, files=[dict(id=k, name=p.name, raw=p.suffix.lower() == '.raf',
                                 irDefault=self.ir_defaults[k])
                            for k, p in self.items.items()],
                     current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
@@ -165,7 +167,16 @@ class Library:
         ir_filter = data.get('ir_filter', '16')
         if ir_filter not in ('15', '16', '21', 'river', 'garden', 'classic'):
             raise ValueError('Select an available Aerochrome look.')
+        emulsion = data.get('emulsion', 'classic')
+        if emulsion not in ('classic', 'auto', 'full'):
+            raise ValueError('Select an available emulsion mode.')
+        film_scale = data.get('film_scale', '645')
+        if not isinstance(film_scale, str) or film_scale not in FILM_WIDTH_UM:
+            raise ValueError('Choose 645 or 35 mm film scale.')
         settings = Adjustments(
+            emulsion=emulsion,
+            film_scale=film_scale,
+            interlayer=optional_switch(data, 'interlayer') is True,
             stock=stock,
             ir_filter=ir_filter,
             strength=number(data, 'strength', 1, 0, 3),
@@ -206,6 +217,9 @@ class Library:
             mark = ir_filter if stock == 'ir590aero' and frame.ir.xe1 else None
             dest = save_photo(photo, out, path.stem, fmt, quality,
                               STOCKS[stock], settings.strength, settings.variation, mark,
+                              layered=(emulsion != 'classic' and settings.strength > 0
+                                       and settings.grain > 0),
+                              film_scale=settings.film_scale, interlayer=settings.interlayer,
                               scan=settings if settings.scan_enabled and settings.scan_amount else None)
             print(f'Saved {dest}', flush=True)
             result = dict(path=str(dest), width=width, height=height)

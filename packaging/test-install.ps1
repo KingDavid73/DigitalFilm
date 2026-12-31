@@ -19,6 +19,13 @@ if ($process.ExitCode -ne 0) { throw "Setup failed with exit code $($process.Exi
 foreach ($item in @($start, $reg, "$root\DigitalFilm.exe", "$root\Uninstall.exe", "$root\app\index.html")) {
     if (-not (Test-Path -LiteralPath $item)) { throw "Missing install item $item" }
 }
+$version = ((Get-Content (Join-Path $PSScriptRoot 'version.nsh') -Raw) -split '"')[1]
+if ((Get-ItemProperty -LiteralPath $reg).DisplayVersion -ne $version -or
+    $files[0].Name -ne "Digital-Film-Setup-$version-x64.exe") {
+    throw 'Installer version mismatch.'
+}
+& "$root\runtime\python.exe" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import app; sys.exit(0 if app.VERSION == sys.argv[2] else 1)' "$root\app" $version
+if ($LASTEXITCODE -ne 0) { throw 'Installed editor version mismatch.' }
 & "$root\runtime\python.exe" -B "$root\app\desktop.py" --self-test
 if ($LASTEXITCODE -ne 0) { throw 'Installed image processor self-test failed.' }
 $runTests = 'import sys, unittest; sys.path.insert(0, sys.argv[1]); suite=unittest.defaultTestLoader.discover(sys.argv[2]); sys.exit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())'

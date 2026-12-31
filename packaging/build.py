@@ -84,6 +84,9 @@ def stage():
     runtime.mkdir()
     for name in APP:
         shutil.copyfile(ROOT / name, app / name)
+    # Use a single version for the running editor, launcher and installer.
+    (app / 'packaging').mkdir()
+    shutil.copyfile(PACK / 'version.nsh', app / 'packaging' / 'version.nsh')
     for name in ['README.md', 'PROCESS.md', 'THIRD-PARTY.md']:
         shutil.copyfile(ROOT / name, DEST / name)
     for name in DATA:

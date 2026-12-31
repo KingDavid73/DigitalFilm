@@ -1,16 +1,26 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.1.0/Digital-Film-Setup-0.1.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.1.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.2.0/Digital-Film-Setup-0.2.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.2.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Run **Digital-Film-Setup-0.1.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds, including when upgrading from 0.1.0. Run **Digital-Film-Setup-0.2.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
+
+## What's new in 0.2.0
+
+The version beside the logo matches the Windows installer. The **Grain** tab now has three controls for the stock itself. They work independently of the optional Scan grain finish.
+
+- **Emulsion** starts on **Auto**. It estimates texture for Fast, Fit and the comparison grid. At 100% and on export it computes separate fast, medium and slow grain populations in every film record. **Full** also does this in reduced previews. Both modes give the same export at a given resolution. **Original** uses the 0.1.0 grain model.
+- **Film scale** starts at **645**. Try **35 mm** for more enlargement at the same framing. It also changes how far light spreads and how large halos appear on stocks with halation.
+- **Interlayer effect** is an optional, subtle adjustment to color at edges during development. It works with Stock grain off. Single-record black-and-white stocks skip it.
+
+To reproduce 0.1.0, choose Original, 645 and leave Interlayer effect off. The new model uses statistical estimates. No GPU or additional downloads are needed. See [the model notes](PROCESS.md#emulsion-and-development-in-020) for limitations.
 
 ## Develop a photo
 
@@ -52,8 +62,8 @@ $dir = Join-Path $env:LOCALAPPDATA 'Programs\Digital Film'
 & "$dir\runtime\python.exe" -B "$dir\app\desktop.py" --self-test
 ```
 
-The [Windows build for v0.1.0](https://github.com/KingDavid73/DigitalFilm/actions/runs/52170708352) passed a clean installation, two image exports, ten regression tests and removal on a Windows runner. The installer test runs without a display. The native file picker and interactive editing still need a manual Windows check.
+The [Windows workflow](https://github.com/KingDavid73/DigitalFilm/actions/workflows/windows.yml) runs when the version file changes on main or when started manually. It checks installation, the displayed version, JPEG and TIFF rendering, regression tests and clean removal. Publication follows successful tests. These automated tests do not operate the Windows file picker.
 
-The Windows workflow runs when the version file changes on main or when started manually. It publishes a release for this repository only after the Windows tests pass. Set a new version in `packaging/version.nsh` before publishing another build.
+For a feature release, increment the minor version and reset the patch number in `packaging/version.nsh`. Use a new patch number for fixes. This single file supplies the installer, launcher and editor versions. Update the download links and features above in the same change.
 
 See [the processing notes](PROCESS.md) for film models, infrared limitations, calibration and sources, and [third-party notices](THIRD-PARTY.md) for components.

@@ -1,4 +1,4 @@
-"""Stock-based film pipeline on a 56 × 42 mm gate. See PROCESS.md for calibration."""
+"""Stock-based film pipeline with selectable enlargement. See PROCESS.md for calibration."""
 from dataclasses import dataclass
 from functools import lru_cache
 from math import erf, exp, pi, sqrt
@@ -21,6 +21,10 @@ SCAN = PchipInterpolator(
      .947, .977, .993, .999])
 SAMPLES = 16384
 SCAN_LUT = SCAN(np.linspace(-2, 3, SAMPLES)).astype('f')
+
+# Keep the original framing. Only the optical scale of the simulated film changes.
+FILM_WIDTH_UM = {'645': 56000, '35mm': 36000}
+CLOUD_RATIOS = (1.60, 1., .65)
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,14 @@ class Adjustments:
     scan_roughness: int = 50
     scan_color: int = 20
     scan_seed: int = 0
+    emulsion: str = "classic"
+    film_scale: str = "645"
+    interlayer: bool = False
+
+    def film_pitch(self, reference_pitch):
+        if self.film_scale == '645':
+            return reference_pitch
+        return reference_pitch * (FILM_WIDTH_UM[self.film_scale] / FILM_WIDTH_UM['645'])
 
 
 def lookup(values, lo, hi, table):
@@ -76,7 +88,7 @@ def exposure_adjust(rgb, settings, meter, track=False):
     return factor
 
 
-def develop(records, pitch, stock, boost=0.):
+def develop(records, pitch, stock, boost=0., interlayer=False):
     """Interpolate the stock curves and approximate the measured MTF."""
     if stock.halo:
         # Bright sources expose nearby red-sensitive sites through the base.
@@ -95,12 +107,30 @@ def develop(records, pitch, stock, boost=0.):
     ref = np.asarray(stock.reference, dtype='f') if isinstance(stock.reference, tuple) else stock.reference
     log_h = np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
     density = []
+    couple = interlayer and records.shape[2] == 3
+    if couple:
+        # Express the edge excursions on the same scale as the virtual scan.
+        scales = stock.gray - stock.base if stock.reversal else np.asarray(stock.gamma, 'f')
+        edges = []
     for c, (soften, acutance) in enumerate(zip(stock.softening, stock.acutance)):
         layer = lookup(log_h[..., c], float(stock.curves[0, 0]), float(stock.curves[-1, 0]),
                        stock.density_table[c])
         fine = gaussian_filter(layer, stock.blur / pitch, truncate=3.5)
         wide = gaussian_filter(layer, stock.spread / pitch, truncate=3.5)
-        density.append(layer + soften * (fine - layer) + acutance * (layer - wide))
+        edge = layer - wide
+        density.append(layer + soften * (fine - layer) + acutance * edge)
+        if couple:
+            edges.append(edge / scales[c])
+    if couple:
+        # Approximate the spatial component of interimage inhibition. Transfer
+        # part of the existing adjacency response to the other records. A
+        # common response cancels, and flat patches keep their fitted curves.
+        for c, target in enumerate(density):
+            other = .5 * (edges[(c + 1) % 3] + edges[(c + 2) % 3])
+            p = np.clip((target - stock.base[c]) / stock.capacity, 0., 1.)
+            delta = (.18 * stock.acutance[c] * scales[c]) * (other - edges[c])
+            # Limit the change to .025 optical density and ease it at both ends.
+            target += np.clip(delta, -.025, .025) * (4. * p * (1. - p))
     return density
 
 
@@ -153,7 +183,8 @@ def cloud_sigma(pitch, radius):
     """
     a = pitch / (2 * radius)
     target = erf(a) - (1 - exp(-a*a)) / (a * sqrt(pi))
-    positions = np.arange(-12, 13)
+    reach = max(12, int(np.ceil(4 * radius / pitch)))
+    positions = np.arange(-reach, reach + 1)
 
     def error(sigma):
         kernel = np.exp(-.5 * (positions / sigma)**2)
@@ -181,6 +212,77 @@ def add_grain(layers, pitch, xy, seed, strength, stock):
         # Dye spread averages spatially adjacent clouds. The shared component
         # represents the luminance-dominant scanner texture after color filtering.
         layer += strength * gaussian_filter(fluctuation, cloud_sigma(pitch, stock.cloud), truncate=3.5)
+
+
+# Three speed groups are an experiment. These parameters are hypotheses,
+# not sublayer measurements for any commercial emulsion.
+def population_response(density, reversal):
+    """Fast, medium and slow contributions with unchanged combined density."""
+    u = 1 - density if reversal else density
+    response = np.stack((1 - (1 - u)**3, u**2 * (3 - 2*u), u**3))
+    return 1 - response if reversal else response
+
+
+@lru_cache(maxsize=128)
+def population_tables(capacity, rms, cloud, pitch, reversal):
+    # All three records contribute equally to the expected density.
+    # Only their fluctuations are needed because develop() supplies the mean.
+    p = np.linspace(0, 1, 8193)
+    q = population_response(p, reversal)
+    radius = cloud * np.array(CLOUD_RATIOS)
+    weights = np.array([1.40, 1., .78])
+    variance = q * (1. - q) * weights[:, None]**2
+    # Match the existing unit-density target before spatial integration.
+    # Approximate binomial fluctuations by their normal limit at all sizes.
+    reference = np.interp(1 / capacity, p, variance.sum(axis=0))
+    scale = rms * sqrt(pi * 24**2 / reference) / pitch
+    return tuple(((np.sqrt(v) * scale).astype('f'), cloud_sigma(pitch, r))
+                 for r, v in zip(radius, variance))
+
+
+@lru_cache(maxsize=32)
+def preview_population_table(*args):
+    """Combine independent variances after dye spread for a fast preview."""
+    combined = 0.
+    for amplitude, sigma in population_tables(*args):
+        extent = int(3.5 * sigma + .5)
+        x = np.arange(-extent, extent + 1)
+        kernel = np.exp(-.5 * (x / sigma)**2)
+        # Separable 2D Gaussian, RMS gain is the squared 1D norm.
+        gain = np.square(kernel / kernel.sum()).sum()
+        combined += (amplitude * gain)**2
+    return np.sqrt(combined).astype('f')
+
+
+@lru_cache(maxsize=1)
+def preview_field(shape, xy, seed):
+    # Keep at most one screen-sized noise field, independent of user photos.
+    planes = latent_field(shape, xy, seed, True)
+    return .28 * planes[1:] + .96 * planes[0]
+
+
+def add_populations(layers, pitch, xy, seed, amount, stock, quick):
+    key = stock.capacity, stock.rms, stock.cloud, pitch, stock.reversal
+    # Evaluate all groups at the same underlying density, never at a noisy result.
+    indices = [np.clip(np.rint((d - stock.base[c]) * (8192 / stock.capacity)),
+                       0, 8192).astype(np.int32) for c, d in enumerate(layers)]
+    if quick:
+        table = preview_population_table(*key)
+        field = preview_field(layers[0].shape, xy, seed)
+        for c, layer in enumerate(layers):
+            layer += amount * table[indices[c]] * field[c]
+        return
+    # Stream each speed group separately so a 51 MP frame need not keep
+    # nine extra full-size planes in memory. Use absolute image coordinates.
+    for j, (table, sigma) in enumerate(population_tables(*key)):
+        noise = latent_field(layers[0].shape, xy, seed ^ (0x3141592 * (j+1)), True)
+        for c, layer in enumerate(layers):
+            v = noise[c+1]
+            v *= .28
+            v += noise[0] * .96
+            v *= table[indices[c]]
+            layer += amount * gaussian_filter(v, sigma, truncate=3.5)
+        del noise, v
 
 
 def clean_conversion(rgb):
@@ -283,7 +385,8 @@ def metropolis_scan(scan):
     return gray + (scan - gray) * (.43 + .49 * red)[..., None]
 
 
-def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False):
+def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
+           preview_proxy=False):
     """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
     stock = STOCKS[settings.stock]
     exposure_scale = exposure_adjust(rgb, settings, meter, track=stock.infrared)
@@ -302,7 +405,10 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
     if settings.stock == 'revologkolor':
         kolor_exposure(records, xy, full_size or rgb.shape[1::-1], seed,
                        settings.variation, boost)
-    layers = develop(records, pitch, stock, reflection)
+    # IR noise cleanup works on the calibrated input grid. Only apply the
+    # virtual enlargement to emulsion, lens-side reflections and grain.
+    pitch = settings.film_pitch(pitch)
+    layers = develop(records, pitch, stock, reflection, settings.interlayer)
     del records
     if settings.grain:
         amount = settings.grain
@@ -311,7 +417,11 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
             # Bias the emulsion grain moderately, without trying to duplicate
             # compression artifacts or infer a film format from a web image.
             amount *= {'river': 1.45, 'garden': .48}.get(settings.ir_filter, 1.)
-        add_grain(layers, pitch, xy, seed, amount, stock)
+        if settings.emulsion == 'classic':
+            add_grain(layers, pitch, xy, seed, amount, stock)
+        else:
+            add_populations(layers, pitch, xy, seed, amount, stock,
+                            quick=preview_proxy and settings.emulsion == 'auto')
     for c, layer in enumerate(layers):
         # A scanner reads transmittance T=10**(-D). In log space its correction
         # for the mid-gray patch is exactly D - D_gray, including mask removal.
@@ -354,4 +464,3 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
     if boost:
         return mix_lightness(scan, creative_print(scan, stock.print_look), boost)
     return scan
-

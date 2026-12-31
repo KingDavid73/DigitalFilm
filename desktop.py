@@ -178,8 +178,11 @@ def self_test(app):
         Image.linear_gradient('L').convert('RGB').save(path)
         photos = app.Library([path], Path(tmp) / 'scratch')
         for fmt in ('jpeg', 'tiff'):
-            result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True}, True)
+            result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True,
+                                     'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True}, True)
             dest = Path(result['path'])
+            if '-35mm-Interlayer-ThreeSpeed' not in dest.name:
+                raise RuntimeError('Missing development settings on export.')
             with Image.open(dest) as image:
                 if image.size != (256, 256) or not image.info.get('icc_profile'):
                     raise RuntimeError('Invalid export dimensions or missing color profile.')

@@ -1,5 +1,27 @@
 # Digital Film · RAW editor
 
+## Emulsion and development in 0.2.0
+
+**Auto** is the editor default. The original programmatic defaults remain available to scripts that omit these controls. The 0.1.0 examples farther down use **Original**, **645** and **Interlayer effect** off unless stated otherwise.
+
+### Three-speed grain
+
+Each color record has three statistical populations. A monochrome stock uses one record with three populations. The model follows the broad architecture described in [Kodak’s Essential Reference Guide for Filmmakers, p. 31](https://www.kodak.com/content/products-brochures/Film/kodak-essential-reference-guide-for-filmmakers.pdf). The fitted density curve still sets the mean. For density fraction p above base, set u = p for a negative or 1 − p for a slide. The three response fractions are 1 − (1 − u)³, 3u² − 2u³ and u³. Complement them on slides. Their average is p at every exposure.
+
+Each population contributes an independent noise field. Its standard deviation follows the square root of the binomial variance factor q(1 − q), using a normal approximation. The fast, medium and slow populations use relative amplitudes of 1.40, 1.00, 0.78 and relative cloud radii of 1.60, 1.00, 0.65. Their summed variance is normalized at unit density above base before spatial integration. These are illustrative ratios shared across profiles. The absolute scale comes from the selected stock. The effect is a shift in texture from coarser shadows to finer highlights. No proprietary layer formulas or individual crystal reactions were measured.
+
+**Auto** combines the three variances after estimating cloud attenuation for thumbnails, Fast and Fit. A single cached set of fields avoids nine spatial filters per color preview. The shortcut loses the exact spatial pattern. **Full** evaluates all the fields even on those small grids. Both use the same full model at 100% and on export. Small grids integrate over larger film areas. Choose **Full size** and **100%** to judge the native texture. Exports with three-speed stock grain include `-ThreeSpeed`.
+
+### Enlargement and color interaction
+
+**Film scale** assigns 56,000 µm (645) or 36,000 µm (35 mm) to the long edge at the selected resolution. Changing to 35 mm increases the enlargement factor by 56/36, about 1.56. It changes the footprint of stock grain, optical softening, adjacency and any halation. It preserves framing and aspect ratio. This is a scale convention, so a 4∶3 frame stays 4∶3. The RAF decoder, 590 nm noise cleanup and independent Scan grain stay on their own grids. The 35 mm setting adds `-35mm` to the filename.
+
+**Interlayer effect** approximates one spatial aspect of development inhibition in color stocks. [Fuji Photo Film researchers describe the different mechanisms for negative and reversal films](https://www.imaging.org/common/uploaded%20files/pdfs/Papers/1997/IST-0-4/62.pdf). Here each layer already has a high-frequency density residual relative to its wider blur. Normalize those residuals by negative gamma or the slide’s gray-to-base density. For each record, redirect up to 18% of its existing edge response toward the average of the two other normalized residuals. The correction is limited to ±0.025 density units and tapered by 4p(1 − p) in the receiving layer. This uses the existing filters and preserves uniform patches. The constants are estimates. No chemical diffusion or concentration over time is solved. This effect starts off, acts before grain and adds `-Interlayer` on color stocks. Monochrome ignores it. Both film settings are bypassed at zero Film strength and in Before.
+
+### Checking the tradeoff
+
+Start with a 100% crop of foliage against sky, or a neon sign against dark pavement. Compare Original and Auto with Stock grain at 100% and Scan grain off. Compare film scales at a fixed emulsion setting. Turn both grain layers off before comparing the interlayer effect, so the texture cannot mask a small color difference. Check a second time at the intended output size. A visible difference at high magnification alone may have little value for a small export.
+
 ## Two grain controls
 
 For the look of an orange-filter slide, start with **590 nm IR → Aerochrome 1443 → River · Film scan** at 100% film strength, automatic IR balance and 100% **Stock grain**. Open **Grain** and select **Aerochrome**. At **Full size** and **100%** view, compare a patch of sky with nearby branches by switching **Scan grain** on and off. If the sky looks too busy, lower Amount before changing Size.
@@ -123,7 +145,7 @@ The low-separation note appears when the span falls below 0.32 stops or usable d
 
 Blue-filtered sites serve as the NIR-heavy anchor. A log ratio against red captures the main color contrast. A second difference between green and the shared signal modifies the two estimated visible records. Weak and extreme ratios are compressed. The floor follows exposure, so moving the exposure slider preserves channel separation. The model also smooths these differences at high resolution if noise reduction is on. No object masks or visible-light leaf detector are used here.
 
-The 1443 rendering uses approximate AR-5 characteristic curves, per-layer gray references and 0.023 RMS granularity at a 48 µm aperture. A two-scale blur and acutance model approximates the published modulation transfer. Log exposure compression and scanner color mixing are aesthetic choices. The virtual film width remains 56 mm for consistent grain scale across cameras. Rose Chrome adapts the slide response, the other color options use a color-negative response and High Speed IR uses the HIE model. The X-E1 coefficients are an empirical daylight fit from three photographs taken under similar conditions. A measured spectral response and a matched physical slide were unavailable.
+The 1443 rendering uses approximate AR-5 characteristic curves, per-layer gray references and 0.023 RMS granularity at a 48 µm aperture. A two-scale blur and acutance model approximates the published modulation transfer. Log exposure compression and scanner color mixing are aesthetic choices. The default virtual film width is 56 mm for consistent grain scale across cameras. Rose Chrome adapts the slide response, the other color options use a color-negative response and High Speed IR uses the HIE model. The X-E1 coefficients are an empirical daylight fit from three photographs taken under similar conditions. A measured spectral response and a matched physical slide were unavailable.
 
 ### Test material and references
 
@@ -232,7 +254,7 @@ Use 100% for a native crop at the selected export size. To isolate texture, togg
 | Harman Switch Azure | Blue light produces the red record, red light produces blue and green remains green. Skies move toward peach and pink, red objects toward blue-violet and yellows toward cyan. | Estimated 0.0195 RMS, 5.3 µm cloud spread and 31 µm outer reflection radius. |
 | Aerochrome · RGB | Kodak 1443, AS-77, Figure 1 and page 10. The profile approximates the reversal curves under a No. 12 filter. Synthetic IR and scanner settings are artistic assumptions. | Published 0.023 RMS, estimated 5.3 µm spread. |
 | High Speed IR · RGB | Kodak HIE, F-13 page 6. Approximate small-tank D-76 curve for a single silver record. | Published 0.018 RMS, estimated 5.65 µm spread and 60 µm outer glow. |
-| Revolog Kolor | The maker describes shifting color gradients on 35 mm film. This interpretation uses Gold curves as a base and models the washes as extra exposures. | Estimated 0.014 RMS, 4.75 µm spread. As with all profiles here, grain follows the virtual 56 × 42 mm gate. |
+| Revolog Kolor | The maker describes shifting color gradients on 35 mm film. This interpretation uses Gold curves as a base and models the washes as extra exposures. | Estimated 0.014 RMS, 4.75 µm spread. The default scale uses a 56 mm long edge. |
 
 Lomography's film guides show visual examples and color comparisons. Density, exposure reference, layer response, scan, spatial spread and grain are modeled estimates. For Redscale, compare −1 and +1 EV at 100% strength to see how additional light changes the color balance.
 
@@ -250,7 +272,7 @@ The earlier five-stock comparison uses the original Portra exposure settings sho
 
 ## Portra 400 reference model
 
-The reference look is a daylight-balanced Portra 400 negative, developed in C-41 and scanned to a positive. The virtual frame measures 56 × 42 mm, a 4∶3 crop of 120 roll film. This matches the GFX 50R aspect ratio and gives a different enlargement factor from 35 mm. The scanner interpretation and grain calibration are adjustable modeling choices. A physical camera, negative and scanner comparison would be needed for a color match to a particular lab.
+The reference look is a daylight-balanced Portra 400 negative, developed in C-41 and scanned to a positive. At the default 645 scale the virtual frame measures 56 × 42 mm, a 4∶3 crop of 120 roll film. This matches the GFX 50R aspect ratio and gives a different enlargement factor from 35 mm. The scanner interpretation and grain calibration are adjustable modeling choices. A physical camera, negative and scanner comparison would be needed for a color match to a particular lab.
 
 ## From GFX 50R to the emulsion
 
@@ -275,7 +297,7 @@ Kodak publication E-4050, January 2025, page 4 contains the three daylight Statu
 
 Three sensor channels cannot uniquely reconstruct the spectrum of a neon tube, skin or a dye. Portra starts with as-shot white balance and a daylight fit. Mixed lighting, saturated LEDs, high-ISO noise and infrared capture can depart substantially from that fit. For the converted X-E1, use the dedicated 590 nm IR mode described above.
 
-## Stock grain at different sizes
+## Original stock grain at different sizes
 
 Film exposes silver-halide crystals. C-41 development produces dye clouds and subsequent processing removes the silver. This model represents the resulting density statistically. It groups developable sites within each sample so the cost stays manageable on a desktop CPU.
 
@@ -300,7 +322,7 @@ The two public source files are CC0 submissions from the raw.pixls.us collection
 | [2979](https://raw.pixls.us/getfile.php/2979/nice/Fujifilm%20-%20GFX%2050R%20-%2014bit%2014bit%20compressed%20%283%3A2%29.raf) | Lossless compressed | 35109fc20a849026c43c47674902431ef5a2d54b09b616995263dc75df17912f |
 | [2980](https://raw.pixls.us/getfile.php/2980/nice/Fujifilm%20-%20GFX%2050R%20-%2014bit%2014bit%20uncompressed%20%283%3A2%29.raf) | Uncompressed | 9d0570010a36fda60823de10837c47b39d7693ad8a87e531c859cfe411e41172 |
 
-To reproduce the original sample, turn off Sharpening and Noise reduction, restore As shot, leave Saturation at 0%, and use Auto (+0.97 EV on 2979), Exposure +0.2, Shadows +0.50, Highlights −0.15, Stock grain 100%, Scan grain off, Full size, JPEG quality 96 or 16-bit TIFF. The test compared the decoded TIFF against the render array and checked four detail crops for exact pixel agreement. It also checked the JPEG's dimensions and embedded profile. These tests ran on Linux with the pinned packages. They exercise file generation and the local browser interface. Windows startup and Capture One import still need a Windows run.
+To reproduce the original sample, choose Original grain with 645 scale and Interlayer effect off, turn off Sharpening and Noise reduction, restore As shot, leave Saturation at 0%, and use Auto (+0.97 EV on 2979), Exposure +0.2, Shadows +0.50, Highlights −0.15, Stock grain 100%, Scan grain off, Full size, JPEG quality 96 or 16-bit TIFF. The test compared the decoded TIFF against the render array and checked four detail crops for exact pixel agreement. It also checked the JPEG's dimensions and embedded profile. These tests ran on Linux with the pinned packages. They exercise file generation and the local browser interface. Windows startup and Capture One import still need a Windows run.
 
 ## RAW editor checks
 

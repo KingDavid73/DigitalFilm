@@ -45,6 +45,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 header { display: flex; align-items: center; gap: 24px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
 h1 { font-size: 17px; font-weight: 650; letter-spacing: -.55px; white-space: nowrap; }
 #mark { width: 29px; height: 27px; stroke: none; }
+#version { letter-spacing: 0; align-self: baseline; margin-top: 5px; }
 #files { min-width: 0; max-width: min(520px, 60%); margin: auto; gap: 2px; }
 #photoList { text-overflow: ellipsis; padding: 5px 10px; max-width: 100%; min-width: 0; background: none; border-color: transparent; text-align: center; font-size: 13px; }
 option { background: #252623; }
@@ -178,6 +179,16 @@ fieldset { min-width: 0; }
 #adjustModes:has(#ir:not([hidden])) svg { display: none; }
 #adjustModes #ir { flex: .6; }
 #adjustModes #scan.active::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--amber); }
+#emulsionLine { gap: 8px; font-weight: 600; }
+#emulsionModes { flex: 1; }
+#emulsionModes button { font-size: 12px; padding: 5px 3px; }
+#emulsionModes button[aria-pressed=true] { color: var(--amber); }
+#emulsionHelp { font-size: 12px; color: var(--muted); margin: 4px 0 9px; }
+#filmOptions { gap: 6px; flex-wrap: wrap; font-size: 12px; margin-bottom: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+#filmOptions label { cursor: pointer; gap: 6px; }
+#filmScale { padding: 3px 4px; }
+#interlayerLabel:has(input:disabled) { color: var(--muted); cursor: default; }
+#interlayer:disabled { cursor: default; }
 #scanLine label { cursor: pointer; gap: 7px; font-weight: 600; }
 #patternControls { gap: 4px; }
 #newPattern { padding: 2px; font-size: 12px; color: var(--amber); gap: 4px; }
@@ -188,6 +199,10 @@ fieldset { min-width: 0; }
 #scanPresets button[aria-pressed=true] { color: var(--amber); }
 #scanSliders .slider + .slider { margin-top: 6px; }
 #scanPanel:has(#scanEnabled:not(:checked)) #scanSliders { opacity: .72; }
+@media (min-width: 801px) and (max-height: 1230px) {
+  /* Keep export options in view until scan grain or a preset is enabled. */
+  #scanPanel:has(#scanEnabled:not(:checked)) #scanSliders { display: none; }
+}
 #scanHelp { color: var(--muted); font-size: 12px; margin-top: 7px; }
 #scanHelp button { color: var(--amber); padding: 0; border: 0; font-size: inherit; }
 #scanHelp button:hover { text-decoration: underline; }
@@ -202,6 +217,8 @@ fieldset { min-width: 0; }
   #scanSliders input[type=number] { width: 42px; }
 }
 @media (min-width: 801px) and (max-height: 825px) {
+  #emulsionHelp { margin: 2px 0 5px; }
+  #filmOptions { margin-bottom: 5px; padding-bottom: 5px; }
   #scanPresets { margin-block: 5px; }
   #scanSliders .slider + .slider { margin-top: 4px; }
   #scanHelp { margin-top: 4px; }
@@ -334,7 +351,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 </svg>
 <header>
-  <h1 class="row"><svg id="mark" viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg>Digital Film</h1>
+  <h1 class="row"><svg id="mark" viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg>Digital Film<span class="mono muted" id="version"></span></h1>
   <div id="files" class="row" hidden>
     <button class="plain" id="prev" aria-label="Previous photo"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
     <select id="photoList" aria-label="Current photo"></select>
@@ -438,7 +455,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             <button id="ir" aria-pressed="false" aria-controls="irPanel" title="Adjust infrared separation, exposure and color balance" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h4c3 0 2-8 5-8s1 16 4 16 2-8 5-8h4"/></svg>IR
             </button>
-            <button id="scan" aria-pressed="false" aria-controls="scanPanel" title="Add a separate layer of scan grain">
+            <button id="scan" aria-pressed="false" aria-controls="scanPanel" title="Adjust the stock emulsion and the separate layer of scan grain">
               <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none">
                 <circle cx="5" cy="5" r="1.5"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="1.5"/>
                 <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2.8"/><circle cx="19" cy="12" r="2"/>
@@ -471,6 +488,25 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           <div id="irSliders"></div>
         </div>
         <div id="scanPanel" hidden>
+          <div class="row" id="emulsionLine">
+            <span id="emulsionLabel">Emulsion</span>
+            <div id="emulsionModes" class="segment" role="group" aria-labelledby="emulsionLabel" aria-describedby="emulsionHelp">
+              <button data-emulsion="classic" aria-pressed="false" title="Use the original stock grain from Digital Film 0.1">Original</button>
+              <button data-emulsion="auto" aria-pressed="true" title="Estimate grain for Fast, Fit and thumbnails. Use three emulsion speeds at 100% and on export.">Auto</button>
+              <button data-emulsion="full" aria-pressed="false" title="Use three emulsion speeds in all views and exports. Previews take longer.">Full</button>
+            </div>
+          </div>
+          <p id="emulsionHelp" role="status"></p>
+          <div class="row spread" id="filmOptions">
+            <label class="row" title="Keep the framing. A 56 mm (645) or 36 mm (35 mm film) long edge sets the scale of stock grain, light spread and halation. The optical effects also apply with grain off.">
+              Film scale
+              <select id="filmScale">
+                <option value="645">645</option>
+                <option value="35mm">35 mm</option>
+              </select>
+            </label>
+            <label id="interlayerLabel" class="row"><input id="interlayer" type="checkbox">Interlayer effect</label>
+          </div>
           <div class="row spread" id="scanLine">
             <label class="row" title="Add texture after developing the image. Stock grain has its own switch."><input id="scanEnabled" type="checkbox">Scan grain</label>
             <div class="row" id="patternControls">
@@ -557,7 +593,7 @@ if (location.hash === '#desktop') {
 }
 const frame = $('frame');
 const defaults = {
-  strength:1, grain:1, grainEnabled:true, variation:1,
+  strength:1, grain:1, grainEnabled:true, emulsion:'auto', film_scale:'645', interlayer:false, variation:1,
   scan_enabled:false, scan_amount:100, scan_size:100, scan_roughness:50, scan_color:20, scan_seed:0,
   auto:true, exposure:0, shadows:0, highlights:0,
   saturation:0, sharpen:null, denoise:null,
@@ -785,7 +821,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
     label.id = 'grainLabel';
     label.className = 'row';
     label.htmlFor = 'grainEnabled';
-    label.title = 'Toggle the stock’s emulsion texture. Open Grain for the separate scan layer.';
+    label.title = 'Toggle the stock’s emulsion texture. Open Grain to select the emulsion model or add scan grain.';
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.id = 'grainEnabled';
@@ -880,6 +916,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
       target[key] = value === null ? null : range.valueAsNumber / multiplier;
       if (whiteBalance) syncWhiteBalance();
       if (key === 'grain') $('grainEnabled').checked = edit.grainEnabled = edit.grain > 0;
+      if (key === 'grain' || key === 'strength') syncEmulsion();
       if (key.startsWith('scan_')) {
         edit.scan_enabled = edit.scan_amount > 0;
         syncScanGrain();
@@ -899,6 +936,47 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
 }
 slider($('look'),'strength','Film strength',0,300,5,100,'%',0);
 slider($('grainControl'),'grain','Stock grain',0,200,5,100,'%',0);
+function syncEmulsion() {
+  for (const button of $('emulsionModes').children) {
+    button.setAttribute('aria-pressed', button.dataset.emulsion === edit.emulsion);
+  }
+  $('filmScale').value = edit.film_scale;
+  const mono = stocks.get(currentProfile().stock)?.monochrome;
+  // Keep the user's preference for the color stocks in the comparison grid.
+  $('interlayer').disabled = Boolean(mono);
+  $('interlayer').checked = !mono && edit.interlayer;
+  $('interlayerLabel').title = mono ? 'Only color stocks have interacting layers.' :
+    'Simulate subtle interactions between color layers at edges, even with stock grain off.';
+  let hint;
+  if (before) {
+    hint = 'Before hides film effects and scan grain.';
+  } else if (!edit.strength) {
+    hint = 'Raise Film strength to enable film effects.';
+  } else if (!edit.grainEnabled || !edit.grain) {
+    hint = 'Enable Stock grain to see the emulsion texture.';
+  } else if (edit.emulsion === 'classic') {
+    hint = 'Original grain in all previews and exports.';
+  } else if (edit.emulsion === 'auto') {
+    hint = view === 'detail' ? 'Three speeds at 100% and on export.' : 'Quick preview · Full at 100% and on export.';
+  } else {
+    hint = 'Three speeds in every preview and export.';
+  }
+  if ($('emulsionHelp').textContent !== hint) $('emulsionHelp').textContent = hint;
+}
+$('filmScale').onchange = event => {
+  edit.film_scale = event.target.value;
+  setView(view, false);
+};
+$('interlayer').onchange = event => {
+  edit.interlayer = event.target.checked;
+  setView(view, false);
+};
+for (const button of $('emulsionModes').children) {
+  button.onclick = () => {
+    edit.emulsion = button.dataset.emulsion;
+    setView(view, false);
+  };
+}
 const scanPresets = {
   fine: {scan_amount:60, scan_size:70, scan_roughness:30, scan_color:10},
   aerochrome: {scan_amount:defaults.scan_amount, scan_size:defaults.scan_size,
@@ -917,7 +995,7 @@ function hasScanGrain(settings) {
 function syncScanGrain() {
   const on = hasScanGrain(edit);
   $('scan').classList.toggle('active',on);
-  $('scan').title = on ? 'Scan grain on · ' + edit.scan_amount + '%' : 'Add a separate layer of scan grain';
+  $('scan').title = on ? 'Emulsion settings · Scan grain on at ' + edit.scan_amount + '%' : 'Choose a stock emulsion model or add separate scan grain';
   $('scanEnabled').checked = on;
   $('scanSeed').value = edit.scan_seed;
   for (const button of $('scanPresets').children) {
@@ -1107,7 +1185,8 @@ async function showComparison() {
   const cache = edit.infrared ? infraredCache : standardCache;
   const thumbnails = cache.tiles;
   const signature = JSON.stringify([settings.id, settings.auto, settings.exposure,
-    settings.shadows, settings.highlights, settings.grain, settings.strength, settings.variation, settings.edge,
+    settings.shadows, settings.highlights, settings.grain, settings.emulsion, settings.film_scale,
+    settings.interlayer, settings.strength, settings.variation, settings.edge,
     hasScanGrain(settings) && [settings.scan_amount, settings.scan_size, settings.scan_roughness, settings.scan_color, settings.scan_seed],
     settings.temperature, settings.tint, settings.saturation, settings.sharpen, settings.denoise,
     edit.infrared && [settings.ir_filter, settings.ir_separation, settings.ir_gain, settings.ir_balance, settings.ir_x, settings.ir_y]]);
@@ -1207,7 +1286,7 @@ function showPanel(mode) {
   }
 }
 for (const button of $('adjustModes').children) button.onclick = () => showPanel(button.id);
-for (const group of [$('sourceMode'), $('adjustModes'), $('scanPresets')]) {
+for (const group of [$('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -1244,6 +1323,7 @@ for (const key of ['sharpen', 'denoise']) {
 function syncEdit() {
   syncStock();
   syncSourceControls();
+  syncEmulsion();
   syncScanGrain();
   $('auto').checked = edit.auto;
   $('grainEnabled').checked = edit.grainEnabled;
@@ -1265,6 +1345,10 @@ async function loadPhoto(route, data, file) {
   showProgress(route === 'open' ? 'Choose a photo…' : 'Opening…');
   try {
     const state = await request(route, data, file);
+    if (state.version) {
+      $('version').textContent = 'v' + state.version;
+      document.title = 'Digital Film ' + state.version + ' · RAW Developer';
+    }
     clearThumbnails(standardCache);
     clearThumbnails(infraredCache);
     if (state.stocks) {
@@ -1337,6 +1421,7 @@ function setView(mode, original = before) {
   view = mode;
   if (mode !== 'detail') overview = mode;
   before = original;
+  syncEmulsion();
   pressed('fast',view === 'fast');
   pressed('fit',view === 'fit');
   pressed('detail',view === 'detail');

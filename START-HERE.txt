@@ -1,4 +1,4 @@
-DIGITAL FILM    /    AEROCHROME GRAIN    /    X-E1 590 nm + 19 STANDARD STOCKS    /    WINDOWS x64
+DIGITAL FILM    /    THREE-SPEED GRAIN    /    X-E1 590 nm + 19 STANDARD STOCKS    /    WINDOWS x64
 
 These instructions cover the optional source launchers. If you used
 Windows Setup, open Digital Film from Start instead. No Python install
@@ -14,7 +14,12 @@ is needed for the desktop app. See README.md for export locations.
 
 2   To try the new grain, double-click Start Digital Film.cmd.
     Select an X-E1 RAF and use 590 nm IR > Aerochrome 1443 > River.
-    Leave Stock grain at 100%. Open the Grain tab and click Aerochrome.
+    Leave Stock grain at 100%. Open Grain and start with Auto. Fast and
+    Fit use a quick estimate. At 100% and on export, Auto and Full both
+    render three emulsion speeds. Choose Original to use the old grain.
+    Try 35 mm instead of 645 to enlarge texture without cropping. Switch
+    Interlayer effect on to try a subtle color interaction at edges.
+    Click Aerochrome under Scan grain to add an independent finish.
     Choose Full size and 100% view. Toggle Scan grain to compare.
 
     - Fine gives a subtler texture. Coarse makes larger, uneven clumps.

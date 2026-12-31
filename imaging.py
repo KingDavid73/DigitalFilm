@@ -13,7 +13,7 @@ from PIL import Image, ImageCms, ImageOps
 import rawpy
 import tifffile
 
-from portra import render
+from portra import CLOUD_RATIOS, FILM_WIDTH_UM, render
 from scan_grain import apply_scan_grain
 from infrared import IRCalibration
 from corrections import BRADFORD, LUMA, WhiteBalance, correct_detail, noise_profile, saturate
@@ -269,11 +269,15 @@ class Frame:
             w, h = min(dw, width), min(dh, height)
             x0 = int(np.clip(round(x * width - w / 2), 0, width - w))
             y0 = int(np.clip(round(y * height - h / 2), 0, height - h))
-        pitch = 56000 / max(width, height)
+        pitch = FILM_WIDTH_UM['645'] / max(width, height)
         stock = STOCKS[settings.stock]
         if stock.infrared != (self.ir is not None):
             raise ValueError('Reopen the RAF in the matching processing mode.')
-        pad = int(np.ceil(3.5 * (stock.halo + stock.spread + stock.cloud) / pitch)) + 3
+        cloud = stock.cloud
+        if settings.emulsion != 'classic' and settings.grain:
+            cloud *= max(CLOUD_RATIOS)
+        film_pitch = settings.film_pitch(pitch) if settings.strength and not before else pitch
+        pad = int(np.ceil(3.5 * (stock.halo + max(stock.spread, stock.blur) + cloud) / film_pitch)) + 3
         wb = self.balance.transform(settings.temperature, settings.tint)
         if self.ir:
             gains, _ = self.ir.balance(self.pixels, settings.ir_point)
@@ -312,7 +316,8 @@ class Frame:
             if wb is not None and not self.ir:
                 band = band @ wb.T
             scan = render(band, settings, self.meter, pitch, (left, top), self.seed, before, size,
-                          xe1_ir=self.ir is not None and self.ir.xe1)
+                          xe1_ir=self.ir is not None and self.ir.xe1,
+                          preview_proxy=bool(limit))
             visible = scan[y-top:end-top, x0-left:x0-left+w]
             if self.ir and wb is not None:
                 visible = visible @ wb.T
@@ -339,12 +344,12 @@ def jpeg(pixels, file, quality):
 
 
 def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1., variation=1,
-               ir_filter=None, scan=None):
+               ir_filter=None, scan=None, layered=False, film_scale='645', interlayer=False):
     """Publish complete files only. Reserve a new name even across app instances."""
     directory.mkdir(parents=True, exist_ok=True)
     ext = '.tif' if fmt == 'tiff' else '.jpg'
     slug = stock.slug
-    description = f'{stock.name.replace("·", "-")} / 645'
+    description = f'{stock.name.replace("·", "-")} / {film_scale}'
     if ir_filter is not None:
         look = {'15':'Yellow15', '16':'Orange16', '21':'Orange21', 'classic':'Classic',
                 'river':'River', 'garden':'Garden'}[ir_filter]
@@ -358,6 +363,14 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
     elif strength != 1:
         slug += f'-{strength * 100:.0f}pct'
         description += f' / {strength:.0%}'
+    if strength and film_scale == '35mm':
+        slug += '-35mm'
+    if strength and interlayer and stock.sensitivity.shape[0] == 3:
+        slug += '-Interlayer'
+        description += ' / interlayer effect'
+    if strength and layered:
+        slug += '-ThreeSpeed'
+        description += ' / three-speed stock grain'
     if scan is not None:
         slug += f'-Scan{scan.scan_amount}'
         description += (f' / scan grain {scan.scan_amount}% size {scan.scan_size}%'
