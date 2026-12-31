@@ -31,8 +31,8 @@ WHEELS = {
     'scipy-1.16.3-cp312-cp312-win_amd64.whl': '56edc65510d1331dae01ef9b658d428e33ed48b4f77b1d51caf479a0253f96dc',
     'tifffile-2025.10.16-py3-none-any.whl': '41463d979c1c262b0a5cdef2a7f95f0388a072ad82d899458b154a48609d759c',
 }
-APP = ['app.py', 'corrections.py', 'desktop.py', 'imaging.py', 'index.html', 'infrared.py',
-       'ir_sheet.py', 'portra.py', 'scan_grain.py', 'stocks.py']
+APP = ['app.py', 'corrections.py', 'desktop.py', 'development.py', 'imaging.py', 'index.html',
+       'infrared.py', 'ir_sheet.py', 'portra.py', 'portra_d65.npy', 'scan_grain.py', 'stocks.py']
 
 
 def sha(path):

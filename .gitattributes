@@ -8,3 +8,4 @@
 *.nsi text eol=lf
 *.nsh text eol=lf
 *.ico binary
+*.npy binary

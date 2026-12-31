@@ -20,6 +20,7 @@ os.environ.setdefault('OMP_NUM_THREADS', '6')
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
 from imaging import FORMATS, Frame, jpeg, save_photo, size_for
+from development import DEVELOPMENT
 from portra import Adjustments, FILM_WIDTH_UM
 from stocks import STOCKS
 
@@ -173,7 +174,14 @@ class Library:
         film_scale = data.get('film_scale', '645')
         if not isinstance(film_scale, str) or film_scale not in FILM_WIDTH_UM:
             raise ValueError('Choose 645 or 35 mm film scale.')
+        development = data.get('development', 'normal')
+        if not isinstance(development, str) or development not in DEVELOPMENT:
+            raise ValueError('Select an available Portra development setting.')
         settings = Adjustments(
+            development=development,
+            spectral=optional_switch(data, 'spectral') is True,
+            crossover=number(data, 'crossover', 0, 0, 200, True),
+            vibrance=number(data, 'vibrance', 0, -100, 100, True),
             emulsion=emulsion,
             film_scale=film_scale,
             interlayer=optional_switch(data, 'interlayer') is True,
@@ -220,6 +228,7 @@ class Library:
                               layered=(emulsion != 'classic' and settings.strength > 0
                                        and settings.grain > 0),
                               film_scale=settings.film_scale, interlayer=settings.interlayer,
+                              color=settings,
                               scan=settings if settings.scan_enabled and settings.scan_amount else None)
             print(f'Saved {dest}', flush=True)
             result = dict(path=str(dest), width=width, height=height)

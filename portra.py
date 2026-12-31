@@ -10,6 +10,7 @@ from scipy.optimize import brentq
 from scipy.special import gammaln, xlogy
 
 from corrections import LUMA, SRGB_LUMA, saturate
+from development import portra_variant, spectral_records
 from infrared import sensor_records
 from stocks import STOCKS
 
@@ -57,6 +58,10 @@ class Adjustments:
     emulsion: str = "classic"
     film_scale: str = "645"
     interlayer: bool = False
+    vibrance: float = 0.
+    crossover: float = 0.
+    development: str = "normal"
+    spectral: bool = False
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -385,6 +390,24 @@ def metropolis_scan(scan):
     return gray + (scan - gray) * (.43 + .49 * red)[..., None]
 
 
+def scan_slopes(stock, crossover):
+    """Interpolate scan gains around the stock's own gray reference."""
+    slopes = stock.gray - stock.base if stock.reversal else stock.gamma
+    if not crossover or len(slopes) == 1:
+        return slopes
+    # Account for the scanner's color mixing. Some experimental stocks
+    # deliberately tint neutrals. Cancel their overall luminance gain.
+    weights = np.array([.2126, .7152, .0722]) @ stock.scanner
+    if not np.isclose(weights.sum(), 1.):
+        weights /= weights.sum()
+    slopes = np.asarray(slopes, dtype=float)
+    shared = weights @ slopes
+    # At 100% every layer uses the same divisor. At 200% double
+    # the change in reciprocal slope, preserving the middle-gray pivot.
+    gain = 1. + (crossover / 100.) * (slopes / shared - 1.)
+    return (slopes / gain).astype('f')
+
+
 def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
            preview_proxy=False):
     """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
@@ -392,6 +415,8 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
     exposure_scale = exposure_adjust(rgb, settings, meter, track=stock.infrared)
     if before or settings.strength == 0:
         return rgb if stock.infrared else clean_conversion(rgb)
+    if settings.stock == 'portra400' and settings.development != 'normal':
+        stock = portra_variant(settings.development)
     boost = max(0., settings.strength - 1.)
     # Let very bright sources bloom further in Bold, but ease the additional
     # base reflection. Multipliers at 100/200/300% are 1x, 3x and 4x.
@@ -400,6 +425,8 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
         records = sensor_records(rgb, settings, pitch, exposure_scale, xe1=xe1_ir)
     elif settings.stock in ('aerochrome', 'hie'):
         records = infrared_records(rgb, settings.stock == 'hie')
+    elif settings.stock == 'portra400' and settings.spectral:
+        records = spectral_records(rgb)
     else:
         records = rgb @ stock.sensitivity.T
     if settings.stock == 'revologkolor':
@@ -422,17 +449,21 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
         else:
             add_populations(layers, pitch, xy, seed, amount, stock,
                             quick=preview_proxy and settings.emulsion == 'auto')
+    slopes = scan_slopes(stock, settings.crossover)
     for c, layer in enumerate(layers):
         # A scanner reads transmittance T=10**(-D). In log space its correction
         # for the mid-gray patch is exactly D - D_gray, including mask removal.
         if stock.reversal:
             # Project the positive slide directly. Normalize clear film and
             # balance the neutral reference at 18% above the black floor.
-            span = stock.gray[c] - stock.base[c]
-            depth = np.maximum(layer - stock.base[c], 0) / span
+            if settings.crossover and len(layers) == 3:
+                # Pivot at density for middle gray, not at clear film.
+                depth = np.maximum(1. + (layer - stock.gray[c]) / slopes[c], 0.)
+            else:
+                depth = np.maximum(layer - stock.base[c], 0) / slopes[c]
             layers[c] = .001 + .992 * np.power(.18, depth)
         else:
-            balanced = (layer - stock.gray[c]) / np.float32(stock.gamma[c])
+            balanced = (layer - stock.gray[c]) / np.float32(slopes[c])
             layers[c] = lookup(balanced * stock.contrast, -2., 3., SCAN_LUT)
     scan = np.stack(layers, axis=2) @ stock.scanner.T
     if xe1_ir and settings.stock == 'ir590aero' and settings.ir_filter != 'classic':

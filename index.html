@@ -81,7 +81,7 @@ body.dragging #drop { display: flex; }
 .segment { background: #101110; padding: 3px; display: flex; border-radius: 6px; gap: 2px; }
 .segment button { flex: 1; padding: 5px 10px; font-size: 13px; color: var(--muted); background: transparent; border: none; border-radius: 4px; }
 .segment button[aria-pressed=true] { background: #3b3c38; color: var(--text); box-shadow: 0 1px 3px #0004; }
-aside { background: var(--surface); border-left: 1px solid var(--line); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #464742 transparent; display: flex; flex-direction: column; font-size: 13px; }
+aside { background: var(--surface); border-left: 1px solid var(--line); min-height: 0; overflow-y: auto; scroll-padding-bottom: 76px; scrollbar-width: thin; scrollbar-color: #464742 transparent; display: flex; flex-direction: column; font-size: 13px; }
 section { padding: 19px 22px; border-bottom: 1px solid var(--line); }
 section:last-child { border-bottom: none; }
 section h2 { font-size: 14px; letter-spacing: -.25px; font-weight: 650; }
@@ -170,6 +170,11 @@ section h2 { font-size: 14px; letter-spacing: -.25px; font-weight: 650; }
 }
 #histogram { width: 100%; display: block; height: clamp(54px, 9vh, 104px); margin-top: 18px; border-bottom: 1px solid #555650; background: repeating-linear-gradient(to right, #ffffff0b 0px 1px, transparent 1px 25%); }
 fieldset { min-width: 0; }
+#portraControls { margin-top: 8px; font-size: 12px; }
+#portraControls label { gap: 6px; cursor: pointer; }
+#development { padding: 3px 5px; }
+#spectralLabel { margin-top: 4px; }
+#developmentHint { margin-top: 2px; }
 #look { margin-top: 12px; }
 #grainControl { margin-top: 10px; }
 #adjustModes { flex: 1; }
@@ -241,10 +246,20 @@ fieldset { min-width: 0; }
   background: var(--mark) center / calc(100% - 12px) 9px no-repeat,
     var(--bar) center / calc(100% - 12px) 2px no-repeat;
 }
-#strengthScale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 0; margin-inline: 16px; }
-#strengthScale button { justify-self: start; transform: translateX(-50%); border: 0; padding: 0 2px; font-size: 11px; }
-#strengthScale button[aria-pressed=true] { color: var(--amber); }
-#strengthScale button:enabled:hover { text-decoration: underline; }
+#strengthScale, #crossoverScale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 0; margin-inline: 16px; }
+:is(#strengthScale, #crossoverScale) button { justify-self: start; transform: translateX(-50%); border: 0; padding: 0 2px; font-size: 11px; }
+:is(#strengthScale, #crossoverScale) button[aria-pressed=true] { color: var(--amber); }
+:is(#strengthScale, #crossoverScale) button:enabled:hover { text-decoration: underline; }
+#crossoverControl { margin-top: 10px; }
+#crossoverSlider {
+  width: calc(100% - 36px); margin-inline: 18px;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), #aaa99d 0 calc(50% + 1px), transparent 0) center / 100% 9px no-repeat,
+    var(--bar) center / calc(100% - 12px) 3px no-repeat;
+}
+#crossoverScale { grid-template-columns: repeat(2, minmax(0, 1fr)) 0; margin-inline: 24px; }
+#crossoverControl:disabled #crossoverScale { display: none; }
+#crossoverControl:disabled input { cursor: default; }
+#crossoverHint { color: var(--muted); font-size: 12px; }
 #autoLine,#whiteBalance { font-size: 12px; color: var(--muted); min-height: 20px; margin-bottom: 10px; }
 #wbReset { padding: 0 2px; color: var(--amber); }
 #wbReset:disabled { color: var(--muted); }
@@ -252,8 +267,9 @@ fieldset { min-width: 0; }
 #temperatureSlider:disabled { opacity: .45; }
 #temperatureSlider.waiting { visibility: hidden; }
 #tintSlider { --bar: linear-gradient(90deg,#67c37d,#d0cac7,#d77caf); }
+#vibranceSlider { --bar: linear-gradient(90deg,#777673,#b7b5ab 45%,#82c4c3 67%,#b399e2 82%,#e3a68b); }
 #saturationSlider { --bar: linear-gradient(90deg,#555650,#a3a6a2 43%,#79b8d8 65%,#e098a4 83%,#f9b557); }
-#colorPanel input[type=range] { background-size: 100% 3px; }
+#colorSliders input[type=range] { background-size: 100% 3px; }
 #autoLine label,#grainLabel { gap: 7px; cursor: pointer; }
 input[type=checkbox] { accent-color: var(--amber); margin: 0; width: 14px; height: 14px; cursor: pointer; }
 .slider:has(#grainEnabled:not(:checked)) :is(.value, input[type=range]) { opacity: .5; }
@@ -283,7 +299,14 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 #notice.error { border-left-color: #f07964; }
 #message { min-width: 0; max-height: 28vh; overflow: auto; }
 #dismiss { font-size: 18px; }
-@media(min-width: 801px) and (max-height: 1020px) {
+@media(min-width: 801px) and (max-height: 1220px) {
+  #colorSliders .slider { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  #colorSliders .slider > .row { display: contents; }
+  #colorSliders .value { order: 1; gap: 3px; }
+  #colorSliders input[type=number] { width: 52px; padding-inline: 4px; }
+  #crossoverControl { margin-top: 6px; }
+}
+@media(min-width: 801px) and (max-height: 1125px) {
   section { padding-block: 14px; }
   #histogram { height: 68px; margin-top: 12px; }
   #sourceMode,#adjustHead,#autoLine,#whiteBalance,#irNote { margin-bottom: 8px; }
@@ -299,7 +322,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   #export > .row, #qualityControl { grid-column: 1 / -1; }
   aside:has(#sourceMode:not([hidden])) #fileInfo { margin-top: 6px; }
 }
-@media(min-width: 801px) and (max-height: 895px) {
+@media(min-width: 801px) and (max-height: 995px) {
   section { padding: 10px 19px; }
   #histogram { height: 55px; margin-top: 10px; }
   .slider + .slider { margin-top: 5px; }
@@ -309,7 +332,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   #format { margin: 10px 0 6px; }
   #saveArea { padding: 8px 19px 10px; }
 }
-@media(min-width: 801px) and (max-height: 825px) {
+@media(min-width: 801px) and (max-height: 910px) {
   section { padding-block: 8px; }
   #histogram { height: 42px; margin-top: 7px; }
   #saveArea { padding-block: 7px; }
@@ -319,10 +342,20 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   #format { margin-top: 6px; }
   #adjustHead,#autoLine,#whiteBalance,#irNote { margin-bottom: 4px; }
 }
-@media(min-width: 801px) and (max-height: 750px) {
+@media(min-width: 801px) and (max-height: 840px) {
   header { padding-block: 7px; }
+  aside { scroll-padding-bottom: 60px; }
   section { padding-block: 6px; }
   #saveArea { padding-block: 5px; }
+  #save { padding-block: 7px; }
+  #format button, #edge { padding-block: 3px; }
+  #edgeLine { margin-top: 5px; }
+  #portraControls { margin-top: 5px; }
+  #developmentHint { margin-top: 0; }
+  :is(#grainControl,#sliders) .slider { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  :is(#grainControl,#sliders) .slider > .row { display: contents; }
+  :is(#grainControl,#sliders) .value { order: 1; gap: 3px; }
+  :is(#grainControl,#sliders) input[type=number] { width: 52px; padding-inline: 4px; }
   #irTools { margin-bottom: 3px; }
   aside:has(#sourceMode:not([hidden])) #histogram { height: 36px; }
 }
@@ -340,8 +373,8 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   aside { border-left: 0; border-top: 1px solid var(--line); }
   #saveArea { position: static; }
   #histogram { height: 60px; }
-  #strengthScale button { min-height: 28px; min-width: 44px; }
-  #strengthSlider { height: 24px; }
+  :is(#strengthScale, #crossoverScale) button { min-height: 28px; min-width: 44px; }
+  #strengthSlider, #colorPanel input[type=range] { height: 24px; }
 }
 </style>
 </head>
@@ -432,6 +465,22 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
       </div>
       <canvas id="histogram" width="512" height="120" aria-label="RGB histogram of the visible preview" title="RGB histogram of the visible preview" hidden></canvas>
       <fieldset id="filmControls" aria-label="Film controls" disabled>
+        <fieldset id="portraControls" aria-label="Portra 400 development" hidden>
+          <label class="row spread" title="Exposure index (EI) sets film exposure. EI 800 gives one stop less light and EI 200 gives one stop more. Push or pull also changes development.">
+            Development
+            <select id="development" aria-describedby="developmentHint">
+              <option value="normal">EI 400 · Normal</option>
+              <option value="under">EI 800 · Normal</option>
+              <option value="push">EI 800 · Push +1</option>
+              <option value="over">EI 200 · Normal</option>
+              <option value="pull">EI 200 · Pull −1</option>
+            </select>
+          </label>
+          <label class="row" id="spectralLabel" title="Estimate film response under daylight from the colors in the photo.">
+            <input type="checkbox" id="spectral"> Daylight spectral model
+          </label>
+          <p id="developmentHint" class="muted">EI sets exposure. Push and pull are estimates.</p>
+        </fieldset>
         <div id="look"></div>
         <div id="strengthScale" role="group" aria-label="Film strength presets">
           <button class="plain" data-percent="0" title="0% · Bypass the stock and its grain. Scan grain stays independent.">Clean</button>
@@ -449,7 +498,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             <button id="light" aria-pressed="true" aria-controls="lightPanel">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Light
             </button>
-            <button id="color" aria-pressed="false" aria-controls="colorPanel">
+            <button id="color" aria-pressed="false" aria-controls="colorPanel" title="Adjust white balance, vibrance, saturation and color crossover">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"/><circle cx="8" cy="15.5" r="6"/><circle cx="16" cy="15.5" r="6"/></svg>Color
             </button>
             <button id="ir" aria-pressed="false" aria-controls="irPanel" title="Adjust infrared separation, exposure and color balance" hidden>
@@ -475,6 +524,15 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             <button id="wbReset" class="plain" title="Restore temperature and tint">As shot</button>
           </div>
           <div id="colorSliders"></div>
+          <fieldset id="crossoverControl" aria-label="Color crossover" aria-describedby="crossoverHint">
+            <div id="crossoverAmount"></div>
+            <div id="crossoverScale" role="group" aria-label="Color crossover presets">
+              <button class="plain" data-percent="0" title="0% · Use the standard stock response">Off</button>
+              <button class="plain" data-percent="100" title="100% · Use one contrast slope for all three color records">Shared slope</button>
+              <button class="plain" data-percent="200" title="200% · Exaggerate the color shift between shadows and highlights">Strong</button>
+            </div>
+          </fieldset>
+          <p id="crossoverHint" hidden></p>
         </div>
         <div id="irPanel" hidden>
           <div id="irTools" class="row spread">
@@ -594,9 +652,10 @@ if (location.hash === '#desktop') {
 const frame = $('frame');
 const defaults = {
   strength:1, grain:1, grainEnabled:true, emulsion:'auto', film_scale:'645', interlayer:false, variation:1,
+  development:'normal', spectral:false,
   scan_enabled:false, scan_amount:100, scan_size:100, scan_roughness:50, scan_color:20, scan_seed:0,
   auto:true, exposure:0, shadows:0, highlights:0,
-  saturation:0, sharpen:null, denoise:null,
+  vibrance:0, saturation:0, crossover:0, sharpen:null, denoise:null,
   ir_separation:100, ir_gain:0, ir_balance:0, ir_x:null, ir_y:null
 };
 // The camera's white balance and an infrared rendering's final color are independent.
@@ -842,10 +901,13 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
     range.title = help + ' · Double-click to reset';
     range.setAttribute('aria-description', help);
   }
+  const presets = key === 'strength' || key === 'crossover' ? $(key + 'Scale') : null;
   if (key === 'strength') {
     number.title = '0% Clean · 100% Stock · 200% Creative · 300% Bold · Scan grain stays independent';
     range.title = number.title + ' · Double-click to reset to 100%';
-    for (const preset of $('strengthScale').children) {
+  }
+  if (presets) {
+    for (const preset of presets.children) {
       preset.setAttribute('aria-label', preset.textContent + ' ' + preset.dataset.percent + '%');
       preset.onclick = () => apply(Number(preset.dataset.percent));
       preset.onkeydown = event => {
@@ -891,13 +953,14 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
         Math.abs(current) + (current < 0 ? ' toward ' + (range.dataset.low || 'red') :
           ' toward ' + (range.dataset.high || 'yellow')));
     }
-    if (key === 'ir_separation' || key === 'ir_gain' || key.startsWith('scan_')) range.setAttribute('aria-valuetext', current + ' ' + unit);
+    if (key === 'ir_separation' || key === 'ir_gain' || key.startsWith('scan_') ||
+        key === 'vibrance' || key === 'saturation') range.setAttribute('aria-valuetext', current + ' ' + unit);
     range.value = current;
     number.value = current.toFixed(digits);
     const origin = key === 'strength' || key === 'ir_separation' ? initial : Math.max(min, 0);
-    if (key === 'strength') {
+    if (presets) {
       let text = range.value + '%';
-      for (const preset of $('strengthScale').children) {
+      for (const preset of presets.children) {
         const active = range.value === preset.dataset.percent;
         preset.setAttribute('aria-pressed', active);
         if (active) text += ' ' + preset.textContent;
@@ -921,7 +984,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
         edit.scan_enabled = edit.scan_amount > 0;
         syncScanGrain();
       }
-      if (before && (key === 'grain' || key === 'strength' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
+      if (before && (key === 'grain' || key === 'strength' || key === 'crossover' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
       else schedule();
     }
     update();
@@ -942,7 +1005,12 @@ function syncEmulsion() {
   }
   $('filmScale').value = edit.film_scale;
   const mono = stocks.get(currentProfile().stock)?.monochrome;
+  $('portraControls').disabled = !edit.strength;
   // Keep the user's preference for the color stocks in the comparison grid.
+  $('crossoverControl').disabled = mono || !edit.strength;
+  $('crossoverHint').hidden = !$('crossoverControl').disabled;
+  $('crossoverHint').textContent = mono ? 'Choose a color stock to use crossover.' :
+    !edit.strength ? 'Raise Film strength to use crossover.' : '';
   $('interlayer').disabled = Boolean(mono);
   $('interlayer').checked = !mono && edit.interlayer;
   $('interlayerLabel').title = mono ? 'Only color stocks have interacting layers.' :
@@ -963,6 +1031,14 @@ function syncEmulsion() {
   }
   if ($('emulsionHelp').textContent !== hint) $('emulsionHelp').textContent = hint;
 }
+$('development').onchange = event => {
+  edit.development = event.target.value;
+  setView(view, false);
+};
+$('spectral').onchange = event => {
+  edit.spectral = event.target.checked;
+  setView(view, false);
+};
 $('filmScale').onchange = event => {
   edit.film_scale = event.target.value;
   setView(view, false);
@@ -1029,7 +1105,12 @@ slider($('sliders'),'shadows','Shadows',-2,2,.05,0,'EV',2);
 slider($('sliders'),'highlights','Highlights',-2,2,.05,0,'EV',2);
 const refreshTemperature = slider($('colorSliders'),'temperature','Temperature',2000,12000,50,null,'K',0);
 const refreshTint = slider($('colorSliders'),'tint','Tint',-100,100,1,0,'',0);
-slider($('colorSliders'),'saturation','Saturation',-100,100,1,0,'%',0);
+slider($('colorSliders'),'vibrance','Vibrance',-100,100,1,0,'%',0,
+  'Adjust muted colors more than already vivid colors');
+slider($('colorSliders'),'saturation','Saturation',-100,100,1,0,'%',0,
+  'Adjust the overall intensity of colors');
+slider($('crossoverAmount'),'crossover','Color crossover',0,200,1,0,'%',0,
+  'Shift color between shadows and highlights. Try 100% for a shared slope across color layers.');
 slider($('irSliders'),'ir_separation','IR separation',0,200,5,100,'%',0,
   'Control how strongly the infrared and visible colors separate. Start at 100%');
 slider($('irSliders'),'ir_gain','IR exposure',-2,2,.1,0,'EV',1,
@@ -1072,6 +1153,9 @@ function syncStock() {
   $('box').textContent = stock.box;
   $('box').style.setProperty('--film',stock.color);
   $('stockDescription').textContent = stock.description;
+  $('portraControls').hidden = stock.id !== 'portra400';
+  $('development').value = edit.development;
+  $('spectral').checked = edit.spectral;
   const tintRange = $('ir_balanceSlider');
   const tintRow = tintRange.closest('.slider');
   tintRow.hidden = stock.infrared && stock.monochrome;
@@ -1187,8 +1271,9 @@ async function showComparison() {
   const signature = JSON.stringify([settings.id, settings.auto, settings.exposure,
     settings.shadows, settings.highlights, settings.grain, settings.emulsion, settings.film_scale,
     settings.interlayer, settings.strength, settings.variation, settings.edge,
+    !edit.infrared && [settings.development, settings.spectral],
     hasScanGrain(settings) && [settings.scan_amount, settings.scan_size, settings.scan_roughness, settings.scan_color, settings.scan_seed],
-    settings.temperature, settings.tint, settings.saturation, settings.sharpen, settings.denoise,
+    settings.temperature, settings.tint, settings.vibrance, settings.saturation, settings.crossover, settings.sharpen, settings.denoise,
     edit.infrared && [settings.ir_filter, settings.ir_separation, settings.ir_gain, settings.ir_balance, settings.ir_x, settings.ir_y]]);
   if (cache.signature !== signature) clearThumbnails(cache);
   cache.signature = signature;
@@ -1285,7 +1370,11 @@ function showPanel(mode) {
     pressed(button.id, button.id === mode);
   }
 }
-for (const button of $('adjustModes').children) button.onclick = () => showPanel(button.id);
+for (const button of $('adjustModes').children) button.onclick = () => {
+  showPanel(button.id);
+  // Keep the active sliders above the sticky Export button on short screens.
+  if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
+};
 for (const group of [$('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

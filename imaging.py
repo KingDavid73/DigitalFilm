@@ -16,7 +16,7 @@ import tifffile
 from portra import CLOUD_RATIOS, FILM_WIDTH_UM, render
 from scan_grain import apply_scan_grain
 from infrared import IRCalibration
-from corrections import BRADFORD, LUMA, WhiteBalance, correct_detail, noise_profile, saturate
+from corrections import BRADFORD, LUMA, WhiteBalance, correct_detail, noise_profile, saturate, vibrance
 from stocks import STOCKS, PORTRA
 
 FORMATS = {'.raf', '.png', '.jpg', '.jpeg', '.tiff', '.tif'}
@@ -321,6 +321,8 @@ class Frame:
             visible = scan[y-top:end-top, x0-left:x0-left+w]
             if self.ir and wb is not None:
                 visible = visible @ wb.T
+            if settings.vibrance and settings.saturation > -100:
+                visible = vibrance(visible, settings.vibrance)
             visible = saturate(visible, settings.saturation)
             if settings.scan_enabled and settings.scan_amount and not before:
                 mono = (settings.saturation <= -100 or
@@ -344,7 +346,8 @@ def jpeg(pixels, file, quality):
 
 
 def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1., variation=1,
-               ir_filter=None, scan=None, layered=False, film_scale='645', interlayer=False):
+               ir_filter=None, scan=None, layered=False, film_scale='645', interlayer=False,
+               color=None):
     """Publish complete files only. Reserve a new name even across app instances."""
     directory.mkdir(parents=True, exist_ok=True)
     ext = '.tif' if fmt == 'tiff' else '.jpg'
@@ -371,6 +374,21 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
     if strength and layered:
         slug += '-ThreeSpeed'
         description += ' / three-speed stock grain'
+    if color is not None:
+        if strength and stock is PORTRA:
+            if color.development != 'normal':
+                mode = {'push': 'EI800-Push1', 'pull': 'EI200-Pull1',
+                        'under': 'EI800-Normal', 'over': 'EI200-Normal'}[color.development]
+                slug += '-' + mode
+                description += ' / ' + mode
+            if color.spectral:
+                slug += '-D65'
+                description += ' / daylight spectral model'
+        if strength and color.crossover and stock.sensitivity.shape[0] == 3:
+            slug += f'-Cross{color.crossover:g}'
+            description += f' / color crossover {color.crossover:g}%'
+        if color.vibrance and color.saturation > -100:
+            description += f' / vibrance {color.vibrance:+g}%'
     if scan is not None:
         slug += f'-Scan{scan.scan_amount}'
         description += (f' / scan grain {scan.scan_amount}% size {scan.scan_size}%'

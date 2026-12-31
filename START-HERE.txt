@@ -121,9 +121,16 @@ is needed for the desktop app. See README.md for export locations.
     - In Color, move Temperature left for cooler light and right for
       warmer light. Tint goes from green to magenta. The initial Kelvin
       value is an estimate. As shot restores the original camera balance
-      and clears Tint without changing Saturation.
-    - Set a film strength and fine-tune Saturation. It affects the finished
-      image, including the film colors. At -100% the result is monochrome.
+      and clears Tint without changing Vibrance or Saturation.
+    - Use Vibrance to lift muted colors. Saturation affects colors more
+      evenly. At -100% Saturation the result is monochrome.
+    - Color crossover shifts color between shadows and highlights on
+      color stocks. Try Shared slope (100%) or Strong (200%). Off keeps
+      the usual scan. Double-click the slider to reset it.
+    - On Portra 400, Development includes both the exposure index (EI)
+      and the processing choice. Compare EI 800 Normal with EI 800 Push +1
+      or EI 200 Normal with EI 200 Pull -1. Daylight spectral model is a
+      separate experiment. Leave it off for the standard color response.
     - Sharpening and Noise reduction start on for RAFs and off for JPEG,
       PNG and TIFF. They work on the source before the film simulation.
       Check them at Full size and 100% with both grain layers off. Add

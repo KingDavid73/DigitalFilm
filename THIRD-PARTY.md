@@ -8,4 +8,6 @@ The installer includes unmodified Windows binaries from the sources below. The b
 - [LibRaw 0.22.0](https://www.libraw.org/download) is loaded as a separate shared library by rawpy. The distribution includes its LGPL 2.1 text in `rawpy-0.26.1.dist-info/licenses/LICENSE.LibRaw` and the upstream source archive `LibRaw-0.22.0.tar.gz` in the application directory. See the [rawpy build files](https://github.com/letmaik/rawpy/tree/v0.26.1) for Windows build details. An ABI-compatible replacement may be used at `runtime/Lib/site-packages/rawpy/raw_r.dll`.
 - [NSIS](https://nsis.sourceforge.io/) builds the installer and small Windows launcher.
 
+The optional Portra daylight table was computed offline from Kodak spectral sensitivity curves and CIE observer and illuminant data obtained via [Colour 0.4.7](https://pypi.org/project/colour-science/0.4.7/). See the [processing notes](PROCESS.md#optional-daylight-response) for sources. The installer contains the resulting film response table. The generator's extra tools are only needed to rebuild that table.
+
 Film and camera names identify the intended visual references. Digital Film is an independent project.

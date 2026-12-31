@@ -1,4 +1,4 @@
-"""Camera corrections in linear Rec.2020 and output saturation in linear sRGB."""
+"""Camera corrections in linear Rec.2020 and output color in linear sRGB."""
 from dataclasses import dataclass
 
 import numpy as np
@@ -153,6 +153,46 @@ def correct_detail(rgb, noise, ratio, denoise, sharpen):
     np.maximum(rgb, 0., out=rgb)
 
 
+def _limit_gain(gain, gray, low, high):
+    """Ease chroma increases into gamut boundaries without clipping HDR values."""
+    lower = low / np.maximum(gray - low, 1e-6)
+    upper = (1. - high) / np.maximum(high - gray, 1e-6)
+    room = np.maximum(0., np.minimum(lower, upper))
+    # Vibrance and available room can both be zero for a saturated primary.
+    return gain * room / np.maximum(gain + room, 1e-12)
+
+
+def vibrance(rgb, value):
+    """Favor muted colors, scaling linear sRGB chroma about constant luminance."""
+    if value == 0:
+        return rgb
+    r, g, b = np.moveaxis(rgb, -1, 0)
+    low = np.minimum(np.minimum(r, g), b)
+    high = np.maximum(np.maximum(r, g), b)
+    spread = high - low
+    # Relative channel spread gives the same weight across exposure changes.
+    relative = np.minimum(1., spread / np.maximum(high + low, 1e-6))
+    weight = 1. - relative * relative
+    # The difference form keeps exactly neutral inputs bit-for-bit neutral.
+    rg = r - g
+    gb = g - b
+    gray = g + SRGB_LUMA[0] * rg - SRGB_LUMA[2] * gb
+    if value > 0:
+        # Smooth hue protection centered on orange. This is a color heuristic
+        # that also affects warm paint and foliage, not a face detector.
+        warm = np.minimum(1.5 * rg, 3. * gb) / np.maximum(spread, 1e-6)
+        warm = np.clip(warm, 0., 1.)
+        weight *= 1. - .45 * warm * warm * (3. - 2. * warm)
+        gain = _limit_gain((value / 100.) * weight, gray, low, high)
+    else:
+        # At -100 the most saturated colors retain half their chroma.
+        gain = (value / 200.) * (1. + weight)
+    out = rgb - gray[..., None]
+    out *= gain[..., None]
+    out += rgb
+    return out
+
+
 def saturate(rgb, value):
     """Adjust final color including scanner toning. Zero is a precise bypass."""
     if value == 0:
@@ -163,12 +203,5 @@ def saturate(rgb, value):
     chroma = rgb - gray[..., None]
     gain = value / 100.
     if value > 0:
-        # Ease into gamut boundaries. Extended RGB from the scan is retained
-        # until the final output profile is applied.
-        min_channel = rgb.min(axis=2)
-        max_channel = rgb.max(axis=2)
-        lower = min_channel / np.maximum(gray - min_channel, 1e-6)
-        upper = (1. - max_channel) / np.maximum(max_channel - gray, 1e-6)
-        room = np.maximum(0., np.minimum(lower, upper))
-        gain = (gain * room / (gain + room))[..., None]
+        gain = _limit_gain(gain, gray, rgb.min(axis=2), rgb.max(axis=2))[..., None]
     return rgb + gain * chroma

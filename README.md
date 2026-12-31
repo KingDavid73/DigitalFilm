@@ -1,20 +1,39 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.2.0/Digital-Film-Setup-0.2.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.2.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.3.0/Digital-Film-Setup-0.3.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.3.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds, including when upgrading from 0.1.0. Run **Digital-Film-Setup-0.2.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.3.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
 
-## What's new in 0.2.0
+## What's new in 0.3.0
 
-The version beside the logo matches the Windows installer. The **Grain** tab now has three controls for the stock itself. They work independently of the optional Scan grain finish.
+The new controls start at the 0.2.0 look. Each photo keeps its own settings for the session.
+
+- **Color → Vibrance** runs from −100% to +100%. Raise it to lift muted colors while keeping stronger colors and warm skin tones in check. **Saturation** adjusts colors more evenly.
+- **Color → Color crossover** lets shadows and highlights take on different casts. Click **Off** for the usual scan, **Shared slope** for the 100% trial setting or **Strong** for 200%. It works on all 21 color stocks, including six 590 nm IR looks. The effect depends on the stock.
+- **Portra 400 → Development** offers **EI 400 · Normal**, **EI 800 · Push +1** and **EI 200 · Pull −1**. Each includes the exposure index change. To isolate development, compare either one with **Normal** at the same EI. Leave the Exposure slider alone for this comparison.
+- **Daylight spectral model** is an optional Portra 400 experiment. It estimates how the film layers might respond to the colors in the photo under daylight. See [model assumptions and limits](PROCESS.md#color-and-development-in-030).
+
+### Recreate the GFX 50R trial
+
+Choose Portra 400 at 100% strength. Use Auto exposure, As shot white balance, Sharpening and Noise reduction on, and **35 mm** scale. Set Vibrance and Saturation to zero. Leave Interlayer effect and Scan grain off. Use **Full size** and **100%** to inspect texture.
+
+| Look | Development | Color crossover | Daylight spectral model | Stock grain |
+| --- | --- | --- | --- | --- |
+| Shared slope | EI 400 · Normal | 100% | Off | Off |
+| Push one stop | EI 800 · Push +1 | 0% | Off | Off |
+| Combined + grain | EI 800 · Push +1 | 100% | On | Original at 100% |
+
+## Stock grain and film scale
+
+The **Grain** tab has three controls for the stock itself. They work independently of the optional Scan grain finish.
 
 - **Emulsion** starts on **Auto**. It estimates texture for Fast, Fit and the comparison grid. At 100% and on export it computes separate fast, medium and slow grain populations in every film record. **Full** also does this in reduced previews. Both modes give the same export at a given resolution. **Original** uses the 0.1.0 grain model.
 - **Film scale** starts at **645**. Try **35 mm** for more enlargement at the same framing. It also changes how far light spreads and how large halos appear on stocks with halation.
@@ -26,7 +45,7 @@ To reproduce 0.1.0, choose Original, 645 and leave Interlayer effect off. The ne
 
 1. Select **Open photo** or drop photos on the Digital Film shortcut. Arrow keys switch frames. Settings follow each photo while its session is open.
 2. The GFX 50R starts in **Standard** with 19 stocks. X-E1 RAFs start in **590 nm IR** with seven looks. For an unconverted X-E1 choose Standard. The camera model alone cannot identify a filter conversion.
-3. Start with the **Fast** preview, adjust light, temperature, tint and saturation, and use the grid to compare stocks. **Before** toggles the edited base conversion. Film strength spans 0–300%.
+3. Start with the **Fast** preview, adjust light and color, and use the grid to compare stocks. **Before** toggles the edited base conversion. Film strength spans 0–300%.
 4. For the orange-filter Aerochrome reference, use **590 nm IR → Aerochrome 1443 → River**. Leave **Stock grain** at 100%. Open **Grain → Aerochrome** to add the optional scan texture. Choose **Full size** and **100%** for a native crop.
 5. Choose a long edge and output format, then export. A JPEG or TIFF contains the combined grain layers. The original file stays untouched.
 

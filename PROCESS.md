@@ -1,5 +1,29 @@
 # Digital Film · RAW editor
 
+## Color and development in 0.3.0
+
+### Color crossover
+
+At **0%**, the scan compensates each film layer separately as in 0.2.0. At **100%**, one slope applies to all three records. Differences between the layer curves then show up as shifts in color balance with brightness. Try it on a gray surface that crosses from shadow to sunlight. On Portra 400 a neutral test patch two stops below middle gray goes warmer, and one two stops above goes cooler. The result varies with the stock.
+
+For negatives the starting values are the three scan gammas. For slides they are the three density spans between clear film and the stock's gray reference. The shared slope is their weighted mean, using linear sRGB luminance weights passed through the stock's scanner matrix and normalized to sum to one. For Portra 400 the shared value is about 0.54934. The slider interpolates the reciprocal slopes. **200%** doubles the change in scan gain. Middle gray stays anchored and slides retain a limit at clear film. This models a scanner or print choice after development. The original film curves, grain realization and intentional scanner tints remain in place. Single-record stocks bypass this step.
+
+### Portra 400 development
+
+Rating at EI 800 halves the virtual film exposure. EI 200 doubles it. The scanner balances each rating at its own middle gray. **Normal** at each EI makes it possible to isolate a development change from an exposure change. Exposure in the Light tab still applies independently.
+
+**Push +1** adds the per-channel difference between normal and one-stop push density curves from the older 400UC in [Kodak E-190, p. 13](https://125px.com/docs/unsorted/kodak/e190-1.pdf#page=13) to the modern Portra baseline. The offset at the first sample is removed to preserve the base. **Pull −1** reverses those differences as an estimate. Neither is calibrated to a paired set of modern Portra negatives. This leaves the stock grain model in place and omits changes in fog, developer temperature and processing time.
+
+### Optional daylight response
+
+The standard Portra color matrix remains the default. **Daylight spectral model** uses a precomputed table of estimated film exposures. For each normalized linear Rec.2020 color on a 1/96 grid, the offline calculation fits a smooth, nonnegative combination of 41 Gaussian functions. It integrates the result against the sensitivity curves from [Kodak E-4050, p. 4](https://kodakprofessional.com/sites/default/files/2025-07/e4050.pdf#page=4) under [D65](https://cie.co.at/datatable/cie-standard-illuminant-d65), using the [CIE 1931 2° observer](https://cie.co.at/datatable/cie-1931-colour-matching-functions-2-degree-observer) for the color fit. The 1 nm integration grid spans 380 to 780 nm. The editor looks up the normalized color with bilinear interpolation and restores the intensity before development.
+
+Many spectra can produce the same RGB value. Mixed light, neon and saturated LEDs can depart substantially from the daylight assumption. The [offline generator](tools/build_portra_table.py) documents how to rebuild `portra_d65.npy`. The editor loads the table only when this option is active.
+
+### Render checks
+
+On a 51 MP GFX 50R frame, the Shared slope and Combined + grain full renders matched the trial's uncompressed 8-bit results exactly. Native detail crops were checked for nine trial settings. Auto and Full produced identical full-resolution output for a GFX 50R 16-bit render and for an X-E1 590 nm Aerochrome River 8-bit render with the new controls active. The largest difference in the extra 16-bit corner crop checks was one code value.
+
 ## Emulsion and development in 0.2.0
 
 **Auto** is the editor default. The original programmatic defaults remain available to scripts that omit these controls. The 0.1.0 examples farther down use **Original**, **645** and **Interlayer effect** off unless stated otherwise.
@@ -158,7 +182,7 @@ The 1443 rendering uses approximate AR-5 characteristic curves, per-layer gray r
 
 ## Light, color and detail
 
-Open a visible-light RAF and start with the camera balance. Use **Light** for exposure and tone, **Color** for white balance and saturation. Sharpening and noise reduction remain accessible on either tab. Changes stay with each open photo until the page closes or reloads. **Reset all** retains the chosen film.
+Open a visible-light RAF and start with the camera balance. Use **Light** for exposure and tone, **Color** for white balance, vibrance, saturation and crossover. Sharpening and noise reduction remain accessible on either tab. Changes stay with each open photo until the page closes or reloads. **Reset all** retains the chosen film.
 
 ### White balance
 
@@ -172,9 +196,11 @@ RAF files start with both switches enabled. Rendered files start with both disab
 
 The filters run on linear image data at the requested output size. They account for noise averaging on downsampling. Overlap includes the detail filter footprint as well as the stock and grain kernels. Film grain is generated downstream. To judge camera noise, use Full size, 100% view and both grain layers off. Fast and Fit are reduced-resolution previews.
 
-### Saturation and the clean view
+### Vibrance, saturation and the clean view
 
-Saturation runs from −100% (monochrome) through 0% (unchanged) to +100%. It scales color differences around the image luminance after the stock and creative print response, with less additional gain near the sRGB boundary. At 0% film strength and in Before, the clean rendering still uses Light, Color and detail settings. For the original film-only build's baseline, disable both detail switches, restore As shot and set Saturation to 0%.
+Vibrance and Saturation operate on the finished scan before optional Scan grain. Both range from −100% to +100% and bypass processing at zero. Vibrance applies first. It weights muted colors more strongly using the relative spread of the linear sRGB channels. Positive settings reduce the boost for orange hues by up to 45%, including skin, paint and foliage of similar colors. At −100% Vibrance, the strongest colors retain half their chroma.
+
+Saturation scales color differences around the image luminance more evenly. Both controls ease increases near the sRGB boundary. At −100% Saturation the image is monochrome. **Before** and **0% film strength** keep Light, white balance, Vibrance, Saturation and detail adjustments. Both bypass crossover, film development and the daylight model.
 
 ## Film strength
 

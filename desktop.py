@@ -179,9 +179,11 @@ def self_test(app):
         photos = app.Library([path], Path(tmp) / 'scratch')
         for fmt in ('jpeg', 'tiff'):
             result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True,
-                                     'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True}, True)
+                                     'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True,
+                                     'vibrance': 25, 'crossover': 100, 'development': 'push',
+                                     'spectral': True}, True)
             dest = Path(result['path'])
-            if '-35mm-Interlayer-ThreeSpeed' not in dest.name:
+            if '-35mm-Interlayer-ThreeSpeed-EI800-Push1-D65-Cross100' not in dest.name:
                 raise RuntimeError('Missing development settings on export.')
             with Image.open(dest) as image:
                 if image.size != (256, 256) or not image.info.get('icc_profile'):
