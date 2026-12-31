@@ -22,14 +22,11 @@ from gradation import grade_tones
 from monochrome import MONO_STOCKS, tone_print
 from optics import extra_padding
 from print_curve import apply_print
-from corrections import (BRADFORD, LUMA, WhiteBalance, contrast, correct_detail,
+from corrections import (BRADFORD, LUMA, SRGB_TO_2020, WhiteBalance, contrast, correct_detail,
                          detail_radii, detail_signal, noise_profile, saturate, vibrance)
 from stocks import STOCKS, PORTRA
 
 SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
-SRGB_TO_2020 = np.array([[.627404, .329283, .043313],
-                         [.069097, .919540, .011363],
-                         [.016391, .088013, .895596]], dtype='f')
 # D65 sRGB -> D50 ROMM RGB, Bradford chromatic adaptation included.
 SRGB_TO_ROMM = np.array([[.529345, .330072, .140583],
                          [.098374, .873462, .028164],

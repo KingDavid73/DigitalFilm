@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.17.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.18.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.17.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.18.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -514,6 +514,13 @@ th,td{padding:4px 7px}
 <li>Reduce <b>Intensity</b> to 30–50% for a restrained first pass. Press <b>H</b> to hide the guide and <b>\</b> for <b>Without Studio</b>. Watch for an obvious oval.</li>
 <li><b>Apply</b> commits the lighting. <b>Cancel</b> discards this preview. To remove an existing setup, select <b>Turn off</b>, then <b>Apply</b>.</li>
 </ol>
+<h3>Warm key, cool rim</h3>
+<p>In <b>Light color</b>, select <b>Key</b> and set <b>Temperature</b> to 3200 K. Choose <b>Rim</b> and set it to 9000 K. Raise the <b>Rim</b> slider to 60% so the edge catches the cooler light. Aim the two lights and fine-tune the oval before adjusting intensity.</p>
+<p>Each source spans 2000–12000 K. A lower value produces warmer light and a higher value produces cooler light. At 5600 K the source is neutral. These settings leave the photo’s white balance alone.</p>
+<h3>Add a colored gel</h3>
+<p>Pick a swatch or drag <b>Gel hue</b>. When a gel is off, either action starts it at 70%. Try an azure rim at 25% for a subtle accent. <b>Gel strength</b> adjusts the filter on that light only. The slashed circle removes the gel and keeps the lamp temperature. <b>Reset color</b> clears the gel and restores 5600 K on the selected light. Switching styles keeps both colors.</p>
+<p>The color of each pixel affects how it responds. A red gel can bring out red paint while darkening blue paint. The two lights mix where they overlap. Dense gels can dim a scene, especially when their color opposes the lamp temperature. In 590 nm mode, Studio adds color after infrared reconstruction.</p>
+<div class="tip">Studio uses the photo’s recorded colors and the oval you draw. It cannot infer materials, depth or hidden surfaces. Keep the oval close to your subject to avoid coloring the background. Use <b>6× diff</b> to check the extent of the full Studio effect.</div>
 <h3>Other starting points</h3>
 <p>Try <b>Split</b> for stronger direction, <b>Beauty</b> for more even light, <b>Low key</b> for deep shadows or <b>High key</b> for a brighter frame. For an irregular edge, finish with a separate <a href="#brush">Dodge &amp; Burn</a> layer. Studio has no face or depth detection.</p>
 </section>
@@ -750,7 +757,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.17.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.18.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

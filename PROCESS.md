@@ -1,5 +1,15 @@
 # Digital Film · RAW editor
 
+## Studio light color in 0.18.0
+
+Each lamp has a relative temperature and an optional gel. The existing Planckian white-point approximation supplies XYZ values converted to the processing primaries. Each channel is divided by its 5600 K reference and the result is normalized for constant luminance on a gray surface. A lower value warms the light. Global white balance is independent.
+
+The hue wheel defines an sRGB swatch converted to linear light in the same primaries. Peak transmission is one with a 2.5% leakage floor. Gel strength scales the optical density in each channel, and a common multiplier partially compensates for light loss, capped at 1.85×. These are creative approximations. The app has no measured gel spectra, depth map, material model or means of recovering reflectance from the original lighting.
+
+The original scalar Studio gain controls total exposure. Each light gets a share of that exposure derived from the preset’s neutral fill, directional key, additive rim lift, subject feather, intensity and highlight rolloff. The renderer sums the two colored contributions and remaining neutral share in linear light. Multiplying each recorded color channel by its corresponding illumination preserves black and lets the same gel affect differently colored patches differently. Neutral settings skip this calculation.
+
+Visible-light rendering applies these colors in linear Rec.2020 before film development. On 590 nm input, the exposure and noise floor keep their original common gain. Color is deferred until after false-color reconstruction in linear sRGB. A full-strength monochrome IR stock receives only a luminance change.
+
 ## Local editing in 0.9.0
 
 ### Masks

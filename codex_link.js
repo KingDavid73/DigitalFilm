@@ -132,7 +132,8 @@ const codexLink = (() => {
           'Studio angle rotates the subject ellipse. Studio key_angle and rim_angle independently rotate key and rim directions clockwise relative to the preset and side. key_softness and rim_softness adjust apparent source size: 0 hard transition, 50 preset, 100 broad soft light. Use Fill separately for shadow lift. Use geometry and tone ranges to support the visual intent. Keep changes selective. Inspect the actual image for halos, overbright edges, unwanted casts and lost texture. Respect existing processing and avoid matching a histogram blindly.'
         ],examples:{add_masks:[{type:'linear',x1:.5,y1:0,x2:.5,y2:.4,ev:-.25,low:40}],
           add_brush:[{name:'Ridge light',ev:.3,range:'midtones',strokes:[{points:[[.18,.5],[.32,.4]],r:.05,feather:85,flow:60}]}],
-          studio:{amount:75,style:'softbox',side:'left',x:.4,y:.46,rx:.25,ry:.36,background:-.45}}});
+          studio:{amount:75,style:'softbox',side:'left',x:.4,y:.46,rx:.25,ry:.36,background:-.45,
+            key_temperature:3800,rim:42,rim_temperature:8200,rim_gel_hue:210,rim_gel_strength:25}}});
     }
     check(args.revision===revision,'The sharing session changed. Call film_context again.');
     if (name==='film_inspect') {

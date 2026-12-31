@@ -16,6 +16,14 @@ The native connection is a preview. It uses [Sign in with ChatGPT](https://devel
 
 Studio's angle parameter rotates the subject oval. The key_angle and rim_angle parameters independently turn the key and rim light clockwise in image pixels relative to the style's Left or Right starting direction, within −180° to +180°. Both default to zero. In the editor drag the K or R handle or use the rotation sliders. Fill remains tied to the key's shadow side. The optional key_softness and rim_softness parameters range from 0 to 100 and default to 50 to preserve each style. Lower values concentrate the transition; greater values broaden the key gradient or wrap rim light farther inward. These are independent of intensity and direction. These tools shape existing brightness without a physical depth model.
 
+### Set light color
+
+For a warm key and cool rim, try `key_temperature: 3800` and `rim_temperature: 8200` inside `studio`. Both lights start at a neutral 5600 K and accept 2000–12000 K in 100 K steps. Lower values warm the light and higher values cool it. Changing a light leaves the photo's white balance alone. Set `amount` above zero to enable Studio and `rim` above zero to see the edge light.
+
+Combine temperature with a gel on either light. Set `key_gel_hue` or `rim_gel_hue` in degrees from 0 to 360. Red is 0°, yellow 60°, green 120°, cyan 180°, blue 240° and magenta 300°. The starting hues are 30° for the key and 210° for the rim. The matching `key_gel_strength` and `rim_gel_strength` controls run from 0 to 100%. A strength of zero removes that gel while keeping the light's temperature.
+
+The renderer uses the existing color channels under each light to approximate how the surface reflects it. A blue gel should show up more on white fabric than on deep red cloth. A single photo cannot recover a material's full spectral response. Inspect each lit area and any overlap before applying. To refine just one light, send only the fields that need to change.
+
 ### Mark a target area
 
 In Brief or Review, choose **Mark area** and drag an oval on the photo. Write an individual instruction for each numbered region. Up to twelve areas can be marked on the current crop, including during a review. The assistant receives normalized ellipse bounds (top-left x/y and width/height) and each note through film_context. The marks guide selection of local masks, Studio or named brush strokes and never appear in a render or export. Save with Include edit briefs and pinned drafts to retain the notes. A changed crop or rotation suppresses the old marks.
@@ -109,7 +117,9 @@ const recipe = {
     exposure: 0.2,
     highlight_color: 65,
     studio: {style: "softbox", side: "left", amount: 75, x: 0.47, y: 0.38,
-             rx: 0.28, ry: 0.43, fill: 55, rim: 12, background: -0.6},
+             rx: 0.28, ry: 0.43, fill: 55, rim: 42, background: -0.6,
+             key_temperature: 3800, rim_temperature: 8200,
+             rim_gel_hue: 210, rim_gel_strength: 25},
     add_brush: [{name: "Quiet foreground", ev: -0.3, range: "midtones",
                  strokes: [{points: [[0.12,0.86],[0.84,0.91]], r: 0.15, feather: 85, flow: 45}]}]
   }

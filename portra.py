@@ -526,5 +526,6 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
     elif boost:
         scan = mix_lightness(scan, creative_print(scan, stock.print_look), boost)
     if ir_color:
-        return lighting.finish_ir(scan, ir_color)
+        mono = settings.strength >= 1. and stock.sensitivity.shape[0] == 1
+        return lighting.finish_ir(scan, ir_color, mono=mono)
     return scan

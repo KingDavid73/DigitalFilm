@@ -29,7 +29,10 @@ class SessionTests(unittest.TestCase):
                     edits={k: dict(exposure=i/4, masks=[dict(type='radial', angle=i)],
                                    brush=[dict(name='Lift', ev=.25, range='shadows',
                                                strokes=[dict(r=.2, points=[[.4, .5], [.6, .5]])])],
-                                   studio=dict(style='low-key', side='right', amount=125, background=-1.3,key_angle=137,rim_angle=-51,key_softness=19,rim_softness=82),
+                                   studio=dict(style='low-key', side='right', amount=125, background=-1.3,
+                                               key_angle=137, rim_angle=-51, key_softness=19, rim_softness=82,
+                                               key_temperature=3800, key_gel_hue=40, key_gel_strength=17,
+                                               rim_temperature=8200, rim_gel_hue=220, rim_gel_strength=58),
                                    repairs=[dict(kind='dust', x=.25, y=.5, r=.01)]) for i, k in enumerate(ids)},
                     output=dict(format='jpeg', quality=87, edge='2048', intent='glossy', long_inches=26),
                     picks=[ids[-1], 'unopened'], group=ids[::-1])
@@ -79,7 +82,10 @@ class SessionTests(unittest.TestCase):
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',
                    settings=dict(stock='portra400', temperature=None, grain=.65,
-                                 contrast=10, studio=dict(key_angle=60,rim_angle=-90,key_softness=5,rim_softness=100), add_masks=[dict(type='radial', x=.4, y=.5)],
+                                 contrast=10, studio=dict(key_angle=60, rim_angle=-90, key_softness=5, rim_softness=100,
+                                                         key_temperature=3200, key_gel_hue=0, key_gel_strength=25,
+                                                         rim_temperature=12000, rim_gel_hue=200, rim_gel_strength=100),
+                                 add_masks=[dict(type='radial', x=.4, y=.5)],
                                  add_brush=[dict(name='Light', ev=.25,
                                                  strokes=[dict(points=[[.3, .55], [.44, .5]])])]))
         return dict(intent='Follow the light', protect='White paint',
@@ -137,7 +143,9 @@ class SessionTests(unittest.TestCase):
                dict(regions=[dict(x=.1,y=0,w=.3,h=.3,note='Fine')]*13),
                dict(pinned=[pin, pin]), dict(pinned=[pin | dict(jpeg='image')])]
         for values in (dict(path='/a.jpg'), dict(contrast='password'), dict(stock='fake'),
-                       dict(studio=dict(jwt='no')), dict(add_masks=[dict(type='radial', path='file')]),
+                       dict(studio=dict(jwt='no')), dict(studio=dict(key_temperature=1900)),
+                       dict(studio=dict(rim_gel_hue=361)), dict(studio=dict(key_gel_strength=101)),
+                       dict(add_masks=[dict(type='radial', path='file')]),
                        dict(add_brush=[dict(ref='private')]), dict(auto={'client_id':'no'})):
             bad.append(dict(pinned=[pin | dict(settings=values)]))
         for case in bad:

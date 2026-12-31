@@ -6,6 +6,9 @@ from scipy.ndimage import gaussian_filter, uniform_filter
 
 LUMA = np.array([.2627, .6780, .0593], dtype='f')
 
+SRGB_TO_2020 = np.array([[.627404, .329283, .043313],
+                         [.069097, .919540, .011363],
+                         [.016391, .088013, .895596]], dtype='f')
 REC2020_TO_XYZ = np.array([
     [.636958, .144617, .168881],
     [.262700, .677998, .059302],

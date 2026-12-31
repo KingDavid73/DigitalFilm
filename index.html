@@ -1076,7 +1076,9 @@ const defaults = {
   ir_separation:100, ir_gain:0, ir_balance:0, ir_x:null, ir_y:null
 };
 // The camera's white balance and an infrared rendering's final color are independent.
-const studioDefaults = {style:'softbox',amount:0,side:'left',x:.5,y:.45,rx:.32,ry:.48,angle:0,fill:50,rim:15,background:-.6,key_angle:0,rim_angle:0,key_softness:50,rim_softness:50};
+const studioDefaults = {style:'softbox',amount:0,side:'left',x:.5,y:.45,rx:.32,ry:.48,angle:0,fill:50,rim:15,background:-.6,key_angle:0,rim_angle:0,key_softness:50,rim_softness:50,
+  key_temperature:5600,key_gel_hue:30,key_gel_strength:0,
+  rim_temperature:5600,rim_gel_hue:210,rim_gel_strength:0};
 function newEdit(infrared = false, standardStock = 'portra400', irStock = 'ir590aero') {
   return {...defaults, masks:[], repairs:[], brush:[], studio:{...studioDefaults}, ...structuredClone(colorDefaults), infrared,
     standard:{stock:standardStock, temperature:null, tint:0},

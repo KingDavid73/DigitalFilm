@@ -45,7 +45,28 @@ const studioLight = (() => {
           </div>
         </div>
         <div id="studioLighting"></div>
-        <p class="muted" id="studioDirectionHint">Drag K (key) or R (rim) on the photo, or use their rotation sliders. Zero restores the preset angle. Softness ranges from a small hard light at 0% through the preset at 50% to a large soft light at 100%. Fill follows the key.</p>
+        <p class="muted" id="studioDirectionHint">Drag K or R to aim each light. Softness runs from hard (0%) through the preset (50%) to soft (100%). Fill follows the key.</p>
+        <div id="studioColor" role="group" aria-labelledby="studioColorLabel">
+          <div class="row spread">
+            <strong id="studioColorLabel">Light color</strong>
+            <div class="segment" role="group" aria-label="Adjust light color">
+              <button id="studioColorKey" aria-controls="studioKeyTemp studioKeyGel">Key</button>
+              <button id="studioColorRim" aria-controls="studioRimTemp studioRimGel">Rim</button>
+            </div>
+          </div>
+          <p id="studioRimOff" role="status" hidden>Raise Rim above 0% to see the rim color.</p>
+          <div id="studioKeyTemp"></div>
+          <div id="studioRimTemp" hidden></div>
+          <div id="studioGels" role="group" aria-label="Gel filters">
+            <button id="studioGelClear" title="Remove gel and keep the temperature" aria-label="Remove gel"></button>
+          </div>
+          <div id="studioKeyGel"></div>
+          <div id="studioRimGel" hidden></div>
+          <div class="row spread">
+            <span class="muted" id="studioTempHint">5600 K is neutral.</span>
+            <button id="studioColorReset" class="plain">Reset color</button>
+          </div>
+        </div>
         <div class="row spread" id="studioPosition">
           <strong>Subject area</strong>
           <button id="studioCenter" class="plain">Reset position</button>
@@ -99,6 +120,7 @@ const studioLight = (() => {
     });
     input.oninput = () => change({[key]:input.valueAsNumber/scale});
     input.ondblclick = () => change({[key]:key==='amount' ? 100 : studioDefaults[key]});
+    return input;
   }
   range('studioLighting','amount','Intensity',0,150,1,'%');
   range('studioLighting','key_angle','Key rotation',-180,180,1,'°');
@@ -111,6 +133,71 @@ const studioLight = (() => {
   range('studioShape','rx','Width',4,200,1,'%',200);
   range('studioShape','ry','Height',4,200,1,'%',200);
   range('studioShape','angle','Oval rotation',-180,180,1,'°');
+
+  const lights = {key:'Key', rim:'Rim'};
+  let colorLight = 'key';
+  function selectHue(light,hue) {
+    const strength = light+'_gel_strength';
+    change({[light+'_gel_hue']:hue,[strength]:draft[strength] || 70});
+  }
+  for (const [light,name] of Object.entries(lights)) {
+    const temp = range('studio'+name+'Temp',light+'_temperature','Temperature',2000,12000,100,' K');
+    temp.setAttribute('aria-describedby','studioTempHint');
+    temp.title = 'Lower for warmer light, higher for cooler light';
+    const hue = range('studio'+name+'Gel',light+'_gel_hue','Gel hue',0,360,1,'°');
+    hue.title = 'Selecting a hue turns on a cleared gel at 70% strength';
+    hue.oninput = () => selectHue(light,hue.valueAsNumber);
+    range('studio'+name+'Gel',light+'_gel_strength','Gel strength',0,100,1,'%');
+    $('studioColor'+name).onclick = () => {
+      colorLight = light;
+      updateColors();
+    };
+  }
+  const gels = [[0,'Red'],[30,'Amber'],[55,'Yellow'],[120,'Green'],[180,'Cyan'],
+    [210,'Azure'],[240,'Blue'],[270,'Violet'],[300,'Magenta']];
+  for (const [hue,name] of gels) {
+    const button = document.createElement('button');
+    button.dataset.hue = hue;
+    button.title = name+' gel · '+hue+'°';
+    button.setAttribute('aria-label',button.title);
+    button.style.setProperty('--gel',`hsl(${hue} 85% 64%)`);
+    button.onclick = () => selectHue(colorLight,hue);
+    $('studioGels').append(button);
+  }
+  $('studioGelClear').onclick = () => change({[colorLight+'_gel_strength']:0});
+  $('studioColorReset').onclick = () => {
+    const values = {};
+    for (const field of ['temperature','gel_hue','gel_strength']) {
+      const key = colorLight+'_'+field;
+      values[key] = studioDefaults[key];
+    }
+    change(values);
+  };
+  function updateColors() {
+    for (const [light,name] of Object.entries(lights)) {
+      const active = light===colorLight, temp = draft[light+'_temperature'];
+      const hue = draft[light+'_gel_hue'], strength = draft[light+'_gel_strength'];
+      const id = 'studioColor'+name;
+      pressed(id,active);
+      $('studio'+name+'Temp').hidden = !active;
+      $('studio'+name+'Gel').hidden = !active;
+      // The swatch hints at the source color. The photo shows its surface response.
+      const mix = temp<5600 ? (5600-temp)/3600 : (temp-5600)/6400;
+      const source = `color-mix(in srgb, white, ${temp<5600?'#ff993c':'#82b7ff'} ${mix*100}%)`;
+      const gel = `hsl(${hue} 85% 64%)`;
+      $(id).style.setProperty('--light',`color-mix(in srgb, ${source}, ${gel} ${strength}%)`);
+      $(id).title = name+' · '+temp+' K'+(strength?' · '+hue+'° gel at '+strength+'%':' · No gel');
+      if (active) {
+        $('studioColor').style.setProperty('--gel',gel);
+        pressed('studioGelClear',!strength);
+        for (const b of $('studioGels').querySelectorAll('[data-hue]')) {
+          b.setAttribute('aria-pressed',String(strength>0 && Number(b.dataset.hue)===hue%360));
+        }
+      }
+    }
+    $('studioRimOff').hidden = colorLight!=='rim' || draft.rim>0;
+    $('studioColorReset').title = 'Restore '+colorLight+' to 5600 K with no gel';
+  }
   for (const [style,[name,fill,rim,background]] of Object.entries(looks)) {
     const button = document.createElement('button');
     button.dataset.style = style;
@@ -220,6 +307,7 @@ const studioLight = (() => {
     guide.disabled = !!proof;
     $('studioRemove').disabled = !draft.amount;
     sliders.forEach(update=>update());
+    updateColors();
     layout();
     sequence++;
     clearTimeout(timer);
@@ -243,6 +331,7 @@ const studioLight = (() => {
   $('studioOpen').onclick = () => {
     if (busy || !photo) return;
     draft = {...studioDefaults,...edit.studio, amount:edit.studio.amount || 100};
+    colorLight = 'key';
     proof = '';
     guide.checked = true;
     photoBox.hidden = true;

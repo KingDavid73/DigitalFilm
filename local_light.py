@@ -1,10 +1,13 @@
 """Lens falloff and feathered local masks in linear camera light."""
+from colorsys import hsv_to_rgb
 from dataclasses import dataclass
+from functools import lru_cache
 from math import cos, hypot, radians, sin
 
 import numpy as np
 
-from corrections import LUMA, SRGB_LUMA, detail_radii, detail_signal
+from corrections import (LUMA, REC2020_TO_XYZ, SRGB_LUMA, SRGB_TO_2020,
+                         detail_radii, detail_signal, illuminant)
 
 
 def _number(data, key, default, lo, hi):
@@ -165,6 +168,40 @@ def _color(rgb, fields, weights):
     return rgb
 
 
+@lru_cache(maxsize=128)
+def _source_color(temperature, hue, strength, infrared):
+    """Relative light in the surface's linear RGB basis, with a 5600 K reference."""
+    weights = SRGB_LUMA if infrared else LUMA
+    basis = REC2020_TO_XYZ @ SRGB_TO_2020 if infrared else REC2020_TO_XYZ
+    # Light emission goes in the opposite direction to white balance.
+    color = np.linalg.solve(basis, illuminant(temperature))
+    color /= np.linalg.solve(basis, illuminant(5600))
+    np.maximum(color, 0., out=color)
+    color /= weights @ color
+    if strength:
+        # Map the displayed hue into the working primaries. Model a small
+        # amount of leakage, then scale optical density with gel strength.
+        swatch = np.array(hsv_to_rgb(hue / 360., 1., 1.))
+        swatch = np.where(swatch <= .04045, swatch / 12.92, ((swatch + .055) / 1.055)**2.4)
+        bands = swatch if infrared else SRGB_TO_2020 @ swatch
+        transmission = (.025 + .975 * bands / bands.max()) ** (strength / 100.)
+        # Partially compensate for a dense gel without restoring every
+        # surface to its previous luminance or canceling a mismatched lamp.
+        color *= transmission * min(1.85, (weights @ transmission)**-.5)
+    return tuple(np.float32(v - 1.) for v in color)
+
+
+def _illuminate(rgb, sources):
+    # Each source replaces part of the neutral illumination. Sum their
+    # contributions before multiplying by the surface's recorded response.
+    # No light can paint a missing channel onto a perfectly black pixel.
+    for i, channel in enumerate(np.moveaxis(rgb, -1, 0)):
+        gain = 1.
+        for share, change in sources:
+            gain = gain + share * change[i]
+        channel *= gain
+
+
 @dataclass(frozen=True)
 class Studio:
     """Directional dodge and burn over a soft, user-positioned ellipsoid."""
@@ -183,6 +220,12 @@ class Studio:
     rim_angle: float = 0.
     key_softness: float = 50.
     rim_softness: float = 50.
+    key_temperature: float = 5600.
+    key_gel_hue: float = 30.
+    key_gel_strength: float = 0.
+    rim_temperature: float = 5600.
+    rim_gel_hue: float = 210.
+    rim_gel_strength: float = 0.
 
     @classmethod
     def from_data(cls, d):
@@ -198,9 +241,13 @@ class Studio:
                    _number(d,'angle',0,-180,180), _number(d,'fill',50,0,100),
                    _number(d,'rim',15,0,100), _number(d,'background',-.6,-2,2),
                    _number(d,'key_angle',0,-180,180), _number(d,'rim_angle',0,-180,180),
-                   _number(d,'key_softness',50,0,100), _number(d,'rim_softness',50,0,100))
+                   _number(d,'key_softness',50,0,100), _number(d,'rim_softness',50,0,100),
+                   _number(d,'key_temperature',5600,2000,12000),
+                   _number(d,'key_gel_hue',30,0,360), _number(d,'key_gel_strength',0,0,100),
+                   _number(d,'rim_temperature',5600,2000,12000),
+                   _number(d,'rim_gel_hue',210,0,360), _number(d,'rim_gel_strength',0,0,100))
 
-    def gain(self, rgb, x, y, width, height, infrared):
+    def gain(self, rgb, x, y, width, height, infrared, sources=None):
         # Dimensionless geometry, shared by reduced previews and every tile.
         # No learned face/depth map. The ellipse is an approximation of form.
         dx, dy = x - self.x*width, y - self.y*height
@@ -248,7 +295,8 @@ class Studio:
         # side favors existing midtones so a dark backdrop stays clean.
         fill = self.fill / 100.
         floor = (1. - fill) * (2.**dark) + fill * 1.36
-        stops = np.log2(floor + key * (2.**bright - floor))
+        base = floor + key * (2.**bright - floor)
+        stops = np.log2(base)
         gray = _luminance(rgb, (.38, .32, .30) if infrared else LUMA)
         np.maximum(gray, 0., out=gray)
         if self.rim:
@@ -263,12 +311,27 @@ class Studio:
             else:
                 directional = _smooth(.5 + ((h*u + k*v)-.12)/transition)
             edge = np.exp(-((r2 - .68)/width)**2) * directional
-            stops += (self.rim/100.) * 1.8 * edge * (gray / (gray + .045))
+            rim_stops = (self.rim/100.) * 1.8 * edge * (gray / (gray + .045))
+            stops += rim_stops
         delta = self.background + subject * (stops - self.background)
-        # Ease positive gain as scene luminance nears white. Keep channel
-        # ratios intact, including the reconstructed 590 nm input.
-        delta -= np.maximum(delta, 0.) * (gray/(gray + .82))
+        rolloff = gray/(gray + .82)
+        delta -= np.maximum(delta, 0.) * rolloff
         delta *= self.amount / 100.
+        key_color = self.key_temperature != 5600 or self.key_gel_strength
+        rim_color = self.rim and (self.rim_temperature != 5600 or self.rim_gel_strength)
+        if sources is not None and (key_color or rim_color):
+            # Decompose the preset's original exposure into neutral fill,
+            # key and rim shares. The same feather, intensity and highlight
+            # protection govern the color. Neutral lights still dilute a gel.
+            power = subject * (self.amount / 100.) * (1. - rolloff)
+            base_share = np.exp2(-rim_stops * power) if self.rim else 1.
+            if key_color:
+                share = base_share * (1. - np.power(floor / base, power))
+                sources.append((share, _source_color(self.key_temperature, self.key_gel_hue,
+                                                     self.key_gel_strength, infrared)))
+            if rim_color:
+                sources.append((1. - base_share, _source_color(self.rim_temperature,
+                                self.rim_gel_hue, self.rim_gel_strength, infrared)))
         return np.exp2(delta, out=delta)
 
 
@@ -400,9 +463,15 @@ class LocalLight:
         return np.exp2(delta, out=delta)
 
     @staticmethod
-    def finish_ir(scan, ir_color):
+    def finish_ir(scan, ir_color, mono=False):
         """Apply deferred local color in linear sRGB after IR reconstruction."""
-        return _color(scan, ir_color, SRGB_LUMA)
+        _color(scan, ir_color, SRGB_LUMA)
+        if 'studio' in ir_color:
+            sources = ir_color['studio']
+            if mono:
+                sources = [(share, (SRGB_LUMA @ change,) * 3) for share, change in sources]
+            _illuminate(scan, sources)
+        return scan
 
     def apply(self, rgb, x0, y0, width, height, *, infrared=False, proof=None,
               ir_color=None, custom_gain=None):
@@ -438,9 +507,15 @@ class LocalLight:
             from brush import brush_gain
             brush_proof = (-1 - proof[0], proof[1]) if proof and proof[0] < 0 else None
             gain = gain * brush_gain(self.brush, rgb, x0, y0, width, height, infrared, brush_proof)
+        sources = []
         if self.studio:
-            gain = gain * self.studio.gain(rgb, x, y, width, height, infrared)
+            gain = gain * self.studio.gain(rgb, x, y, width, height, infrared, sources)
         if self.masks:
             gain = gain * self._mask_gain(rgb, x, y, width, height, infrared, proof, ir_color)
+        if sources:
+            if not infrared:
+                _illuminate(rgb, sources)
+            elif ir_color is not None:
+                ir_color['studio'] = sources
         rgb *= gain[..., None]
         return gain

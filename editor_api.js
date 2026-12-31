@@ -33,8 +33,12 @@
   const local={invert:bool,ev:exposure,outside:exposure,contrast:signed,highlights:signed,
     shadows:signed,warmth:signed,tint:signed,saturation:signed,clarity:signed,
     low:pct,high:pct,softness:pct,feather:pct};
+  const lightTemperature=range(2000,12000,100), gelHue=range(0,360);
   const studio={...radial,style:['softbox','split','beauty','low-key','high-key'],amount:range(0,150),
-    side:['left','right'],key_angle:angle,rim_angle:angle,key_softness:pct,rim_softness:pct,fill:pct,rim:pct,background:exposure};
+    side:['left','right'],key_angle:angle,rim_angle:angle,key_softness:pct,rim_softness:pct,
+    key_temperature:lightTemperature,rim_temperature:lightTemperature,
+    key_gel_hue:gelHue,rim_gel_hue:gelHue,key_gel_strength:pct,rim_gel_strength:pct,
+    fill:pct,rim:pct,background:exposure};
   const layer={range:['all','shadows','midtones','highlights'],ev:exposure};
   const stroke={r:range(.001,1,.00001),feather:pct,flow:range(1,100)};
   const keysOf = () => ({...common,...(edit.infrared?infrared:standard),
@@ -139,6 +143,7 @@
   }
   function capabilities() {
     return structuredClone({version:1,settings:keysOf(),studio,add_masks:{linear,radial,local},add_brush:{layer,stroke},
+      studio_guidance:'In studio, key_temperature and rim_temperature control each light independently of global white balance. 5600 K is neutral, lower is warmer, higher is cooler. Each light can also use a gel. Set key_gel_hue or rim_gel_hue in degrees (0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta) and its matching key_gel_strength or rim_gel_strength above 0%. Set rim above 0% for rim light. Check the preview because existing surface colors affect the result.',
       grade_hues:'3 integers 0..359',grade_amounts:'3 integers 0..100 (shadows, mids, highlights)',
       hsl:'8 triples [hue -60..60, saturation -100..100, lightness -100..100] in '+bandNames.join(', ')+' order',
       tone_curve:'2..12 monotone [input,output] integer pairs, endpoints 0 and 255, or [] for identity'});
@@ -279,6 +284,7 @@
       'Optional color arrays. '+[c.grade_hues,c.grade_amounts,c.hsl,c.tone_curve].map((d,i)=>['grade_hues','grade_amounts','hsl','tone_curve'][i]+' '+d).join('. '),
       'Coordinates are 0..1 from top left within the cropped photograph, excluding export margins. Angles clockwise. Protect highlights. Local controls go inside settings.',
       'studio (object, set amount above zero to enable, place ellipse on subject, angle rotates the oval; key_angle and rim_angle rotate their lighting directions clockwise relative to the preset side; key_softness and rim_softness 0 hard, 50 preset, 100 soft) '+JSON.stringify(schema(c.studio)),
+      c.studio_guidance,
       'add_masks (array, 8 total including existing). Each has type radial or linear, with corresponding fields '+JSON.stringify({radial:schema(c.add_masks.radial),linear:schema(c.add_masks.linear),either:schema(c.add_masks.local)}),
       'add_brush (array, 12 total layers including existing). Use descriptive short names and sparse normalized point paths. Radius r is relative to the short side. Example '+JSON.stringify([{name:'Ridge',ev:.3,range:'midtones',strokes:[{r:.04,feather:85,flow:45,points:[[.2,.45],[.45,.3]]}]}])+' Each layer '+JSON.stringify(schema(c.add_brush.layer))+' each stroke '+JSON.stringify(schema(c.add_brush.stroke))
     ].join('\n');

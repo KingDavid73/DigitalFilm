@@ -466,8 +466,19 @@
     for (const [key,val] of Object.entries(version.settings)) {
       if (key==='add_masks') val.forEach(m=>row(friendly(m.type)+' mask',m.ev==null?'Local adjustments':m.ev+' EV'));
       else if (key==='add_brush') val.forEach(b=>row(b.name || 'Brush layer',b.ev+' EV · '+(b.range || 'all')));
-      else if (key==='studio') row('Studio',[val.style,val.side,val.amount!=null?val.amount+'%':''].filter(Boolean).join(' · ') || 'Adjusted');
-      else row(friendly(key),Array.isArray(val)?val.map(v=>Array.isArray(v)?v.join(' / '):v).join(' · '):
+      else if (key==='studio') {
+        // A refinement can change just the hue or strength of an existing light.
+        const setup={...studioDefaults,...edit.studio,...val};
+        row('Studio',setup.amount ? [setup.style,setup.side,setup.amount+'%'].join(' · ') : 'Off');
+        for (const light of ['key','rim']) {
+          if (!setup.amount || (light==='rim' && !setup.rim)) continue;
+          const temp=light+'_temperature', strength=light+'_gel_strength';
+          if (setup[temp]!==studioDefaults[temp] || val[temp]!=null)
+            row(friendly(temp),setup[temp]+' K');
+          if (setup[strength] || val[strength]!=null)
+            row(friendly(light)+' gel',setup[strength] ? setup[light+'_gel_hue']+'° at '+setup[strength]+'%' : 'Off');
+        }
+      } else row(friendly(key),Array.isArray(val)?val.map(v=>Array.isArray(v)?v.join(' / '):v).join(' · '):
         typeof val==='boolean'?(val?'On':'Off'):val===null?'Default':String(val));
     }
     $('cxValues').replaceChildren(...rows);
