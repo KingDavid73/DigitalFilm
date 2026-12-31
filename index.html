@@ -52,7 +52,7 @@ option { background: #252623; }
 #open { margin-left: auto; font-size: 13px; }
 #files:not([hidden]) + #open { margin-left: 0; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(310px, 24vw, 370px); min-height: 0; }
-#workspace { display: grid; grid-template-rows: 1fr auto; min-width: 0; min-height: 0; position: relative; }
+#workspace { display: grid; grid-template-rows: minmax(0,1fr) auto auto; min-width: 0; min-height: 0; position: relative; }
 #stage { position: relative; display: grid; place-items: center; margin: clamp(12px, 2vw, 40px); overflow: hidden; isolation: isolate; container-type: size; }
 #frame { position: absolute; max-width: 100%; max-height: 100%; box-shadow: 0 4px 24px #0006; cursor: zoom-in; user-select: none; }
 #frame:not(.detail) { width: min(100%, calc(100cqh * var(--aspect))); }
@@ -459,6 +459,14 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           <button id="detail" aria-pressed="false" title="Inspect grain at output resolution. Drag to pan.">100%</button>
         </div>
       </fieldset>
+    </div>
+    <div id="editStripPanel" hidden>
+      <div id="editStripBar" class="row spread">
+        <button id="editStripToggle" aria-expanded="true" aria-controls="editStrip" title="Show or hide thumbnails"> <svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15h18M9 15v4m6-4v4"/></svg>Filmstrip <svg id="stripArrow" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <span id="editStripCount" class="mono muted"></span>
+        <span class="muted">Source previews</span>
+      </div>
+      <div id="editStrip" aria-label="Editor photo filmstrip"><div id="editTrack"></div></div>
     </div>
     <div id="notice" class="row spread" role="status" hidden>
       <span id="message"></span>
@@ -910,6 +918,7 @@ function enableControls() {
   $('save').disabled = unavailable || frame.hidden;
   editTransfer.sync();
   setExport.sync();
+  photoBrowser.syncEditorStrip();
 }
 
 function drawHistogram(image) {
@@ -1680,13 +1689,21 @@ $('reset').onclick = () => {
   setView(view,false);
 };
 
-async function loadPhoto(route, data, file) {
+async function loadPhoto(route, data, file, group = []) {
   if (busy) return;
   busy = true;
   enableControls();
   $('notice').hidden = true;
   showProgress(route === 'open' ? 'Choose a photo…' : 'Opening…');
   try {
+    const added = [], skipped = [];
+    // Register the picks before starting the first render. No RAW decode is
+    // needed until a photo is selected in the editor.
+    for (let i=0;i<group.length;i+=200) {
+      const batch = await request('browse-add', {ids:group.slice(i,i+200)});
+      added.push(...batch.files);
+      skipped.push(...batch.skipped);
+    }
     const state = await request(route, data, file);
     if (state.presets) {
       presets = state.presets;
@@ -1711,6 +1728,14 @@ async function loadPhoto(route, data, file) {
     }));
     $('files').hidden = !state.files.length;
     if (photo !== null) adjustments.set(photo,edit);
+    if (route === 'browse-edit') {
+      for (const f of added) {
+        if (adjustments.has(f.id)) continue;
+        const starter = newEdit(f.irDefault && stocks.has('ir590aero'), edit.standard.stock);
+        if (f.raw && !starter.infrared) starter.base = 'clean';
+        adjustments.set(f.id,starter);
+      }
+    }
     photo = state.current;
     asShot = null;
     const fileState = state.files.find(item => item.id === photo);
@@ -1727,6 +1752,7 @@ async function loadPhoto(route, data, file) {
     x = y = .5;
     setView(overview, false);
     photoBrowser.update(state);
+    if (skipped.length) notify('Skipped '+skipped.length+' unavailable picked photo(s).',true);
     return true;
   } catch (error) {
     $('photoList').value = String(photo);

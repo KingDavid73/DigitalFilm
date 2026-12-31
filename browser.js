@@ -62,7 +62,7 @@ const photoBrowser = (() => {
     $('browseRawLabel').hidden = !available().some(f => f.raw);
     if (!folder) raw.checked = false;
     stage.focus();
-    filter(folder ? files[index]?.id : photo);
+    filter(available().some(f=>f.id===photo) ? photo : files[index]?.id);
   }
   function close() {
     setFull(false);
@@ -72,12 +72,14 @@ const photoBrowser = (() => {
     dialog.close();
     clearImages();
     zoom = false;
+    drawEditorStrip();
   }
   async function editCurrent() {
     if (busy || !current()) return;
     const id = current().id;
     close();
-    if (await loadPhoto('browse-edit', {id})) frame.focus();
+    const group = picks.has(id) ? available().filter(f => picks.has(f.id)).map(f=>f.id) : [];
+    if (await loadPhoto('browse-edit', {id}, null, group)) frame.focus();
   }
   $('browseBack').onclick = close;
   $('browseEdit').onclick = editCurrent;
@@ -412,7 +414,99 @@ const photoBrowser = (() => {
     e.preventDefault();
     if (!e.repeat || key.startsWith('arrow')) actions[key]();
   });
+  // Match the folder browser's source thumbnails, with bounded visible
+  // cells and two in-flight requests. Never render every RAW to fill the strip.
+  const editorStrip = $('editStrip'), editorTrack = $('editTrack'), editorCells = new Map();
+  let editorWorking = 0, editorKey = '', activePhoto = null;
+  const editorStep = () => parseFloat(getComputedStyle(editorStrip).getPropertyValue('--step'));
+  function dropEditorCell(i,b) {
+    b.remove();
+    if (b.url) URL.revokeObjectURL(b.url);
+    editorCells.delete(i);
+  }
+  function clearEditorCells() { editorCells.forEach((b,i)=>dropEditorCell(i,b)); }
+  async function editorThumb() {
+    if (editorWorking >= 2 || editorStrip.hidden || dialog.open || busy) return;
+    const b = Array.from(editorCells.values()).find(cell=>!cell.started);
+    if (!b) return;
+    b.started = true;
+    ++editorWorking;
+    try {
+      const response = await request('browse-image',{id:b.file.id,thumb:true});
+      const blob = await response.blob();
+      if (!b.isConnected) return;
+      const thumb = new Image();
+      thumb.alt = '';
+      thumb.src = b.url = URL.createObjectURL(blob);
+      b.replaceChildren(thumb);
+    } catch {
+      if (b.isConnected) b.textContent = 'Unavailable';
+    } finally {
+      --editorWorking;
+      editorThumb();
+    }
+  }
+  function drawEditorStrip() {
+    if ($('editStripPanel').hidden || editorStrip.hidden) return;
+    const w = editorStep();
+    if (!w || !editorStrip.clientWidth) return;
+    const first = Math.max(0,Math.floor(editorStrip.scrollLeft/w)-1);
+    const end = Math.min(opened.length,Math.ceil((editorStrip.scrollLeft+editorStrip.clientWidth)/w)+1);
+    editorTrack.style.width = opened.length*w+'px';
+    editorCells.forEach((b,i)=>{if(i<first||i>=end) dropEditorCell(i,b);});
+    for (let i=first;i<end;i++) {
+      const f=opened[i];
+      let b = editorCells.get(i);
+      if (!b) {
+        b = document.createElement('button');
+        b.file = f;
+        b.textContent = i+1;
+        b.title = b.ariaLabel = f.name;
+        b.onclick = () => { if (!busy && f.id!==photo) loadPhoto('select',{id:f.id}); };
+        editorTrack.append(b);
+        editorCells.set(i,b);
+      }
+      b.style.left = i*w+3+'px';
+      b.disabled = busy;
+      b.setAttribute('aria-current',String(f.id===photo));
+    }
+    editorThumb(); editorThumb();
+  }
+  function syncEditorStrip() {
+    const panel=$('editStripPanel');
+    panel.hidden = photo===null || opened.length<2;
+    if (panel.hidden) { clearEditorCells(); return; }
+    const position=opened.findIndex(f=>f.id===photo);
+    $('editStripCount').textContent = (position+1)+' / '+opened.length;
+    const key=opened.map(f=>f.id).join(',');
+    const changed=key!==editorKey || activePhoto!==photo;
+    if (key!==editorKey) clearEditorCells();
+    editorKey=key;
+    activePhoto=photo;
+    if (!editorStrip.hidden && changed) {
+      const w=editorStep();
+      editorTrack.style.width=opened.length*w+'px';
+      const left=position*w, right=left+w;
+      if (left<editorStrip.scrollLeft || right>editorStrip.scrollLeft+editorStrip.clientWidth)
+        editorStrip.scrollLeft=left- Math.max(0,(editorStrip.clientWidth-w)/2);
+    }
+    drawEditorStrip();
+  }
+  $('editStripToggle').onclick=()=>{
+    editorStrip.hidden=!editorStrip.hidden;
+    $('editStripToggle').setAttribute('aria-expanded',String(!editorStrip.hidden));
+    if (editorStrip.hidden) clearEditorCells();
+    else { activePhoto=null; syncEditorStrip(); }
+  };
+  editorStrip.onscroll=drawEditorStrip;
+  editorStrip.onwheel=e=>{
+    if (!e.deltaY || e.ctrlKey) return;
+    e.preventDefault(); editorStrip.scrollLeft+=e.deltaY;
+  };
+  new ResizeObserver(drawEditorStrip).observe(editorStrip);
+
   return {
+    syncEditorStrip,
     update,
     opened: () => opened.slice(),
     picked: () => available().filter(f => picks.has(f.id)),
