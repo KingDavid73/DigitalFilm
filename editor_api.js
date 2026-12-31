@@ -1,5 +1,5 @@
-// Versioned, foreground editor adapter. The local UI and future tool hosts
-// share the same validated operations. No new network endpoint or file API.
+// The manual recipe dialog and the opt-in Codex panel use one validator
+// and one renderer. Only the editor can commit a staged token.
 (() => {
   const range = (min,max,step=1) => ({min,max,step});
   const signed=range(-100,100), pct=range(0,100), unit=range(0,1,.00001);
@@ -151,23 +151,27 @@
       reader.readAsDataURL(blob);
     });
   }
-  async function preview(recipe, {image=true,mode='fast',cx=.5,cy=.5}={}) {
+  async function preview(recipe, {image=true,mode='fast',cx=.5,cy=.5,review=false}={}) {
     const rev=current();
     guard(object(recipe) && recipe.revision===rev,'The photo or settings changed. Start a fresh recipe.');
     validate(recipe,{version:[1],revision:[rev],settings:'object'});
     guard(recipe.version===1 && recipe.settings && JSON.stringify(recipe).length<128000,'Use a version 1 recipe under 128 KB.');
-    validate({mode,cx,cy,image},{mode:['fast','fit','detail'],cx:unit,cy:unit,image:bool});
+    validate({mode,cx,cy,image,review},{mode:review?['fast','fit','detail','difference']:['fast','fit','detail'],cx:unit,cy:unit,image:bool,review:bool});
     const trial=candidate(recipe.settings);
     const id=++serial;
     pending=null;
-    const response=await request('preview',{...options(photo,trial,rawFile),trial:true,before:false,view:mode,
-      x:cx,y:cy,detailWidth:800,detailHeight:600,check_highs:true,check_lows:true});
+    const spec={...options(photo,trial,rawFile),trial:true,before:false,view:mode==='difference'?'fit':mode,
+      x:cx,y:cy,detailWidth:800,detailHeight:600,check_highs:true,check_lows:true};
+    if (mode==='difference') spec.comparison={...options(),view:'fit'};
+    const response=await request(review?'codex-render':'preview',spec);
     const blob=await response.blob(), jpeg=image ? await asImage(blob) : undefined;
     guard(rev===current() && serial===id,'Preview expired. Try again.');
     const token=fresh();
     pending={token,revision:rev,trial};
     const counts=key=>JSON.parse(response.headers.get(key)||'null');
-    return {token,revision:rev,jpeg,highs:counts('X-Highs'),lows:counts('X-Lows'),
+    const scene=review ? {stats:counts('X-Scene'),detailRect:response.headers.get('X-Detail-Rect'),
+      content:response.headers.get('X-Content')} : {};
+    return {token,revision:rev,jpeg,...scene,highs:counts('X-Highs'),lows:counts('X-Lows'),
       space:format==='jpeg'?'sRGB':'ProPhoto RGB',output:response.headers.get('X-Output')};
   }
   function discard() { serial++;pending=null; }
@@ -175,7 +179,7 @@
     const rev=current();
     guard(typeof copy==='boolean' && pending && token===pending.token && rev===pending.revision,
       'Stale preview. Preview this recipe again.');
-    guard(!document.querySelector('dialog[open]:not(#recipeDialog)'),'Finish the current tool first.');
+    guard(!document.querySelector('dialog[open]:not(#recipeDialog):not(#codexPanel)'),'Finish the current tool first.');
     const next=pending.trial;
     discard();
     if (copy) {

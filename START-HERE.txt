@@ -22,8 +22,15 @@ is needed for the desktop app. See README.md for export locations.
     hand. Alt-click selects a sample. Only the explicit Dust setting in
     Apply to… transfers sensor spots to compatible RAFs.
 
+    Codex > Set up shows how to register the included local MCP server.
+    Add the brief and up to four references. Choose Share this photo
+    and send Copy prompt to your local Codex. Review the actual edits,
+    request a refinement and apply your choice to a virtual copy.
+    Shared previews and notes may be sent to the model. Close the panel
+    to disconnect. See CODEX.md for the complete workflow.
+
     Recipe… previews editable settings from a chat or a built-in example.
-    Nothing is sent automatically. Under Export, choose Output for and
+    Under Export, choose Output for and
     Preview output to judge the intended size and finishing adjustments.
 
     Darkroom contains Glow, Print and B&W. Switch the group checkbox

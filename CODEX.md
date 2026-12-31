@@ -2,7 +2,39 @@
 
 The goal is an editable starting point. You decide where the eye should go, which colors matter, and what should stay untouched. Digital Film renders the choices locally, with its own film, RAW and finishing pipeline.
 
-## Work with a chat
+## Connect local Codex once
+
+Open a photo in Digital Film and choose **Codex → Set up**. Use a Codex client on the same computer, under the same Windows account, with a model that can see images. The installer includes the local MCP server and Python runtime. You supply the Codex client and sign-in.
+
+- **PowerShell** — If you use the Codex CLI, select **Copy command** and run it once. It starts with `codex mcp add digitalfilm --` and includes the exact installed paths, even if you chose a custom installation folder.
+- **MCP settings** — Alternatively, create a stdio server named `digitalfilm`. Copy the displayed executable into Command and add the three displayed arguments separately, in order. Leave the spaces inside file paths intact.
+
+Restart Codex and start a fresh local chat. You can do this setup before sharing any photos. Digital Film does not modify your Codex configuration. To unregister, remove the server from MCP settings or run `codex mcp remove digitalfilm`. See [Codex MCP configuration](https://developers.openai.com/codex/mcp) for client details.
+
+## Direct an edit
+
+1. Open the photo. Choose your starting look, crop and **Export → Output for**. Open **Codex**. Describe the mood, intended viewer and where the eye should go. List important details to keep intact.
+2. Drop in up to four optional references or use **+ Add photos**. Choose **Overall**, **Color**, **Lighting**, **Mood**, **Composition** or **Texture** for each. Be specific about what you like. For instance, borrow the direction of the light from one frame and the shadow color from another. The crop stays under your control.
+3. Choose **Share this photo**. Use **Copy prompt** and send it in your local Codex conversation. Keep the editor and panel open. Ask for a first pass, a visual check of the important areas, and a revision if needed. The client runs the model and may ask for tool permissions.
+4. Open **Review**. Pick a draft and compare it with **Current** or use **Side by side** with an earlier version or reference. **Detail** inspects a region at the selected output resolution. **6× diff** amplifies absolute changes from the current edit before JPEG compression. Brightness in that view shows the size of the change, regardless of direction.
+5. Put specific feedback in **Refinement notes**, then send the updated **Copy prompt** to Codex, or give feedback directly in chat. For example, “Keep the light on the ridge. Reduce the burn where it meets the trees and show me the boundary at 100%.” Notes alone do not start a model request. The latest 12 drafts remain available for review.
+6. Choose **Apply to virtual copy** or **Apply**. The app renders again to check the proposal. You can undo, move a mask or adjust individual brush layers. Save the session to keep the accepted edit. Use **Preview output → Render proof** for final framing, output sharpening, sizing and compression.
+
+### What is shared
+
+The connection is off by default. The local client can request previews of the selected edit, including detail crops, up to four reduced reference images, your notes, adjustment values, output settings and image measurements. The client may send that material to its model. Only share photos you are comfortable sending. The tools omit source files, filenames and paths. Visible details and text in the pictures, layer names and your typed notes may still be identifying.
+
+JPEG, PNG, WebP, TIFF and Fujifilm RAF references are limited to 512 MiB each. The editor normalizes them to display JPEGs up to 960 pixels on the long edge and strips input metadata. RAF references use the embedded camera look where available. The reference list, notes and draft history are temporary and stay out of saved sessions.
+
+One editor window can share at a time. **Stop sharing**, closing the panel, applying a draft or leaving the photo ends access. **Clear** also forgets the brief, references and drafts. Stopping prevents future requests. It cannot recall material already shared with a model. The local connection uses a short-lived discovery file for the active Windows user. Only enable sharing around trusted local software.
+
+### If Codex cannot see the image
+
+- **No tools** — Verify the paths under **Set up**. Restart the local client after registration or reinstalling to a different folder. A cloud-only chat or a separate machine cannot discover this Windows editor. Use **Recipe…** below for manual exchange.
+- **No shared photo** — Choose **Share this photo** in one editor and leave it open. After sleep or a disconnect, stop and share again. Ask Codex to read the current brief again.
+- **Old draft or changed edit** — Start from the new current view. The client must obtain the fresh revision before requesting another render. For a slow full-size inspection, request one region at a time.
+
+## Exchange a recipe manually
 
 1. Open an original, choose visible or 590 nm processing and set the intended export size and **Output for**. Crop first. For a series, choose one representative frame.
 2. Choose **Recipe… → Copy brief**. Paste the brief into your chat. It contains the control ranges, current settings, framing, output choices and an opaque edit revision. It omits the original file, name, path and session address.
@@ -34,7 +66,7 @@ The [screen and print finishing guidance](https://www.cambridgeincolour.com/tuto
 
 ## Editor adapter v1
 
-This release provides an in-page JavaScript adapter and a recipe dialog. There is no always-on agent, embedded model, remote HTTP service or installed MCP server. A host with access to the running editor page can bind to `window.digitalFilm.v1`. A separate cloud chat cannot automatically reach the editor on a Windows desktop.
+The manual recipe dialog and local Codex integration share the editor's validation and rendering code. The in-page JavaScript API is available as `window.digitalFilm.v1`. The MCP tools expose only the review workflow. Applying a change requires an editor action.
 
 ```js
 const api = window.digitalFilm.v1
@@ -69,9 +101,18 @@ The manual dialog can bind a version 1 example without a revision to the current
 
 Values are absolute. A strength or grain value of 1 means 100%. Stock selection activates Film. Portrait settings merge with the existing Studio setup. Specify the amount explicitly. Local masks and brush layers append to the current work. Geometry is normalized from the top left of the cropped photograph, excluding margins. The stroke radius is a fraction of the shorter dimension. Brush names, points and tonal controls remain editable. Framing, spot repairs and export choices stay under manual control in v1.
 
-## Consistency checks for a future local integration
+## MCP tool sequence
 
-Use a small typed tool set for reading, previewing and applying. Pass one recipe per proposal. Query full capabilities once, then request a small preview and selective detail crops. Send the image separately from the text receipt. Never feed a base64 string into the text prompt. Require a deliberate Apply action. A local MCP adapter can wrap these operations when installed on the same computer.
+| Tool | Purpose |
+| --- | --- |
+| `film_context` | Read the shared revision, current JPEG, brief, protected details, feedback, draft list and labeled reference images. |
+| `film_controls` | Check stock IDs, control limits and valid mask and brush shapes for this mode. |
+| `film_preview` | Supply the revision, a title, a rationale and changed settings. Receive a new draft, its image, clipping counts and scene measurements. |
+| `film_inspect` | Inspect a draft or `current` with `fast`, `fit` or `detail`. Use normalized `cx` and `cy` for detail. Choose `difference` on a draft to compare against the starting edit. |
+| `film_refine` | Branch from the chosen draft using absolute adjustments. Studio fields merge. Supplying `add_masks` or `add_brush` replaces that draft's proposed list. Original layers remain intact. |
+| `film_present` | Highlight a rendered draft and summarize the choices for the photographer. The photo stays unchanged until accepted. |
+
+Use the revision returned by the current sharing session. Make one request at a time. Inspect the previews against the brief, especially protected colors and boundaries of local edits. There are no MCP tools for browsing the disk, applying a draft or exporting a file.
 
 For regression tests, keep a fixed set of scenes covering a backlit face, a dark landscape with bright sky, a saturated night scene and a 590 nm RAF. Record the source edit, reference roles, brief, model version, final JSON and user adjustments. Test identical replay separately from the variability of creating a new recipe. Compare clipping and exported pixels, then ask whether the intended subject, mood, light direction and protected colors survived. A valid JSON structure alone cannot answer those questions.
 

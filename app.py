@@ -1,6 +1,7 @@
 """Local desktop entry point. Only selections made in the app are accessible."""
 import io
 import json
+import shlex
 import math
 import os
 from pathlib import Path
@@ -34,6 +35,8 @@ from print_curve import preview_curve
 from portra import Adjustments, FILM_WIDTH_UM
 from stocks import STOCKS
 from sessions import SessionStore
+from references import MAX_REFERENCE_BYTES, reference_preview, describe_preview
+from codex_bridge import Bridge
 from repairs import parse_repairs, repair_pixels, sensor_info, map_dust
 
 ROOT = Path(__file__).resolve().parent
@@ -189,6 +192,20 @@ def xe1_default(path):
                 header[28:48].split(b'\0')[0].strip().upper() == b'X-E1')
     except OSError:
         return False
+
+
+def codex_setup():
+    """Return a fixed local invocation. Never include a server URL or pairing secret."""
+    runtime = Path(sys.executable)
+    if runtime.name.lower() == 'pythonw.exe':
+        runtime = runtime.with_name('python.exe')
+    args = ['-I', '-B', str(ROOT / 'film_mcp.py')]
+    argv = [str(runtime), *args]
+    if sys.platform == 'win32':
+        command = ' '.join("'" + part.replace("'", "''") + "'" for part in argv)
+    else:
+        command = shlex.join(argv)
+    return dict(command=str(runtime), args=args, setup='codex mcp add digitalfilm -- ' + command)
 
 
 class DestinationError(ValueError):
@@ -487,7 +504,7 @@ class Library:
         y = min(h - 1, int(h * number(data, 'y', None, 0, 1)))
         return dict(band=pick_band(pixels[max(0, y-2):y+3, max(0, x-2):x+3]))
 
-    def process(self, data, export, *, render_proof=False):
+    def process(self, data, export, *, render_proof=False, pixels_only=False, comparison=None):
         base = data.get('base', 'film')
         if base not in ('clean', 'camera', 'film'):
             raise ValueError('Choose a starting look.')
@@ -751,7 +768,19 @@ class Library:
                 rect = (x0, y0, pw, ph)
             headers['X-Detail-Rect'] = ' '.join(map(str, rect))
             headers['X-Repair-Sources'] = json.dumps(sources, separators=(',', ':'))
-        if target and not detail and data.get('view') != 'thumb':
+        if pixels_only:
+            return photo
+        if comparison is not None:
+            if (not isinstance(comparison, dict) or data.get('id') != self.current or
+                    comparison.get('id') != self.current or comparison.get('view') != 'fit' or
+                    data.get('view') != 'fit'):
+                raise ValueError('Compare two Fit previews of the open photo.')
+            ref = self.process(comparison, False, pixels_only=True)
+            if photo.shape != ref.shape:
+                raise ValueError('The comparison framing changed.')
+            diff = np.abs(np.subtract(photo, ref, dtype=np.int16))
+            photo = np.minimum(diff * 6, 255).astype('uint8')
+        if target and not detail and data.get('view') != 'thumb' and not data.get('content_only'):
             photo = target.preview(photo)
         px, py = (photo.shape[1]-pw)//2, (photo.shape[0]-ph)//2
         output = io.BytesIO()
@@ -796,6 +825,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.allowed() and self.path == self.server.prefix:
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
+                'codex_link.js', 'codex_panel.js', 'codex_panel.css',
                 'brush.css', 'brush.js', 'studio.css', 'studio.js', 'viewing.js', 'viewing.css', 'editor_api.css',
                 'sessions.js', 'sessions.css', 'repairs.js', 'repairs.css', 'editor_api.js',
                 'darkroom.css', 'darkroom.js', 'color_tools.js', 'color_tools.css',
@@ -832,6 +862,24 @@ class Handler(BaseHTTPRequestHandler):
             self.send({'error': 'Open the current Digital Film window.'}, status=403)
             return
         try:
+            action = self.path[len(self.server.prefix):]
+            # The broker waits for the foreground page. It must never own
+            # the renderer lock needed to answer a tool request.
+            if action == 'codex-setup':
+                self.send(codex_setup())
+                return
+            if action in ('codex-start', 'codex-stop', 'codex-poll', 'codex-reply', 'codex-rpc'):
+                self.send(self.server.bridge.handle(action, self.read_json(), self.headers))
+                return
+            if action == 'reference':
+                length = int(self.headers.get('Content-Length', 0))
+                if not 0 < length <= MAX_REFERENCE_BYTES:
+                    raise ValueError('Choose a reference up to 512 MiB.')
+                suffix = Path(unquote(self.headers.get('X-Filename', ''))).suffix
+                with self.server.preview_slots:
+                    image = reference_preview(self.rfile.read(length), suffix)
+                self.send(image, 'image/jpeg', {'X-Scene': json.dumps(describe_preview(image))})
+                return
             if self.path == self.server.prefix + 'browse-image':
                 # Thumbnails and embedded previews need no decoded editor
                 # frame. Slow decodes must not block flipping through a folder.
@@ -854,7 +902,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json(self):
         length = int(self.headers.get('Content-Length', 0))
-        limit = 20 * 1024 * 1024 if self.path == self.server.prefix + 'session-save' else 640 * 1024
+        action = self.path[len(self.server.prefix):]
+        limit = {'session-save': 20*1024**2, 'codex-reply': 16*1024**2,
+                 'codex-render': 2*1024**2}.get(action, 640*1024)
         if not 0 <= length <= limit:
             raise ValueError('Invalid request size.')
         data = json.loads(self.rfile.read(length))
@@ -905,6 +955,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send(photos.state())
         elif action == 'pick-color':
             self.send(photos.pick_color(data))
+        elif action == 'codex-render':
+            if data.get('id') != photos.current or data.get('view') not in ('fast','fit','detail'):
+                raise ValueError('Choose the current photo and a preview size.')
+            comparison = data.pop('comparison', None)
+            for options in [data] + ([comparison] if isinstance(comparison, dict) else []):
+                options.update(trial=True, content_only=True, before=False, check_highs=True, check_lows=True)
+            image, headers = photos.process(data, False, comparison=comparison)
+            headers['X-Scene'] = json.dumps(describe_preview(image), separators=(',', ':'))
+            self.send(image, 'image/jpeg', headers)
         elif action == 'preview':
             image, headers = photos.process(data, False)
             self.send(image, 'image/jpeg', headers)
@@ -932,7 +991,11 @@ def server_context(paths, handler=Handler, *, chooser=choose_files, folder_choos
             server.host = f'127.0.0.1:{server.server_port}'
             server.origin = 'http://' + server.host
             server.prefix = '/' + secrets.token_urlsafe(24) + '/'
-            yield server
+            server.bridge = Bridge(server.host, server.prefix, (preference or preference_path()).parent)
+            try:
+                yield server
+            finally:
+                server.bridge.close()
 
 
 def serve(paths, browser=True):

@@ -404,6 +404,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="studio.css">
 <link rel="stylesheet" href="brush.css">
 <link rel="stylesheet" href="editor_api.css">
+<link rel="stylesheet" href="codex_panel.css">
 <link rel="stylesheet" href="darkroom.css">
 <link rel="stylesheet" href="color_tools.css">
 </head>
@@ -453,6 +454,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <div id="toolbar" class="row spread">
       <div id="meta" class="mono"><span id="camera"></span><span id="size"></span><span id="iso"></span></div>
       <div class="row" id="photoHistory" aria-label="Photo history" role="group">
+        <button id="codexOpen" disabled aria-haspopup="dialog" title="Edit with local Codex, references and preview history">Codex</button>
         <button id="recipeOpen" disabled aria-haspopup="dialog" title="Preview an editing recipe from Codex or another person">Recipe…</button>
         <button id="undoPhoto" disabled title="Undo photo edit (Ctrl+Z)" aria-label="Undo photo edit"><svg viewBox="0 0 24 24"><path d="M3 10h11a6 6 0 0 1 0 12H8M9 4l-6 6 6 6"/></svg></button>
         <button id="redoPhoto" disabled title="Redo photo edit (Ctrl+Y)" aria-label="Redo photo edit"><svg viewBox="0 0 24 24"><path d="M21 10H10a6 6 0 0 0 0 12h6M15 4l6 6-6 6"/></svg></button>
@@ -1054,7 +1056,7 @@ async function request(route, data, file, signal) {
     problem.destinationError = error.destinationError;
     throw problem;
   }
-  return ['preview','proof','browse-image','browse-inspect'].includes(route) ? response : response.json();
+  return ['preview','proof','reference','codex-render','browse-image','browse-inspect'].includes(route) ? response : response.json();
 }
 
 function showProgress(label) {
@@ -1084,7 +1086,7 @@ function enableControls() {
   setExport.sync();
   sessions.sync();
   if (typeof viewing!=='undefined') viewing.sync();
-  $('recipeOpen').disabled = unavailable || frame.hidden;
+  $('codexOpen').disabled = $('recipeOpen').disabled = unavailable || frame.hidden;
   photoBrowser.syncEditorStrip();
 }
 
@@ -1948,6 +1950,7 @@ async function loadPhoto(route, data, file, group = []) {
         adjustments.set(f.id,starter);
       }
     }
+    if (photo !== state.current) codexLink.leavePhoto();
     photo = state.current;
     asShot = null;
     const fileState = state.files.find(item => item.id === photo);
@@ -2218,6 +2221,8 @@ const colorTools = initColorTools();
 <script src="viewing.js"></script>
 <script src="sessions.js"></script>
 <script src="editor_api.js"></script>
+<script src="codex_link.js"></script>
+<script src="codex_panel.js"></script>
 <script>loadPhoto('state');</script>
 </body>
 </html>

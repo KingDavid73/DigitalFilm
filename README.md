@@ -1,16 +1,29 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.10.0/Digital-Film-Setup-0.10.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.10.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.11.0/Digital-Film-Setup-0.11.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.11.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.10.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.11.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.11.0
+
+### Edit with Codex
+
+Open a photo and choose **Codex → Set up** to connect your local Codex client once. Digital Film includes the MCP server. The model runs through your own Codex account. [See setup, examples and troubleshooting](CODEX.md).
+
+1. Describe the look, what should stay unchanged and where the viewer should look. Add up to four reference photos. Give each a role such as **Lighting** or **Color** and explain what to borrow.
+2. Choose **Share this photo**, then **Copy prompt** and send it to your local Codex chat. The model can see the actual rendered previews, read the available controls, and try editable film settings, grading, masks, Studio and named Dodge & Burn layers.
+3. Use **Review** to compare drafts, your current edit and the references. Check **Detail** and **6× diff**. Enter refinement notes and ask Codex for another pass. Each revision leaves the previous version available, up to 12 drafts.
+4. Choose **Apply to virtual copy** to keep your original edit alongside the proposal. You can also apply directly and undo. Save the session to keep accepted edits.
+
+Sharing is opt-in for one photo. The bridge provides preview images, including requested detail crops, reference previews, settings and your notes to the local client, which may send them to its model. It has no tool for applying, exporting, browsing folders or reading the original files. **Stop sharing** or close the panel to disconnect. **Recipe…** still works without a connected client.
 
 ## What's new in 0.10.0
 
@@ -44,7 +57,7 @@ Under **Export → Output for**, **Master** preserves the usual export. Choose *
 
 Use **Recipe…** next to Undo. Choose **Copy brief** and **Save preview**. Share those in your chat along with the intended result and references. Paste the returned JSON into the editor, preview the proposed adjustments, toggle **Show current**, and choose **Apply** or **Apply to virtual copy**. **Soft portrait** and **Mountain light** are built-in examples. Each is a starting point with editable controls and shapes.
 
-Digital Film does not upload the photo or contact an AI service. The [first-pass guide](CODEX.md) explains the versioned editor commands, supported settings, and what a future MCP connection can use.
+The manual workflow shares only what you copy or attach yourself. The [first-pass guide](CODEX.md) explains the versioned editor commands and supported settings.
 
 ## What's new in 0.9.0
 
