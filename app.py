@@ -1,4 +1,5 @@
 """Local desktop entry point. Only selections made in the app are accessible."""
+import base64
 import io
 import json
 import shlex
@@ -804,6 +805,15 @@ class Library:
             'X-Output': f'{width} x {height}', 'X-Exposure': f'{frame.meter:.3f}'}
 
 
+def manual_document():
+    """Bundle fixed illustrations on demand so help works after the editor closes."""
+    def embed(match):
+        image = ROOT / 'manual-images' / match[1].decode('ascii')
+        return b'src="data:image/jpeg;base64,' + base64.b64encode(image.read_bytes()) + b'"'
+    return re.sub(rb'src="manual-images/([a-z0-9-]+[.]jpg)"', embed,
+                  (ROOT / 'manual.html').read_bytes())
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # Keep session URLs out of console logs.
@@ -831,6 +841,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.allowed() and self.path == self.server.prefix:
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
+        elif self.allowed() and self.path == self.server.prefix + 'manual.html':
+            self.send(manual_document(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
                 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
                 'brush.css', 'brush.js', 'studio.css', 'studio.js', 'viewing.js', 'viewing.css', 'editor_api.css',

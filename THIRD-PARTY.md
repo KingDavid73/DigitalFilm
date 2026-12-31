@@ -12,3 +12,7 @@ The installer includes unmodified Windows binaries from the sources below. The b
 The optional Portra daylight table was computed offline from Kodak spectral sensitivity curves and CIE observer and illuminant data obtained via [Colour 0.4.7](https://pypi.org/project/colour-science/0.4.7/). See the [processing notes](PROCESS.md#optional-daylight-response) for sources. The installer contains the resulting film response table. The generator's extra tools are only needed to rebuild that table.
 
 Film and camera names identify the intended visual references. Digital Film is an independent project.
+
+## Manual illustrations
+
+The aircraft photograph “Zlín Z-142C AF” by Bazdesh comes from the [original GFX 50R RAF and discussion](https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410). The photograph, developed variations, crops and illustrated screenshots in `manual-images` are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Adaptations include Digital Film processing, resizing, cropping and interface overlays.

@@ -4,6 +4,9 @@ These instructions cover the optional source launchers. If you used
 Windows Setup, open Digital Film from Start instead. No Python install
 is needed for the desktop app. See README.md for export locations.
 
+    Choose Help > User manual or press F1 in the editor. The installed
+    guide works offline. Press / in the guide to search all chapters.
+
     Open Canon CR3 or CR2, Nikon NEF, Sony ARW or Fujifilm RAF files.
     DNG, ORF, RW2, PEF, NRW and SRW are experimental. If a RAW does
     not open, try standard lossless compression. See README.md.

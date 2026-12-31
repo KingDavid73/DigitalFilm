@@ -391,6 +391,24 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   :is(#strengthScale, #crossoverScale) button { min-height: 28px; min-width: 44px; }
   #strengthSlider, #colorPanel input[type=range] { height: 24px; }
 }
+#helpMenu { position:relative; }
+#helpMenu summary { display:flex; align-items:center; gap:5px; list-style:none; cursor:pointer;
+  border:1px solid var(--line); border-radius:5px; padding:7px 10px; font-weight:500; white-space:nowrap; }
+#helpMenu summary::-webkit-details-marker { display:none; }
+#helpMenu summary:hover, #helpMenu[open] summary { background:#353634; color:var(--amber); }
+#helpMenu summary svg { width:12px; height:12px; transform:rotate(90deg); }
+#helpMenu nav { position:absolute; right:0; top:calc(100% + 6px); z-index:50; width:222px;
+  background:var(--raised); border:1px solid #4c4c46; box-shadow:0 8px 32px #0008; padding:5px; border-radius:7px; }
+#helpMenu a { color:var(--text); display:flex; justify-content:space-between; text-decoration:none; padding:9px 10px; border-radius:4px; }
+#helpMenu a:is(:hover,:focus-visible) { background:#393a37; color:var(--amber); }
+#helpMenu a:first-child { font-weight:600; }
+#browseHelp { display:inline-grid; place-items:center; border:1px solid #494a44; color:var(--muted);
+  text-decoration:none; border-radius:50%; width:24px; height:24px; flex:none; }
+#browseHelp:hover { color:var(--amber); }
+@media (max-width:800px) {
+  #helpMenu { margin-left:auto; }
+  #helpMenu nav { max-width:88vw; }
+}
 </style>
 <link rel="stylesheet" href="browser.css">
 <link rel="stylesheet" href="straighten.css">
@@ -424,6 +442,15 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <button id="browse" hidden title="Return to the photo browser (B)"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 15h18M9 15v5m6-5v5"/></svg>Browse</button>
     <button id="openFolder"><svg><use href="#folder"/></svg>Open folder</button>
     <button id="open">Open photo</button>
+    <details id="helpMenu">
+      <summary title="Help and user manual (F1)">Help <svg aria-hidden="true"><use href="#arrow"/></svg></summary>
+      <nav aria-label="Help">
+        <a href="manual.html" target="_blank" rel="noopener noreferrer">User manual <span class="mono muted">F1</span></a>
+        <a href="manual.html#shortcuts" target="_blank" rel="noopener noreferrer">Keyboard shortcuts</a>
+        <a href="manual.html#cameras" target="_blank" rel="noopener noreferrer">Camera support</a>
+        <a href="manual.html#trouble" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
+      </nav>
+    </details>
   </div>
 </header>
 <main>
@@ -920,6 +947,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
       <button id="browseBack" class="plain" aria-label="Close browser" title="Close browser (Esc)">
         <svg style="transform:rotate(180deg)"><use href="#arrow"/></svg>
       </button>
+      <a id="browseHelp" href="manual.html#browse" title="Browsing and picks (F1)" aria-label="Help with browsing" target="_blank" rel="noopener noreferrer">?</a>
       <button id="browseChoose" title="Open another folder"><svg><use href="#folder"/></svg><span id="browseFolder"></span></button>
     </div>
     <div class="row" id="browseNav">
@@ -986,6 +1014,45 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+// Fixed topics only. Never attach the current path, selections or notes to help links.
+(() => {
+  const menu = $('helpMenu');
+  const toggle = menu.querySelector('summary');
+  const topics = {browseDialog:'browse', levelDialog:'crop', comparison:'film', brushPanel:'brush',
+    studioPanel:'studio', outputProof:'proof', transferDialog:'sets', sessionDialog:'sessions',
+    setDialog:'sets', folderProblem:'export', codexPanel:'chat', cxWelcome:'chat', recipeDialog:'recipes'};
+  function chapter() {
+    const dialog = [...document.querySelectorAll('dialog[open]')].pop();
+    if (dialog) return topics[dialog.id] || 'start';
+    if (!photo) return 'start';
+    if (document.activeElement?.closest('#export')) return 'export';
+    for (const [id,topic] of Object.entries({subjectPanel:'masks',repairPanel:'repair',
+         colorPanel:'color',irPanel:'infrared',scanPanel:'grain',darkroomPanel:'darkroom'})) {
+      if ($(id).getClientRects().length) return topic;
+    }
+    return 'workspace';
+  }
+  const closeOutside = event => { if (!menu.contains(event.target)) menu.open = false; };
+  document.addEventListener('pointerdown', closeOutside);
+  document.addEventListener('focusin', closeOutside);
+  menu.addEventListener('click', event => {
+    if (event.target.closest('a')) { menu.open = false; toggle.focus(); }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'F1') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) window.open('manual.html#' + chapter(), '_blank', 'noopener,noreferrer');
+      menu.open = false;
+    } else if (menu.open && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      toggle.focus();
+    }
+  }, true);
+})();
 const favicon = document.createElement('link');
 favicon.rel = 'icon';
 favicon.href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString($('mark')));

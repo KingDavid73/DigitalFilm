@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Digital Film · User manual</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#202323;--paper:#faf9f5;--rule:#dedbd1;--ochre:#965024;--gold:#f6bf66;--rail:288px;--gap:clamp(28px,5vw,84px);font:17px/1.61 "Segoe UI",Arial,sans-serif;background:var(--paper);color:var(--ink)}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,ol,ul,blockquote{margin:0}
+a{color:#934524;text-underline-offset:3px}
+a:hover{color:#773019}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #279abc;outline-offset:3px}
+button{border:1px solid #ccc9c0;background:transparent;border-radius:6px;padding:.35em .74em;font-size:.88rem;font-weight:600}
+button:hover{background:#ede9de}
+small,.label,.cap,#brand small,#counter,.readout{font:bold .72rem/1.4 "Consolas","Liberation Mono",monospace;letter-spacing:.1em;text-transform:uppercase}
+#rail{background:#1d1f20;color:#faf8ed;position:fixed;inset:0 auto 0 0;width:var(--rail);display:flex;flex-direction:column;z-index:5}
+#brand{padding:25px 22px 21px;display:flex;gap:11px;align-items:center;color:white;text-decoration:none}
+#brand svg{width:33px}
+#brand b{font-size:1.25rem;letter-spacing:-.035em;display:block;line-height:1.25}
+#brand small{color:#bab9b1;font-size:.66rem;letter-spacing:.065em}
+#lookup{display:flex;align-items:center;gap:8px;background:#2c2f2f;border:1px solid #555951;margin:0 17px 13px;padding:9px 11px;border-radius:6px}
+#lookup svg{width:17px;flex-shrink:0;color:var(--gold)}
+#lookup:focus-within{border-color:var(--gold)}
+#query{width:100%;min-width:0;background:transparent;border:0;padding:0;outline:0;color:#fff;font-size:.86rem;color-scheme:dark}
+#query::placeholder{color:#cdccc7}
+#lookup kbd{background:transparent;border-color:#757571;color:#ddd;padding:0 6px}
+#scroll{overflow-y:auto;padding:0 11px 28px;scrollbar-width:thin;scrollbar-color:#595a56 transparent}
+#rail .label{font-size:.68rem;color:#f4bd6b;margin:18px 10px 6px}
+#rail nav a{display:flex;gap:12px;align-items:baseline;color:#e1e0de;font-size:.86rem;line-height:1.4;padding:7px 10px;text-decoration:none;border-radius:5px}
+#rail nav a span{font:normal .69rem Consolas,monospace;color:#9e9f9b}
+#rail nav a:hover{background:#303334}
+#rail nav a[aria-current]{color:white;background:#3f3c33;box-shadow:inset 3px 0 var(--gold)}
+#rail nav a[aria-current] span{color:var(--gold)}
+#rail #matches a{display:block;border-top:1px solid #383a39;padding-block:12px}
+#matches em,#empty{display:block;color:#bdbfbd;font-style:normal;font-size:.78rem;margin-top:4px;overflow-wrap:anywhere}
+#empty{margin:10px}
+mark{background:#ffda8c;color:#17191b}
+#bar,main{margin-left:var(--rail);padding-inline:var(--gap)}
+#bar{position:sticky;top:0;z-index:2;background:var(--paper);border-bottom:1px solid var(--rule);height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#counter{color:#595b57}
+#menu{display:none}
+main{padding-top:clamp(26px,4vw,66px);padding-bottom:66px;overflow-wrap:anywhere}
+article,#turn{max-width:870px;margin:auto}
+.js section:not(.active){display:none}
+section{scroll-margin-top:92px;margin-bottom:64px}
+section.active{margin-bottom:0}
+.cap{color:var(--ochre);margin-bottom:13px}
+h2{font-size:clamp(2.25rem,4.2vw,3.65rem);line-height:1.03;letter-spacing:-.053em;text-wrap:balance;margin-bottom:22px}
+h3{font-size:1.33rem;line-height:1.22;letter-spacing:-.028em;margin:34px 0 12px}
+p,ol,ul,figure,blockquote,table,.study,.tip{margin:0 0 20px}
+p,ol,ul{max-width:76ch}
+p.lead,.lead{font-size:1.16rem;line-height:1.48;color:#515450;letter-spacing:-.008em}
+ol,ul{padding-left:1.34em}
+li{margin:.55em 0;padding-left:.26em}
+li::marker{color:var(--ochre);font-weight:bold}
+strong,b{font-weight:650}
+code,kbd{font:normal .88em/1.45 Consolas,"Liberation Mono",monospace}
+kbd{display:inline-block;font-size:.81em;padding:1px 6px;border:1px solid #c9c8bf;border-bottom-width:2px;border-radius:4px;background:white}
+table{width:100%;border-spacing:0;border-collapse:collapse;font-size:.95rem;line-height:1.49}
+tr{border-bottom:1px solid var(--rule);break-inside:avoid}
+th,td{padding:12px 14px;text-align:left;vertical-align:top}
+th{font-size:.88rem;background:#edece5;color:#444640}
+td:first-child{width:31%;font-weight:600}
+.tip,blockquote{padding:16px 20px;border-left:3px solid #cf7835;background:#f7eedc;border-radius:0 6px 6px 0}
+blockquote{font:1.2rem/1.5 Georgia,serif;padding:22px 28px;background:#ecefe8;border-color:#7a958b}
+.cover{display:grid;grid-template-columns:1.34fr 1fr;align-items:center;gap:clamp(20px,3vw,48px);margin-bottom:32px}
+.cover h2{font-size:clamp(2.55rem,5vw,4.2rem)}
+.cover p.lead{font-size:1.08rem}
+.jump{display:grid;grid-template-columns:auto auto;justify-content:start;gap:9px 22px;font-size:.88rem;font-weight:600}
+.cover figure{margin:0}
+figure{margin-block:24px}
+.zoom{display:block;border:0;width:100%;padding:0;cursor:zoom-in;background:#17191a;overflow:hidden;border-radius:8px}
+img{display:block;width:100%;height:auto;max-width:100%;border-radius:8px}
+figcaption{font-size:.86rem;line-height:1.5;color:#565953;margin-top:10px}
+figure.narrow{width:min(100%,310px);float:right;margin:0 0 18px 28px}
+section:after{display:block;content:"";clear:both}
+.study{background:#e9e9e2;border-radius:10px;padding:18px}
+.switch{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:16px}
+.switch button{background:var(--paper);border-color:#bfc1b7}
+.switch button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.study figure{margin:0;text-align:center}
+.study .zoom{margin:auto;max-width:355px}
+.study.detail .zoom{max-width:460px}
+.study figcaption{max-width:60ch;margin:12px auto 0}
+#turn{display:flex;justify-content:space-between;gap:14px;border-top:1px solid var(--rule);padding-top:22px;margin-top:42px;clear:both}
+#turn a{display:flex;flex-direction:column;text-decoration:none;font-weight:600;font-size:.94rem}
+#turn a:hover{text-decoration:underline}
+#turn .label{color:#5e625c;margin-bottom:5px}
+#next{text-align:right;margin-left:auto}
+#viewer{background:transparent;color:white;border:none;padding:0;max-width:96vw;max-height:98vh}
+#viewer::backdrop{background:#101213f2}
+#viewer img{width:auto;max-height:83vh;max-width:96vw;margin:auto;object-fit:contain}
+#close{float:right;margin-bottom:10px;background:#242626}
+#close:hover{background:#444}
+[hidden],html:not(.js) .needs-js{display:none!important}
+@media(max-width:1040px){:root{--rail:252px;--gap:28px;font-size:16px}figure.narrow{width:245px}}
+@media(max-width:820px){
+:root{--rail:0px;--gap:clamp(16px,5vw,36px)}
+#rail{position:static;width:auto;max-height:none}
+.js #rail{position:fixed;inset:57px 0 0;width:min(100%,370px);box-shadow:0 20px 40px #14161642}
+.js body:not(.open) #rail{display:none}
+#menu{display:block}
+#bar{height:57px}
+#counter{font-size:.63rem}
+.cover h2{font-size:clamp(2.3rem,7vw,3.4rem)}
+}
+@media(max-width:580px){
+#counter{display:none}
+.cover{display:block}
+.cover figure{margin-top:24px}
+.cover img{max-height:260px;object-fit:cover;object-position:50% 53%}
+figure.narrow{float:none;width:min(100%,310px);margin:24px auto}
+th,td{padding:10px 7px}
+td:first-child{width:35%}
+.study{padding:12px}
+}
+
+@media print{
+:root{--rail:0;--gap:0;font-size:10pt;line-height:1.36;background:white;color:black}
+#bar,#rail,#turn,#viewer,.switch,.jump,.needs-js{display:none!important}
+main,article{padding:0;max-width:none;margin:0}
+html.js main section,html.js main section:not(.active),html.js .study figure[hidden]{display:block!important}
+section{break-before:page;margin:0}
+section:first-child{break-before:auto}
+h2,.cover h2{font-size:27pt}
+h3,.cap,h2{break-after:avoid}
+h3{margin:11pt 0 5pt}
+h2{margin:0 0 10pt}
+li{margin:.3em 0}
+table{line-height:1.35}
+.tip,blockquote{padding:9px 12px}
+p,ul,ol{max-width:none}
+.lead,p.lead,.cover p.lead{font-size:11pt;line-height:1.38}
+.cover{margin-bottom:12pt}
+.cap{margin-bottom:7pt}
+figure{margin-top:8pt}
+figcaption{margin-top:5pt}
+blockquote{font-size:11pt}
+.study{margin-top:5pt}
+p,li{orphans:2;widows:2}
+p,ol,ul,figure,blockquote,table,.tip,.study{margin-bottom:6pt}
+figure,.tip,blockquote,li{break-inside:avoid}
+img{width:auto;margin:auto;max-height:62mm;object-fit:contain}
+.cover img{max-height:68mm}
+figure.narrow{width:52mm}
+.zoom,.study{background:none}
+.study{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:10pt;padding:0}
+.study img{max-height:54mm}
+.study figcaption{font-size:9pt}
+.study.detail{grid-template-columns:1fr 1fr 1fr}
+th,td{padding:4px 7px}
+#rail{display:block!important;position:static!important;width:auto!important;box-shadow:none!important;background:white;color:#222;break-after:page}
+#brand{padding:12pt 0;color:#222}
+#brand b{font-size:28pt}
+#brand small{font-size:11pt;color:#555}
+#brand svg{width:46pt}
+#scroll{overflow:visible;padding:0}
+#results{display:none!important}
+#contents[hidden],#contents{display:block!important;column-count:2;column-gap:20pt}
+#rail #contents a{color:#222;font-size:11pt;border-bottom:1px solid #eee;box-shadow:none;background:none;border-radius:0}
+#rail #contents a span{color:#777}
+#rail #contents .label{color:#965024;font-size:10pt;break-after:avoid}
+#workspace img{max-height:49mm}
+#sets img{max-height:42mm}
+#chat img{max-height:48mm}
+#chat blockquote{font-size:10pt;line-height:1.25;padding:6px 10px}
+#workspace,#sets,#chat,#shortcuts{font-size:9.7pt;line-height:1.3}
+:is(#shortcuts,#stocks) table{font-size:9.2pt;line-height:1.25;margin-bottom:4pt}
+:is(#shortcuts,#stocks) :is(th,td){padding:2px 5px}
+:is(#shortcuts,#stocks,#chat,#sets) h3{margin:8pt 0 4pt}
+:is(#shortcuts,#stocks,#chat,#sets) h2{font-size:24pt;margin-bottom:6pt}
+#film>figure{break-before:page}
+#film .study img{max-height:69mm}
+#film .study figcaption{font-size:9.5pt}
+#film .study{gap:15pt}
+#rail #contents .label:nth-of-type(4){break-before:column}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.14.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+}
+</style>
+</head>
+<body>
+<aside id="rail" aria-label="User manual navigation">
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.14.0</small></span></a>
+<label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
+<div id="scroll">
+<nav id="contents" aria-label="Contents">
+<div class="label">Getting started</div>
+<a href="#start"><span>01</span>Your first edit</a>
+<a href="#workspace"><span>02</span>The workspace</a>
+<a href="#browse"><span>03</span>Browse &amp; pick photos</a>
+<a href="#sessions"><span>04</span>Sessions &amp; virtual copies</a>
+<div class="label">Develop</div>
+<a href="#crop"><span>05</span>Crop &amp; straighten</a>
+<a href="#light"><span>06</span>Light &amp; lens rendering</a>
+<a href="#color"><span>07</span>Color, grading &amp; HSL</a>
+<div class="label">Film &amp; print</div>
+<a href="#film"><span>08</span>Choose a film look</a>
+<a href="#stocks"><span>09</span>Film stock guide</a>
+<a href="#grain"><span>10</span>Grain &amp; film scale</a>
+<a href="#darkroom"><span>11</span>Glow, curves &amp; filters</a>
+<a href="#infrared"><span>12</span>590 nm infrared</a>
+<div class="label">Local edits</div>
+<a href="#masks"><span>13</span>Radial &amp; linear masks</a>
+<a href="#studio"><span>14</span>Studio lighting</a>
+<a href="#brush"><span>15</span>Dodge &amp; Burn</a>
+<a href="#repair"><span>16</span>Heal, clone &amp; dust</a>
+<div class="label">Working in sets</div>
+<a href="#sets"><span>17</span>Copy, paste &amp; batch export</a>
+<a href="#export"><span>18</span>Export files &amp; sizes</a>
+<a href="#proof"><span>19</span>Preview a phone, screen or print</a>
+<div class="label">Assisted editing</div>
+<a href="#chat"><span>20</span>Edit with ChatGPT</a>
+<a href="#recipes"><span>21</span>External Codex &amp; recipes</a>
+<div class="label">Reference</div>
+<a href="#cameras"><span>22</span>Camera support</a>
+<a href="#shortcuts"><span>23</span>Keyboard shortcuts</a>
+<a href="#trouble"><span>24</span>Troubleshooting</a>
+</nav>
+<div id="results" hidden><div id="count" class="label" role="status"></div><nav id="matches" aria-label="Search results"></nav><p id="empty" hidden>Try a tool or a shorter phrase, such as “mask”, “grain” or “export”.</p></div>
+</div>
+</aside>
+<header id="bar" class="needs-js"><button id="menu" aria-controls="rail" aria-expanded="false">☰ Contents</button><span id="counter"></span><button id="print">Print manual</button></header>
+<main id="main" tabindex="-1">
+<article>
+<section id="start" data-group="Getting started">
+<div class="cover"><div>
+<div class="cap">01 &nbsp;/&nbsp; Getting started</div><h2>Your first edit</h2>
+<p class="lead">Open a folder, find a frame you love and make a finished photograph. Your originals stay in place. You can do the whole edit offline.</p>
+<div class="jump"><a href="#browse">Browse a shoot</a> <a href="#stocks">Find a film stock</a> <a href="#sets">Edit a set</a> <a href="#cameras">Check a camera</a></div>
+</div>
+<figure><img src="manual-images/clean.jpg" alt="Blue and yellow Zlín aircraft under scattered clouds"><figcaption>GFX 50R · Clean RAW · <a href="#film">Compare four looks</a></figcaption></figure>
+</div>
+<h3>From a folder to a JPEG</h3>
+<ol>
+<li><b>Open folder</b> and move through the shoot with the arrow keys. Press <b>P</b> to pick favorites. Press <b>Enter</b> on a picked frame to bring all your picks into the editor.</li>
+<li><b>Choose a starting look.</b> On a RAW, use <b>Clean RAW</b> for a neutral base. For soft highlights, select <b>Film → Kodak Portra 400</b> at 100%. Use the four squares beside the stock name to compare other looks.</li>
+<li><b>Frame it.</b> Press <b>C</b>, choose a ratio and drag over the photo. Press <b>Enter</b> to apply. For a tall portrait inside a horizontal photo, try 4:5.</li>
+<li><b>Set the light.</b> In <b>Light</b>, adjust Exposure for your subject. Pull Highlights down if the sky looks too bright. In <b>Color → Basic</b>, tune Temperature and Tint, then try a small Vibrance increase.</li>
+<li><b>Save your work.</b> Choose <b>Save</b> and name the session. Use <b>Open photo</b> or <b>Open folder</b> for work you want to reopen. Files dropped into the editor window are temporary.</li>
+<li><b>Make a file to share.</b> Scroll down to <b>Export</b>, select <b>JPEG</b>, choose a size and check <b>Save to</b>. For a first pass, try 2048 pixels and quality 95. Choose <b>Export JPEG</b>. The editor reports the saved location.</li>
+</ol>
+<div class="tip"><b>Save</b> keeps editable settings on this PC. <b>Export</b> makes a finished picture. Save again after later changes, including edits to other frames. There is no automatic session save.</div>
+<h3>Using this guide</h3>
+<p>Choose <b>Help → User manual</b> in Digital Film or press <b>F1</b> while using a tool. The guide opens separately. Select an illustration to enlarge it. Type <b>/</b> to search here or choose <b>Print manual</b> for every chapter. Select a PDF printer to keep a printable copy.</p>
+<h3>Installing or updating</h3>
+<p>Use the x64 installer on Windows 10 or 11. Save your work, close the editor and wait a few seconds before updating. The installer is unsigned, so Windows may show an unknown publisher. The release page lists a checksum. Launch <b>Digital Film</b> from Start. It opens a local editor in a dedicated Chrome window when available, with Edge or your default browser as alternatives.</p>
+</section>
+<section id="workspace" data-group="Getting started">
+<div class="cap">02 &nbsp;/&nbsp; Getting started</div><h2>The workspace</h2>
+<p class="lead">Keep the picture in the center of the decision. Start with the whole frame, then zoom in to check the parts that matter.</p>
+<figure><img src="manual-images/workspace.jpg" alt="The editor with a photo on the left and film and light controls on the right"><figcaption>The filename and arrows are at the top. The right panel scrolls. View controls sit below the photograph.</figcaption></figure>
+<h3>Choose a starting point</h3>
+<table>
+<tr><th>Mode</th><th>When to use it</th></tr>
+<tr><td>Clean RAW</td><td>Start from the RAW conversion and work with light, color and local tools. You can still use the Darkroom print curve.</td></tr>
+<tr><td>Camera</td><td>Approximate the camera look from a readable embedded rendering. Differences in color and contrast are normal.</td></tr>
+<tr><td>Film</td><td>Choose a visible-light stock and change its strength, color response and grain.</td></tr>
+<tr><td>590 nm IR</td><td>Develop a RAF from a converted camera. For an ordinary photo with a false-color look, see <a href="#film">Film</a>.</td></tr>
+</table>
+<p>A RAW opened from Browse generally starts in Clean RAW. A visible-light RAF opened directly starts in Film. An X-E1 defaults to infrared. JPEG, PNG and compatible RGB TIFF files already have a rendering and open with the film controls. Set Film strength to 0% and disable Scan grain for a simple starting point.</p>
+<h3>Inspect a change</h3>
+<ul>
+<li><b>Fast</b> previews up to 800 pixels. Use it to find a look quickly. <b>Fit</b> goes up to 1600 pixels.</li>
+<li><b>100%</b> shows the selected output resolution. Click the image, then drag to inspect detail. Click back to return. Choose <b>Full size</b> first to check native detail.</li>
+<li><b>Before</b> or <b>\</b> in Film hides the stock and both grain layers. Tone and print edits remain. For an independent baseline, make a <a href="#sessions">virtual copy</a> before you start changing settings.</li>
+<li><b>6× diff</b> amplifies the absolute change from the comparison baseline. Black means no change. Bright areas changed more, in either direction. Toggle it off to judge whether the change helps. Overlays stay out of the export.</li>
+</ul>
+<h3>Undo and reset</h3>
+<p>Double-click a slider track to restore its default. Many values accept a typed number and Enter. <b>Reset all</b> clears edits including framing and local work while retaining the starting mode and stock. Use <b>Ctrl+Z</b> to undo and <b>Ctrl+Y</b> to redo. Each photo has its own history of up to 60 steps. A separate arrow beside <b>Apply to…</b> handles group changes.</p>
+</section>
+<section id="browse" data-group="Getting started">
+<div class="cap">03 &nbsp;/&nbsp; Getting started</div><h2>Browse &amp; pick photos</h2>
+<p class="lead">Review a folder where it lives. You can check focus and build a shortlist without importing or creating a catalog.</p>
+<figure><img src="manual-images/browse.jpg" alt="Folder browser with the source photo above a strip of thumbnails"><figcaption>Use the bottom strip to jump between frames. The question mark opens this chapter.</figcaption></figure>
+<h3>Cull a shoot</h3>
+<ol>
+<li>Choose <b>Open folder</b>. Digital Film reads supported images directly inside the folder in filename order. Open a subfolder separately. <b>Open photo</b> also accepts several selected files.</li>
+<li>If JPEGs are missing, clear <b>RAW only</b>. It starts on when a folder contains RAWs. <b>Camera</b> shows a fast embedded preview when available. <b>RAW</b> tests the original conversion.</li>
+<li>Move with <b>←</b> and <b>→</b>. Press <b>F</b> for full screen. Click or press <b>Space</b> to see original pixels, then drag to pan. Browse checks source detail independently of export sizing and editor adjustments.</li>
+<li>Press <b>P</b> on each keeper. <b>Picks</b> filters the view to marked frames. Changing folders clears the picks.</li>
+<li>On a frame marked <b>Picked</b>, press <b>Enter</b> or choose <b>Edit photo</b>. All the picks join the editor. On an unpicked frame, only that frame joins.</li>
+</ol>
+<h3>Switch photos while editing</h3>
+<p>Choose a thumbnail in the editor filmstrip, select a filename at the top or use the arrows. The strip appears with two or more open photos and can be collapsed. Its thumbnails show the source. Your adjustments are still there when you return to a frame.</p>
+<div class="tip"><b>Gray arrows after picking nine photos?</b> Press <b>B</b> to return to Browse. Filter to Picks, select a picked frame and press Enter. The first photo keeps its edits. Now you can <a href="#sets">apply them to the other eight</a>.</div>
+</section>
+<section id="sessions" data-group="Getting started">
+<div class="cap">04 &nbsp;/&nbsp; Getting started</div><h2>Sessions &amp; virtual copies</h2>
+<p class="lead">A session remembers how to develop each original. A virtual copy gives one frame a second interpretation.</p>
+<h3>Keep a project editable</h3>
+<ol>
+<li>Open from disk using <b>Open folder</b> or <b>Open photo</b>. Choose <b>Save</b> or press <b>Ctrl+S</b>. Give your first session a name and choose <b>Save as</b>.</li>
+<li>Press <b>Ctrl+S</b> as you work. <b>Ctrl+Shift+S</b> saves a separate session. The <b>Sessions</b> button may show the current name.</li>
+<li>Save before switching projects. In <b>Sessions</b>, select a saved item and choose <b>Open session</b>. It replaces the current workspace.</li>
+</ol>
+<p>A session stores original paths, per-photo edits, copies, the current frame, picks among open photos, the last group and output settings. Undo history and the copy buffer reset. Your <a href="#export">export folder</a> is a separate preference.</p>
+<h3>Compare two versions</h3>
+<p>Select <b>+ Virtual copy</b> to duplicate the current adjustments on the same source file. Try a different stock or a vertical crop on the copy. Switch versions in the filmstrip. Exports of copies have a suffix. The trash button and <b>Remove copy</b> remove that version from the workspace. Keep a separate session first if you might want it back.</p>
+<h3>Protect a session</h3>
+<ul>
+<li><b>Keep originals available.</b> Moved or changed files may be skipped. Restore the originals to their saved paths and reopen. Use Save as for a partially restored session.</li>
+<li><b>Avoid temporary drops.</b> Even one image dropped into the editor window blocks saving the session. Export important results first and reopen disk files in a fresh editor. Dropping files on the Windows shortcut opens them from disk.</li>
+<li><b>Back up both parts.</b> Keep the original photographs, the folder <code>%LOCALAPPDATA%\Digital Film\sessions</code> and the adjacent <code>.session-key</code> file together in your backup.</li>
+<li><b>Include edit briefs and pinned drafts</b> is optional. It keeps notes and one pinned proposal per photo while its starting edit stays unchanged. Reference images, full chats and sign-in details stay out of the session.</li>
+</ul>
+</section>
+<section id="crop" data-group="Develop">
+<div class="cap">05 &nbsp;/&nbsp; Develop</div><h2>Crop &amp; straighten</h2>
+<p class="lead">Straighten a horizon at high magnification, then make the crop at a scale where you can see the whole composition.</p>
+<figure><img src="manual-images/crop.jpg" alt="Crop and straighten dialog showing alignment guides and crop controls"><figcaption>The crop dimensions describe the available pixels before export resizing.</figcaption></figure>
+<h3>Level a horizon</h3>
+<ol>
+<li>Press <b>R</b> or choose <b>Crop / level → Rotate</b>. Select <b>Draw horizon</b> and trace an edge that should be level.</li>
+<li>Press <b>G</b> to toggle the grid. Zoom with the wheel or select <b>2×</b>, <b>4×</b> or <b>8×</b>. Hold <b>Space</b> and drag to pan.</li>
+<li>Drag horizontally to rotate. Hold <b>Shift</b> for finer motion. Use <b>−</b> or <b>+</b> for 0.01° changes or type a clockwise angle within ±15°. Left and right arrows adjust by 0.01°, or 0.1° with Shift.</li>
+<li>Check the corners at Fit. Rotation trims the edges automatically. Choose <b>Apply</b> or press <b>Enter</b>. <b>Esc</b> cancels.</li>
+</ol>
+<h3>Turn a landscape into a portrait</h3>
+<p>Press <b>C</b>. Choose <b>Ratio → 4:5</b> and use <b>Swap</b> or <b>X</b> if the rectangle is horizontal. Draw a box over the subject, drag inside to move and pull a corner or edge to resize. Alt-drag inside to start over. Arrow keys move one pixel, or ten with Shift.</p>
+<p><b>Clear crop</b> keeps the rotation. <b>Reset</b> clears both. After applying, the button can show <b>Cropped</b> or the current angle. Check local tools after reframing. Use <b>Recenter</b> to bring back an off-frame mask. Cropping out a sampled IR neutral returns balance to Auto.</p>
+<div class="tip">To fill an Instagram portrait without borders, set 4:5 here and choose the matching <a href="#export">export preset</a>. A size preset by itself preserves your framing.</div>
+</section>
+<section id="light" data-group="Develop">
+<div class="cap">06 &nbsp;/&nbsp; Develop</div><h2>Light &amp; lens rendering</h2>
+<p class="lead">Set overall brightness before you judge contrast. Look at the face or main subject, then check the brightest and darkest details.</p>
+<table>
+<tr><th>Control</th><th>What to look for</th></tr>
+<tr><td>Auto exposure</td><td>A starting estimate for each frame. Compare a whole set before deciding whether the automatic changes are helpful.</td></tr>
+<tr><td>Exposure</td><td>Moves overall brightness up or down by up to four stops. One EV represents one stop of exposure.</td></tr>
+<tr><td>Contrast</td><td>Separates darks from lights around middle gray. Lower it if shadow detail disappears too quickly.</td></tr>
+<tr><td>Shadows and Highlights</td><td>Adjust dark or bright regions by up to two stops. Use Highlights for brightness and <a href="#color">Retention</a> for color near white.</td></tr>
+<tr><td>Texture</td><td>Emphasizes fine surfaces such as cloth, stone and skin. Check at 100% to avoid harsh pores.</td></tr>
+<tr><td>Clarity</td><td>Adds separation across larger features. Watch for bright borders along distant ridges.</td></tr>
+</table>
+<p><b>Sharpening</b> and <b>Noise reduction</b> start on for RAW and off for rendered files. Judge them at full size before deciding how much grain to add.</p>
+<h3>Lighten dark lens corners</h3>
+<p>Raise <b>Light → Vignette</b> slowly. Open <b>Lens corrections → Vignette</b> and use <b>Midpoint</b> for how far inward the change reaches, <b>Roundness</b> for its shape and <b>Feather</b> to soften the transition. Increase <b>Protection</b> if the lift reveals noisy shadows. The optical adjustment stays centered on the original image.</p>
+<p>Use <b>Post-crop → Amount</b> to darken or lift the edges of the final composition. If a lens left solid black corners, crop past them. Brightening cannot reconstruct detail that never reached the sensor.</p>
+<p><b>Cleanup</b> targets Purple fringe, Green fringe and Cut glare. It is unavailable in 590 nm IR. <b>Reset tab</b> affects the selected tab. <b>6× diff · all</b> includes all three correction tabs.</p>
+<h3>Change the feel of a lens</h3>
+<p>In <b>Light → Lens rendering</b>, Gradation shapes tonal transitions and Microcontrast changes local separation. Try <b>Summicron</b> (+48, +14) on a face and <b>Planar</b> (+10, +55) on weathered stone. <b>Neutral</b> resets both. These are starting values for tone and detail. The original lens still determines focus and blur.</p>
+</section>
+<section id="color" data-group="Develop">
+<div class="cap">07 &nbsp;/&nbsp; Develop</div><h2>Color, grading &amp; HSL</h2>
+<p class="lead">Neutralize a cast first. Then decide which colors deserve attention and whether the light and shadows should have different hues.</p>
+<h3>Balance and intensity</h3>
+<p>In <b>Color → Basic</b>, adjust <b>Temperature</b> from 2,000 to 12,000 K and <b>Tint</b> from green toward magenta. <b>As shot</b> recalls RAW white balance. <b>Vibrance</b> favors quieter colors. <b>Saturation</b> changes the whole palette. For a faded portrait, try a little Vibrance before increasing every color.</p>
+<h3>Keep color in neon and sunsets</h3>
+<p>In <b>Color → Highlights</b>, set <b>Retention</b> near 50%. Compare Off and 100% on the edges of a bright sign. Watch where orange becomes yellow or white. If the sign itself is too bright, adjust <b>Light → Highlights</b> as well. Clipped capture data sets the limit.</p>
+<p><b>Show highlights</b> and <b>Show shadows</b> mark affected channels in the chosen export space. White marks all three. Counts describe the current preview. Check <a href="#proof">a rendered proof</a> before committing.</p>
+<figure class="narrow"><img src="manual-images/grade.jpg" alt="Color Grade panel with the Shadows, Midtones and Highlights wheels"><figcaption>Double-click a wheel to reset its tint.</figcaption></figure>
+<h3>Grade by brightness</h3>
+<p>In <b>Grade</b>, drag the Shadows wheel a little toward blue. Warm the Highlights wheel slightly, leaving Midtones near center. Distance from center sets intensity. You can also type <b>Hue</b> and <b>Amount</b>.</p>
+<p>Use <b>Balance</b> to favor shadows or highlights and <b>Overlap</b> for broader transitions. <b>Strength</b> scales the three wheels together.</p>
+<h3>Change one color</h3>
+<p>Open <b>HSL</b>. Choose <b>Hue</b> to shift a color, <b>Saturation</b> to change its intensity or <b>Luminance</b> to change its brightness. Activate <b>Pick color</b> and drag up or down on a colorful part of the picture. If the picker fails on gray paint, sample a stronger color. Press <b>Esc</b> or <b>Done</b> to exit.</p>
+<p>The eight ranges are red, orange, yellow, green, aqua, blue, purple and magenta. Use <b>Show range</b> to see full influence in white and partial influence in gray. Check skin when changing orange and check the sky when darkening blue.</p>
+<p>Each of Highlights, Grade and HSL has a checkbox, <b>Reset group</b> and <b>6× diff</b>. For the separate color response of a stock, see <a href="#film">Color crossover</a>.</p>
+</section>
+<section id="film" data-group="Film &amp; print">
+<div class="cap">08 &nbsp;/&nbsp; Film &amp; print</div><h2>Choose a film look</h2>
+<p class="lead">Compare the same frame before moving any sliders. Follow the blue paint, the yellow nose and the grass as you switch looks.</p>
+<div class="study" aria-label="Four starting looks">
+<figure><img src="manual-images/portra.jpg" alt="The aircraft rendered with Portra 400"><figcaption><b>Portra 400</b> · Look at the transition from bright white paint into blue and the softer blues in the sky.</figcaption></figure>
+<figure><img src="manual-images/trix.jpg" alt="The same frame rendered in black and white"><figcaption><b>Tri-X 400</b> · Compare how strongly the plane separates from the grass once color is gone.</figcaption></figure>
+<figure><img src="manual-images/purple.jpg" alt="The plane and airfield with LomoChrome Purple"><figcaption><b>LomoChrome Purple</b> · Look for the shift in the grass and the cooler color of the sky.</figcaption></figure>
+</div>
+<h3>Compare your own photo</h3>
+<p>Choose <b>Film</b>. Open the stock list or select the four-square <b>Compare stocks</b> button. The thumbnails develop one at a time with your current settings. Move with the arrows and press <b>Enter</b> on a ready tile or click it. <b>Esc</b> closes the sheet. Choosing <b>Before</b> switches the editor to Before view. Press <b>\</b> to leave it.</p>
+<figure><img src="manual-images/compare.jpg" alt="Film comparison contact sheet with different renderings of the same aircraft"><figcaption>The filters overlap. A stock can appear under both Experimental and Color. See <a href="#stocks">all 26 stocks</a>.</figcaption></figure>
+<h3>How far to push it</h3>
+<p><b>Film strength</b> moves in 5% steps. <b>Stock</b> is 100%. <b>Creative</b> at 200% and <b>Bold</b> at 300% use stronger print and saturation treatments. <b>Clean</b> at 0% bypasses the stock and Stock grain. Scan grain can still be on. If every tile looks identical, check this slider first.</p>
+<h3>Try a push or pull on Portra</h3>
+<p><b>Development</b> is specific to Kodak Portra 400. Start at <b>EI 400 · Normal</b>. EI 800 gives one stop less virtual exposure and EI 200 gives one stop more. Keep the Light panel fixed. Compare EI 800 · Normal with <b>EI 800 · Push +1</b> to see only the development change. For the opposite experiment compare EI 200 · Normal with <b>EI 200 · Pull −1</b>.</p>
+<p>These combinations estimate a film response from recorded color. The optional <b>Daylight spectral model</b> gives another interpretation. Neither setting changes the ISO used for the capture.</p>
+<h3>Color crossover</h3>
+<p>In <b>Color → Basic</b>, look at a white object with both lit and shaded surfaces. Color layers can gain contrast at different rates, so their balance can shift across that object. <b>Off</b> keeps the stock response. <b>Shared slope</b> at 100% aligns the slopes. <b>Strong</b> at 200% takes the adjustment further. All 21 color stocks offer this at positive strength. The separate <b>Interlayer effect</b> in Grain makes a subtler change near edges.</p>
+</section>
+<section id="stocks" data-group="Film &amp; print">
+<div class="cap">09 &nbsp;/&nbsp; Film &amp; print</div><h2>Film stock guide</h2>
+<p class="lead">Use these starting points to choose by subject or mood. The 19 visible-light simulations include creative RGB interpretations. Seven more options use a <a href="#infrared">590 nm RAF</a>.</p>
+<h3>Color</h3><table><tr><th>Stock</th><th>What to try</th></tr>
+<tr><td>Kodak Portra 400</td><td>Try a backlit portrait for gentle skin tones and soft highlights.</td></tr>
+<tr><td>Kodak Gold 200</td><td>Bring amber warmth to a late afternoon street or family snapshot.</td></tr>
+<tr><td>Fujicolor Pro 400H</td><td>Try pale fabrics and greenery for gentle contrast and cool shadows.</td></tr>
+<tr><td>Kodak Ektar 100</td><td>Bring out red paint and fine detail in a sunlit street.</td></tr>
+<tr><td>Kodak Ektachrome E100</td><td>Try white architecture against blue sky for crisp daylight color.</td></tr>
+<tr><td>Fujichrome Velvia 50</td><td>Give a landscape vivid greens and deep shadows. Check bright clouds.</td></tr>
+<tr><td>CineStill 800T</td><td>Try neon signs and warm streetlights for colored halos against cool shadows.</td></tr>
+</table>
+<h3>Experimental</h3><table><tr><th>Stock</th><th>What to try</th></tr>
+<tr><td>Aerochrome · RGB</td><td>Turn green leaves crimson against blue skies in an ordinary color photo.</td></tr>
+<tr><td>High Speed IR · RGB</td><td>Try a sunny park for pale foliage, dark skies and glowing edges.</td></tr>
+<tr><td>LomoChrome Purple</td><td>Turn garden greens purple and give the sky a mint tint.</td></tr>
+<tr><td>LomoChrome Turquoise</td><td>Try blue skies and yellow walls for gold and turquoise contrasts.</td></tr>
+<tr><td>Harman Switch Azure</td><td>Turn brickwork blue and give the sky a peach cast.</td></tr>
+<tr><td>Lomo Redscale XR</td><td>Try a silhouette for crimson shadows and amber highlights.</td></tr>
+<tr><td>LomoChrome Metropolis</td><td>Let red signs stand out against muted city streets.</td></tr>
+<tr><td>Harman Phoenix 200</td><td>Try bright backlight for warm color, prominent grain and red halos.</td></tr>
+<tr><td>Revolog Kolor</td><td>Cycle through twelve color washes to frame a subject with light.</td></tr>
+</table>
+<h3>B&amp;W</h3><table><tr><th>Stock</th><th>What to try</th></tr>
+<tr><td>Kodak Tri-X 400</td><td>Try hard sunlight and deep shadows for graphic street portraits.</td></tr>
+<tr><td>Ilford HP5 Plus</td><td>Keep subtle midtones visible in soft light or shaded faces.</td></tr>
+<tr><td>Ilford Delta 3200</td><td>Bring pronounced grain and dense midtones to a night scene.</td></tr>
+</table>
+<h3>590 nm IR</h3><table><tr><th>Stock</th><th>What to try</th></tr>
+<tr><td>Aerochrome 1443</td><td>Try riverside trees for crimson leaves, pink tips and blue water.</td></tr>
+<tr><td>Rose Chrome</td><td>Give a sunlit garden softer pink leaves and pale cyan skies.</td></tr>
+<tr><td>Goldie</td><td>Pair warm amber foliage with a deep cobalt sky.</td></tr>
+<tr><td>White Woods</td><td>Try a leafy path for silver foliage beneath a blue sky.</td></tr>
+<tr><td>Violet Shift</td><td>Pair violet leaves with an apricot sky in open landscapes.</td></tr>
+<tr><td>Sea Glass</td><td>Try a tree line for mint foliage beneath a copper sky.</td></tr>
+<tr><td>High Speed IR</td><td>Make sunlit leaves glow against a dark sky in monochrome.</td></tr>
+</table>
+<p>For Revolog Kolor, <b>New variation</b> cycles through the washes. For Tri-X, HP5 Plus and Delta 3200, try the <a href="#darkroom">black-and-white filters</a>.</p>
+</section>
+<section id="grain" data-group="Film &amp; print">
+<div class="cap">10 &nbsp;/&nbsp; Film &amp; print</div><h2>Grain &amp; film scale</h2>
+<p class="lead">Judge texture on a surface that has both smooth color and a hard edge. Here the edge of the engine opening stays in the same place as the grain changes around it.</p>
+<div class="study detail" aria-label="Actual size grain examples">
+<figure><img src="manual-images/grain-large.jpg" alt="Detail of the yellow cowling with 645 grain"><figcaption><b>645</b> · Portra 400 at 100% with Stock grain. Look at the quieter shaded paint.</figcaption></figure>
+<figure><img src="manual-images/grain-small.jpg" alt="Same area with 35 mm film scale"><figcaption><b>35 mm</b> · The smaller film format makes grain and optical spread more apparent at the same framing.</figcaption></figure>
+<figure><img src="manual-images/grain-off.jpg" alt="Same 35 mm area with Stock grain disabled"><figcaption><b>Grain off</b> · The 35 mm setting stays in place. Switch back to 35 mm to isolate the grain.</figcaption></figure>
+</div>
+<p>These are 460 × 266 pixel captures from the editor’s 100% view. Smaller screens may scale them down. Use your own full-size view for a final decision.</p>
+<h3>Pick a rendering speed</h3>
+<p><b>Stock grain</b> under Film strength has its own checkbox and amount from 0 to 200%. Open <b>Grain → Emulsion</b> to choose how it is rendered.</p>
+<table>
+<tr><th>Mode</th><th>Rendering behavior</th></tr>
+<tr><td>Auto</td><td>Uses an estimate for Fast, Fit and stock tiles. Uses three grain populations at 100% and export. A practical default.</td></tr>
+<tr><td>Full</td><td>Uses the full model during preview too. Exports match Auto at the same settings.</td></tr>
+<tr><td>Original</td><td>Uses the earlier texture throughout. Try it if you like more defined grain.</td></tr>
+</table>
+<p><b>Film scale</b> starts at 645. The 35 mm setting also affects optical spread and halos when Stock grain is off. Select <b>Full size → 100%</b> to judge native detail. Check a smaller export again at its actual size.</p>
+<h3>Add an independent scan texture</h3>
+<p>Try <b>Fine</b>, <b>Aerochrome</b> or <b>Coarse</b>. Picking one enables Scan grain. Tune Amount for visibility, Size for scale, Roughness for irregularity and Color grain for colored texture. A monochrome image keeps neutral grain. <b>New pattern</b> turns it on and varies the pattern. Reuse the number to repeat it on the same photo.</p>
+<div class="tip"><b>One layer at a time.</b> Switch off Stock grain while tuning Scan grain. Turn it back on only if the combined result works at your intended viewing size. Both layers become part of the finished JPEG or TIFF.</div>
+</section>
+<section id="darkroom" data-group="Film &amp; print">
+<div class="cap">11 &nbsp;/&nbsp; Film &amp; print</div><h2>Glow, curves &amp; filters</h2>
+<p class="lead">Use the Darkroom panel to shape what happens near bright lights, deep shadows and the paper white of a print.</p>
+<h3>Night streets and bright windows</h3>
+<ul>
+<li><b>Halation</b> gives bright edges a halo. Stock follows the film. Off removes it. Custom replaces the stock halo. Increase Threshold to restrict the effect to brighter sources, then adjust Amount, Radius and Warmth.</li>
+<li><b>Bloom</b> spreads light around bright areas. <b>Diffusion</b> reduces contrast more broadly. Try <b>Neon</b> or <b>Mist</b> and use <b>Hold solo</b> when Bloom or Diffusion is active.</li>
+<li><b>Glow</b> requires a film or infrared stock above 0% strength. Monochrome omits Warmth.</li>
+</ul>
+<h3>Shape a print</h3>
+<p><b>Darkroom → Print</b> also works with Clean RAW. Toe softens detail separation near black, Midtones changes contrast, Shoulder softens bright transitions and Fade lifts the black floor. Start with <b>Soft</b>, <b>Punch</b> or <b>Matte</b> before editing points. These presets replace the print group, including its custom curve.</p>
+<ol>
+<li>Click the lower <b>Point curve</b> graph to add an anchor near the center. Leave it on the diagonal to hold middle gray.</li>
+<li>Add a lower-quarter point and move it slightly down to deepen shadows. Raise an upper-quarter point slightly. Above the diagonal lightens and below it darkens.</li>
+<li>Check the upper graph for the combined result. Use <b>Input</b> and <b>Output</b> from 0 to 255 for precision. The endpoints set the black and white outputs. Twelve points including both endpoints are available.</li>
+<li>Choose <b>Reset curve</b> to discard just the points. Use the group checkbox to bypass the whole group or <b>Reset group</b> to restore its defaults.</li>
+</ol>
+<h3>Black-and-white filters</h3>
+<p>On <b>Tri-X</b>, <b>HP5 Plus</b> or <b>Delta 3200</b>, try Red to darken a blue sky or Green to lighten foliage. <b>Compensate for filter exposure</b> helps keep neutrals steady. Use Warm or Selenium for print tone. Both High Speed IR looks use separate processing.</p>
+<p><b>6× diff</b> compares a group with its defaults. The comparison and solo views never export.</p>
+</section>
+<section id="infrared" data-group="Film &amp; print">
+<div class="cap">12 &nbsp;/&nbsp; Film &amp; print</div><h2>590 nm infrared</h2>
+<p class="lead">Start with an original RAF from a suitably converted Fujifilm camera. An ordinary color capture can use Aerochrome · RGB or High Speed IR · RGB for a creative interpretation. It lacks the recorded infrared information.</p>
+<h3>A blue sky and scarlet foliage</h3>
+<ol>
+<li>Select <b>590 nm IR → Aerochrome 1443</b>. The extra palette menu appears on the X-E1 with this stock. Start with <b>Orange 16 · Balanced</b> for an internal 590 nm conversion without another filter.</li>
+<li>Open <b>IR → Pick neutral</b>. The editor switches to Fit. Click detailed gray or white material in sunlight. Avoid clipped clouds and leaves. With the picker focused, use arrows, Shift for larger steps, Enter to sample or Esc to cancel. <b>Auto</b> clears the sample.</li>
+<li>Set overall brightness in <b>Light</b>. <b>IR exposure</b> changes the infrared contribution. <b>IR separation</b> changes the split between channels. Back off if shadows become noisy.</li>
+<li>Set the palette’s foliage slider, then tune the finished color with Temperature and Tint. The foliage control disappears in monochrome. Use <b>Before</b> to inspect balanced channels.</li>
+<li>Judge the sky and leaves together at Fit. For scan texture, open <b>Grain → Aerochrome</b> and check the <a href="#grain">two grain layers</a> separately.</li>
+</ol>
+<table>
+<tr><th>X-E1 palette</th><th>What to compare</th></tr>
+<tr><td>Orange 16 · Balanced</td><td>Start here for an orange-filter interpretation.</td></tr>
+<tr><td>Yellow 15 · Magenta</td><td>Look for pink and magenta foliage.</td></tr>
+<tr><td>Orange 21 · Scarlet</td><td>Try a stronger scarlet red on sunlit leaves.</td></tr>
+<tr><td>River · Film scan</td><td>Look for cooler blue water, blue sky and white clouds.</td></tr>
+<tr><td>Garden · Teal sky</td><td>Pair pink foliage with a turquoise sky.</td></tr>
+<tr><td>Previous X-E1 look</td><td>Compare with the earlier response.</td></tr>
+</table>
+<div class="tip"><b>Unconverted X-E1?</b> Digital Film recognizes the camera model and starts every X-E1 RAF in IR. Choose <b>Clean RAW</b> or <b>Film</b> for a standard camera. Palette names describe simulated responses. A single converted file cannot reproduce every stock and filter combination exactly.</div>
+</section>
+<section id="masks" data-group="Local edits">
+<div class="cap">13 &nbsp;/&nbsp; Local edits</div><h2>Radial &amp; linear masks</h2>
+<p class="lead">Separate a subject from its background or hold detail in a sky. Use Fast or Fit and leave Before view so you can place the guides.</p>
+<figure><img src="manual-images/masks.jpg" alt="An oval mask over the aircraft with the mask overlay visible"><figcaption>Use Show mask to check coverage. Turn it off to judge the actual brightness.</figcaption></figure>
+<h3>Lift a subject</h3>
+<ol>
+<li>In <b>Light → Masks</b>, choose <b>+ Radial</b> or press <b>Shift+M</b> in the editor. It starts at +0.30 EV inside and −0.25 EV Outside. Set Outside to zero to leave the surrounding light alone.</li>
+<li>Drag the center over the subject. Pull the side dots to resize. Use the curved arrow to rotate, holding Shift to snap to 15°. Type Angle for 0.1° precision. Drag outside to redraw.</li>
+<li>Increase <b>Feather</b> until the edge disappears. Use <b>Invert</b> to reverse the shape. Check <b>6× diff</b> for effects beyond the subject, including Outside.</li>
+</ol>
+<h3>Hold back a bright sky</h3>
+<p>Choose <b>+ Linear</b> or press <b>M</b> in the editor. Drag from the strongest effect toward zero. The starting adjustment is −0.35 EV. Move an endpoint to tilt or widen the transition. Move the center to reposition it.</p>
+<p>In <b>Luminance range</b>, raise <b>Low</b> to protect dark branches or lower <b>High</b> to exclude bright snow. <b>Softness</b> blends the cutoff. The range affects both exposure controls. In <b>Tone and color</b>, refine Contrast, Shadows, Highlights, Clarity, Warmth, Tint and Saturation.</p>
+<h3>Manage up to eight masks</h3>
+<p>Use a numbered pin or the menu to select, disable, duplicate or delete a mask. <b>H</b> toggles Guides and <b>O</b> toggles Show mask. <b>Reset edits</b> preserves placement. Changes are live. <b>Done</b> or <b>Esc</b> leaves the panel with your adjustments in place.</p>
+</section>
+<section id="studio" data-group="Local edits">
+<div class="cap">14 &nbsp;/&nbsp; Local edits</div><h2>Studio lighting</h2>
+<p class="lead">Start with the direction of the real light. Studio shapes existing tones with a soft oval. You position it by eye, so check hair, shoulders and the background.</p>
+<h3>Build a soft window portrait</h3>
+<ol>
+<li>Choose <b>Light → Studio</b>. If it was off, the preview starts at 100% intensity. Pick <b>Softbox</b> first. Styles change Fill, Rim and Background.</li>
+<li>Move the oval over the subject. Drag the dots to resize it and use <b>Rotation</b> to match the pose. Set the key to <b>Left</b> or <b>Right</b> to match the window.</li>
+<li>Lift <b>Fill</b> until you can see the shaded eye. Add <b>Rim</b> cautiously along the edge. Darken <b>Background</b> just enough to separate the subject. Background has up to two stops of adjustment.</li>
+<li>Reduce <b>Intensity</b> to 30–50% for a restrained first pass. Press <b>H</b> to hide the guide and <b>\</b> for <b>Without Studio</b>. Watch for an obvious oval.</li>
+<li><b>Apply</b> commits the lighting. <b>Cancel</b> discards this preview. To remove an existing setup, select <b>Turn off</b>, then <b>Apply</b>.</li>
+</ol>
+<h3>Other starting points</h3>
+<p>Try <b>Split</b> for stronger direction, <b>Beauty</b> for more even light, <b>Low key</b> for deep shadows or <b>High key</b> for a brighter frame. For an irregular edge, finish with a separate <a href="#brush">Dodge &amp; Burn</a> layer. Studio has no face or depth detection.</p>
+</section>
+<section id="brush" data-group="Local edits">
+<div class="cap">15 &nbsp;/&nbsp; Local edits</div><h2>Dodge &amp; Burn</h2>
+<p class="lead">Dodge lightens. Burn darkens. Name layers after the part of the picture they shape so you can change the balance later.</p>
+<figure><img src="manual-images/brush.jpg" alt="Dodge and Burn panel with a stroke painted over the engine cowling"><figcaption>The mask view shows where the brush landed. M returns to the photo.</figcaption></figure>
+<h3>Lead the eye through a landscape</h3>
+<ol>
+<li>Open <b>Light → Dodge &amp; Burn</b>. The first Dodge layer starts at +0.35 EV. Name it “Sunlit ridge” and set <b>Tonal range → Midtones</b>.</li>
+<li>Use a broad <b>Diameter</b>, high <b>Feather</b> and low <b>Flow</b>. Paint along the side of the ridge that already catches light. Repeat to build gradually. Diameter follows the shorter edge of the picture.</li>
+<li>Add <b>+ Burn</b> at −0.35 EV. Name it “Foreground edges”. Darken distracting patches at the bottom corners. Keep a light path toward the ridge.</li>
+<li>Press <b>M</b> to inspect the active mask. Erase spill with <b>E</b> or hold <b>Alt</b> while painting. Press <b>B</b> to paint again. Shift-click connects to the last stroke.</li>
+<li>Check <b>Before</b> for the combined effect of all brush layers. <b>6× diff</b> can reveal hard edges. Adjust each layer’s Exposure to change the effect without repainting.</li>
+<li><b>Apply</b> commits the work as one photo edit and omits empty layers. <b>Cancel</b> discards the changes made in this dialog.</li>
+</ol>
+<h3>Precision and history</h3>
+<p>Use <b>[</b> and <b>]</b> to resize the brush. Zoom with the wheel and Space-drag to pan. <b>Ctrl+Z</b> and <b>Ctrl+Y</b> work inside the dialog. Each photo allows 12 layers, 300 strokes and 6,000 path points. Use a <a href="#masks">gradient</a> for broad, even coverage.</p>
+</section>
+<section id="repair" data-group="Local edits">
+<div class="cap">16 &nbsp;/&nbsp; Local edits</div><h2>Heal, clone &amp; dust</h2>
+<p class="lead">Press J or choose Light → Repair. Work at 100% and choose a sample with similar texture and lighting.</p>
+<table>
+<tr><th>Tool</th><th>Good for</th></tr>
+<tr><td>Heal</td><td>Blends sampled texture into the target. Try a small blemish on skin or a spot in an even sky.</td></tr>
+<tr><td>Clone</td><td>Copies the sample directly. Align edges carefully on a roofline or a repeating pattern.</td></tr>
+<tr><td>Dust</td><td>Marks a sensor spot manually. Dust view exaggerates contrast to help you find it. Only these marks are eligible for transfer.</td></tr>
+</table>
+<h3>Remove a spot</h3>
+<ol>
+<li>Select <b>New spot</b> before changing the type or size if you want to leave a selected repair intact. Set <b>Diameter</b> in original pixels just larger than the mark. Tune <b>Feather</b> and <b>Opacity</b>.</li>
+<li>Click a single spot or drag over a short mark. A drag makes overlapping spots and undoes as one action. The limit is 256 spots per photo.</li>
+<li>If the sample repeats an obvious feature, drag the source pin, Alt-click a better sample or choose <b>Source → Pick</b>. Use <b>Auto</b> to restore automatic sampling. Move the target pin to correct placement.</li>
+<li>Toggle pins with <b>H</b>. <b>100%</b> centers on the selected repair. Space-drag to pan, use brackets to resize and Delete to remove a selected spot.</li>
+<li><b>Done</b> or <b>Esc</b> closes the panel and keeps completed repairs. Use Undo to reverse an edit.</li>
+</ol>
+<h3>The same sensor mark across a shoot</h3>
+<p>Choose <b>Apply to… → Replace sensor dust (matching RAWs)</b>. Confirm the same camera body and sensor area. For non-RAF files a matching body identifier is required. The transfer replaces target Dust marks with active source marks and samples the destination afresh. Check each result. Heal and Clone stay on their own frame.</p>
+</section>
+<section id="sets" data-group="Working in sets">
+<div class="cap">17 &nbsp;/&nbsp; Working in sets</div><h2>Copy, paste &amp; batch export</h2>
+<p class="lead">Start with one representative frame. Share the look across the shoot, then adjust framing, brightness and local work on individual photos.</p>
+<h3>One other photo</h3>
+<p>Choose <b>Copy</b> or <b>Ctrl+C</b>, switch to the target and choose <b>Paste</b> or <b>Ctrl+V</b>. The snapshot stays inside Digital Film. The default global transfer keeps location-specific edits on each frame.</p>
+<h3>Eight more photos</h3>
+<ol>
+<li><a href="#browse">Open all nine picks</a> in the editor. Finish one frame and select <b>Apply to…</b>. Choose <b>Current</b> for the active edit or <b>Copied</b> for a previous snapshot.</li>
+<li>Start with <b>Global</b>. Use <b>All</b> or <b>None</b> and the group checkboxes for finer control. Check local work carefully before using All.</li>
+<li>Under <b>Photos</b>, choose <b>Picks</b>, <b>Open photos</b> or <b>Folder</b>. The source is excluded. Check the targets. Use Shift-click for a range, <b>Select all</b> or <b>Show more photos</b>. Folder requires an explicit selection.</li>
+<li>Confirm <b>Apply to 8 photos</b> if all eight are eligible. Use the filmstrip to inspect the set and refine each crop.</li>
+</ol>
+<figure><img src="manual-images/apply.jpg" alt="Apply edits dialog with source and destination choices and adjustment groups"><figcaption>The count in Apply to… excludes the source. The later export list includes it.</figcaption></figure>
+<h3>What travels with a look</h3>
+<p><b>Global</b> includes exposure, white balance, contrast, the look, applicable grain and Lens rendering. Auto and As shot adapt to each photo. Global skips both vignettes, defringe, glare, framing, masks, Studio, brush layers and repairs. Visible and IR modes must agree. Clean RAW and Camera need RAW targets.</p>
+<p>Positioned layers replace the selected groups on the targets. Only transfer them between similar compositions. Heal, Clone, IR neutral points and the scan seed stay local. <b>All</b> can include <a href="#repair">sensor dust replacement</a>.</p>
+<div class="tip">The arrow next to <b>Apply to…</b> reverses the last group change or paste. It respects later edits on changed frames and clears that export group. Save a session before a large transfer.</div>
+<h3>Export the group</h3>
+<p>After a successful paste or group application, select a member of the latest group and choose <b>Export set…</b>. The group needs at least two frames. Picking alone does not create an export group. Verify the list, deselect any unwanted photos and choose <b>Export N photos</b>.</p>
+<p>Each frame keeps its current crop and edits. Format, size and finishing choices are shared. <b>Stop after this photo</b> pauses the queue. Use <b>Export N photos</b> again in the same dialog for the pending items. <b>Done</b> closes the progress view. Reopening preselects the whole group.</p>
+</section>
+<section id="export" data-group="Working in sets">
+<div class="cap">18 &nbsp;/&nbsp; Working in sets</div><h2>Export files &amp; sizes</h2>
+<p class="lead">Choose a file for its destination. Use a JPEG for delivery and a 16-bit TIFF when you want to keep editing in another application.</p>
+<table>
+<tr><th>Format</th><th>What the file contains</th></tr>
+<tr><td>JPEG</td><td>8-bit sRGB. Quality ranges from 75 to 100 and starts at 95. A useful choice for the web and most screens.</td></tr>
+<tr><td>TIFF</td><td>16-bit ProPhoto RGB. The default format. Open it in a color-managed editor that respects the profile.</td></tr>
+</table>
+<p>Both formats include the developed look, crop and grain in a single image. Camera EXIF is not copied. Keep the <a href="#sessions">session</a> if you want the adjustments and layers to remain editable.</p>
+<h3>Remember a OneDrive folder</h3>
+<ol>
+<li>Scroll to <b>Export → Save to → Change</b>. Pick a writable folder in your locally synced OneDrive directory.</li>
+<li>Confirm the path before choosing <b>Export JPEG</b> or <b>Export TIFF</b>. The preference applies to single files and <a href="#sets">sets</a>, including after you restart. OneDrive handles syncing separately.</li>
+<li><b>Use default</b> restores the <b>Developed</b> folder alongside each original. For temporary editor-window drops in the installed app the default is <code>Pictures\Digital Film\Developed</code>. Existing names get numbered suffixes.</li>
+</ol>
+<h3>Choose a size</h3>
+<p><b>Full size</b> uses available pixels after crop and rotation. Long-edge choices include 6000, 4096, 3000, 2048 and 1200 pixels. <b>Custom</b> accepts 320–12000. The editor does not enlarge image content.</p>
+<table>
+<tr><th>Sharing preset</th><th>Output target</th></tr>
+<tr><td>Instagram feed</td><td>Up to 1080 pixels wide</td></tr>
+<tr><td>Instagram 4:5 · Square</td><td>1080 × 1350 · 1080 × 1080</td></tr>
+<tr><td>Stories 9:16</td><td>1080 × 1920</td></tr>
+<tr><td>Pinterest 2:3</td><td>1000 × 1500</td></tr>
+<tr><td>Facebook · Flickr Free</td><td>2048 pixels on the long edge</td></tr>
+<tr><td>Flickr Pro</td><td>6144 pixels on the long edge</td></tr>
+<tr><td>500px</td><td>2048 on the short edge, up to 12000 on the long edge</td></tr>
+<tr><td>4K TV</td><td>Fits within 3840 × 2160</td></tr>
+</table>
+<p>Sharing presets select JPEG. Switching back to TIFF from one restores Full size. Fixed shapes keep your framing with charcoal margins where needed. <a href="#crop">Crop</a> to the intended ratio first to fill the frame.</p>
+<div class="tip"><b>Size</b> controls file dimensions. <b>Output for</b> controls finishing and <a href="#proof">the viewing preview</a>. Choose both before making a proof.</div>
+</section>
+<section id="proof" data-group="Working in sets">
+<div class="cap">19 &nbsp;/&nbsp; Working in sets</div><h2>Preview a phone, screen or print</h2>
+<p class="lead">Check what people will actually notice. A branch that distracts on a big print may disappear on a phone. A small face can disappear too.</p>
+<figure><img src="manual-images/proof.jpg" alt="Preview output dialog set to Phone"><figcaption>Phone approximates a 390 CSS-pixel view. Use Render proof for the finished file settings.</figcaption></figure>
+<h3>Select Output for</h3>
+<ul>
+<li><b>Master</b> leaves off final output sharpening. Use it if another application or a print service will finish the file.</li>
+<li><b>Phone</b> and <b>Monitor</b> let you check separation and scale on screen. At phone size, look away briefly and return. If your eye lands on a bright corner first, try a subtle <a href="#brush">burn</a>.</li>
+<li><b>Glossy print</b> and <b>Matte print</b> use your intended long edge from 4 to 100 inches and viewing distance from 6 to 200 inches. Long edge sets density without resampling. A 6000-pixel edge at 20 inches gives 300 pixels per inch.</li>
+</ul>
+<p>For these viewing destinations, compare <b>Output sharpening</b> Off, Low, Standard and High. Check lettering, hair and fine branches for halos. This is a finishing step in addition to the basic sharpening control.</p>
+<h3>Inspect before writing</h3>
+<ol>
+<li>Choose <b>Preview output</b>. The initial <b>Quick</b> view is an approximation.</li>
+<li>Select <b>Render proof</b> to compute the full result in memory, including JPEG quality and margins. TIFF is converted to sRGB for display.</li>
+<li>Click or select <b>100%</b> and drag to inspect texture. Use <b>View at distance</b> for a print too large to fit.</li>
+<li>Return to editing if needed. Render again after changes, then use <b>Export</b> to write the file.</li>
+</ol>
+<p>This preview estimates viewing scale. It cannot predict a specific paper profile, every phone display or a platform’s recompression.</p>
+</section>
+<section id="chat" data-group="Assisted editing">
+<div class="cap">20 &nbsp;/&nbsp; Assisted editing</div><h2>Edit with ChatGPT</h2>
+<p class="lead">Describe where the eye should go, what the light should feel like and which details to preserve. Digital Film renders editable proposals. You choose whether to apply them.</p>
+<figure><img src="manual-images/brief.jpg" alt="ChatGPT Brief pane with intent and protected details beside the plane photograph"><figcaption>Write the visual goal in Brief. Put constraints, such as preserving clean whites, in the separate field.</figcaption></figure>
+<h3>Make a first pass</h3>
+<ol>
+<li>Choose the starting mode, crop and <b>Export → Output for</b>. Open <b>ChatGPT → Continue with ChatGPT</b>. Finish sign-in in the browser on this PC and review plan usage. Select an available model that supports images and tools. This preview depends on account access. Existing chats are separate.</li>
+<li>In <b>Brief</b>, name your priorities. Add up to four optional references. Assign <b>Overall</b>, <b>Color</b>, <b>Lighting</b>, <b>Mood</b>, <b>Composition</b> or <b>Texture</b> and describe what to borrow from each. You control the crop.</li>
+<li>Choose <b>Develop draft</b>. If a question appears in <b>Chat</b>, enter feedback and choose <b>Send reply</b>. <b>Stop</b> cancels further work.</li>
+<li>In <b>Review</b>, compare the draft with <b>Current</b>, another version or a reference. Use <b>Side by side</b> for composition, <b>Detail</b> for a region or <b>6× diff</b> for the size of changes.</li>
+<li>Select the closest version and ask for one specific change. <b>Refine draft</b> builds on that version. <b>Apply</b> makes an undoable edit. <b>Apply to virtual copy</b> keeps both versions.</li>
+<li>Inspect masks and named brush layers in the normal tools. Check a <a href="#proof">rendered proof</a> and save the session. You can optionally retain the brief and a pinned draft in <a href="#sessions">Sessions</a>.</li>
+</ol>
+<h3>A brief and a refinement</h3>
+<blockquote>“Let me notice the yellow nose first, then the texture of the clouds. Use the warm afternoon light in reference one and the restrained blues in reference two. Keep detail in the white paint. This is for a phone.”</blockquote>
+<blockquote>“Keep the sky from this draft. Open the shadow under the wing a little, and leave the grass dark enough to separate the plane.”</blockquote>
+<h3>Privacy and usage</h3>
+<p>Signing in and listing models do not send a photo. <b>Develop draft</b> and subsequent turns use your plan or credits and can make several requests. The native connection sends OpenAI the rendered preview, a selected draft when applicable, reduced references, settings, visible layer names, measurements, notes, your brief and up to eight recent messages. It can request extra renders and detail crops. People, locations and text may be identifiable.</p>
+<p>The native tools omit source files, paths and reference filenames. They cannot browse other files, apply the result or export. Stopping cannot recall material already sent or reverse usage. Only share material you are comfortable sending.</p>
+<p><b>Sign out</b> ends the connection. <b>Forget</b> removes the saved account from this installation. <b>Manage usage</b> opens usage settings. If access is unavailable, keep editing locally or use <a href="#recipes">a recipe</a>.</p>
+</section>
+<section id="recipes" data-group="Assisted editing">
+<div class="cap">21 &nbsp;/&nbsp; Assisted editing</div><h2>External Codex &amp; recipes</h2>
+<p class="lead">The native ChatGPT panel works independently. Use External Codex if you already run a local Codex client, or exchange a text recipe manually.</p>
+<h3>Connect a local client once</h3>
+<ol>
+<li>Open <b>ChatGPT → External Codex → Set up</b>. Use a client on this PC under the same Windows account with an image-capable model. The installer includes the local MCP server and its runtime.</li>
+<li>For the Codex CLI, choose <b>Copy command</b> and run the provided command in PowerShell. Alternatively add a stdio server named <b>digitalfilm</b> in MCP settings. Enter the displayed executable and three arguments separately and in order.</li>
+<li>Restart the client and start a fresh local conversation. A cloud-only chat or another computer cannot discover this editor. To disconnect permanently remove the MCP entry or run <code>codex mcp remove digitalfilm</code>.</li>
+</ol>
+<h3>Share one photo</h3>
+<p>Set the crop, mode, output and brief. Use <b>+ Add photos</b> for optional references. Choose <b>Share this photo</b>, then <b>Copy prompt</b>. Send it in the local Codex chat. Keep the editor and panel open. Ask for an initial draft, a detail check and a revision. Choose a version in <b>Review</b> and apply it yourself.</p>
+<p>One editor window can share at a time. <b>Stop sharing</b>, closing the panel, applying a draft or leaving the photo ends access. <b>Clear</b> also forgets the brief, references and drafts. Re-share after a disconnect or a changed starting edit.</p>
+<p>The client can request previews, crops, up to four reduced references, notes, settings and measurements. It may pass them to its model. Share only with trusted software. The tools omit original files and paths. Stopping sharing does not recall previous requests.</p>
+<h3>Exchange a recipe by hand</h3>
+<ol>
+<li>Choose <b>Recipe… → Copy brief</b>. Paste it into your chat. It describes the current settings, ranges, framing, output and edit revision.</li>
+<li><b>Save preview</b> makes a small JPEG. Attach it yourself with any references and state what should stay unchanged. Ask for the Digital Film recipe as JSON.</li>
+<li>Paste the returned JSON into <b>Recipe…</b> and select <b>Preview recipe</b>. <b>Show current</b> toggles the comparison. Check the High and Low counts, then inspect a full proof.</li>
+<li>Use <b>Apply to virtual copy</b> if you want both versions. If the starting edit changed, copy a fresh brief and request a new recipe.</li>
+</ol>
+<p>Reference files may be JPEG, PNG, WebP, TIFF or supported RAW, up to 512 MiB each. The editor prepares reduced display JPEGs up to 960 pixels on the long edge. A RAW reference uses its embedded look when available.</p>
+</section>
+<section id="cameras" data-group="Reference">
+<div class="cap">22 &nbsp;/&nbsp; Reference</div><h2>Camera support</h2>
+<p class="lead">A familiar extension is a starting point. The camera model, file variant and compression determine whether a particular RAW can be developed.</p>
+<table>
+<tr><th>File type</th><th>Coverage for this edition</th></tr>
+<tr><td>Fujifilm RAF</td><td>GFX 50R and the converted X-E1 are the reference cameras. See <a href="#infrared">590 nm infrared</a> for the X-E1 default.</td></tr>
+<tr><td>Canon CR3, CR2</td><td>CR3 samples checked on EOS R5, R6 Mark II and R7. Older CR2 files are accepted.</td></tr>
+<tr><td>Nikon NEF</td><td>Samples checked on Z6 II, Z7 II and Z8. Prefer standard or lossless compressed RAW. Some HE and HE★ variants are unsupported.</td></tr>
+<tr><td>Sony ARW</td><td>Samples checked on A7 III, A7 IV, A7R V and a6700.</td></tr>
+<tr><td>DNG, ORF, RW2, PEF, NRW, SRW</td><td>Experimental. Results depend on the decoder and recording mode.</td></tr>
+<tr><td>JPEG, PNG, RGB TIFF</td><td>Already rendered files. Use film and editing controls directly. Try a compatible 16-bit RGB TIFF if a RAW cannot be decoded.</td></tr>
+</table>
+<p>Canon, Nikon and Sony coverage is based on a single sample per listed body. Reduced RAW, burst, pixel shift and other unusual recording modes can behave differently.</p>
+<h3>Check a new camera</h3>
+<ol>
+<li>Try a full-size, standard or lossless compressed RAW. In <b>Browse</b>, switch from <b>Camera</b> to <b>RAW</b>. A thumbnail can work even when the full RAW cannot be read.</li>
+<li>Open <b>Clean RAW</b> and compare color, orientation and exposure with the camera JPEG. Check <b>Full size → 100%</b>, then try a small JPEG export.</li>
+<li>If <b>Camera</b> is unavailable in the editor, the file may lack a readable embedded rendering. In Browse, Camera can fall back to a reduced RAW conversion.</li>
+<li>If a file fails, record the model, extension, RAW size, compression, editor version and the exact symptom. Share a sample only if you are comfortable sharing the photo and its metadata.</li>
+</ol>
+</section>
+<section id="shortcuts" data-group="Reference">
+<div class="cap">23 &nbsp;/&nbsp; Reference</div><h2>Keyboard shortcuts</h2>
+<p class="lead">Shortcuts depend on the active tool. Click outside a text or number field before using a letter key.</p>
+<h3>Editor</h3>
+<table>
+<tr><th>Key</th><th>Action</th></tr>
+<tr><td>F1</td><td>Open help for the current context</td></tr>
+<tr><td>B · ← / →</td><td>Browse · previous or next open photo</td></tr>
+<tr><td>\</td><td>Toggle Before</td></tr>
+<tr><td>C · R</td><td>Crop · rotate</td></tr>
+<tr><td>M · Shift+M</td><td>Linear · radial mask</td></tr>
+<tr><td>J</td><td>Repair</td></tr>
+<tr><td>Ctrl+C · Ctrl+V</td><td>Copy · paste global edits. Ctrl+Shift+C and Ctrl+Shift+V also work.</td></tr>
+<tr><td>Ctrl+Z · Ctrl+Y</td><td>Undo · redo. Ctrl+Shift+Z also redoes.</td></tr>
+<tr><td>Ctrl+S · Ctrl+Shift+S</td><td>Save session · Save as</td></tr>
+</table>
+<h3>Browse</h3>
+<table>
+<tr><th>Key</th><th>Action</th></tr>
+<tr><td>← / → · Home / End</td><td>Step between frames · first or last frame</td></tr>
+<tr><td>F · Space</td><td>Full screen · original pixels or fit</td></tr>
+<tr><td>P · Enter</td><td>Toggle a pick · edit this frame or its picked set</td></tr>
+<tr><td>Esc · B</td><td>Back out of full screen, zoom or Browse · close Browse directly</td></tr>
+</table>
+<h3>Crop and local tools</h3>
+<table>
+<tr><th>Tool</th><th>Controls</th></tr>
+<tr><td>Crop</td><td>X swaps orientation. Arrows move one pixel. Shift moves ten. G toggles the grid. Space-drag pans. Enter applies and Esc cancels.</td></tr>
+<tr><td>Rotate</td><td>Left and right step by 0.01°. Shift with arrows steps by 0.1°. Shift while dragging makes rotation finer.</td></tr>
+<tr><td>Masks</td><td>H toggles guides. O toggles coverage. With the overlay focused, arrows move, Shift+arrows resize and brackets rotate 1°.</td></tr>
+<tr><td>Studio</td><td>H toggles the guide. Backslash shows the view without Studio.</td></tr>
+<tr><td>Dodge &amp; Burn</td><td>B paints, E erases, Alt temporarily erases and M shows the mask. Brackets resize. Space-drag pans. Shift-click joins strokes.</td></tr>
+<tr><td>Repair</td><td>Brackets resize, H toggles pins, Alt-click samples and Delete removes a selection. Space-drag pans.</td></tr>
+<tr><td>Point curve</td><td>Focus the graph. Brackets select points, arrows move and Shift multiplies steps by ten. Delete or Backspace removes an interior point.</td></tr>
+</table>
+<h3>Inside the manual</h3>
+<p>Use <b>/</b> or <b>Ctrl+K</b> to focus search, <b>Enter</b> for the first result and <b>Esc</b> to clear. Click a screenshot or press Enter on it to enlarge. Press Esc to close it. Browser Back returns to the preceding chapter.</p>
+</section>
+<section id="trouble" data-group="Reference">
+<div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>Troubleshooting</h2>
+<p class="lead">Start with the symptom. Save an editable session before closing the editor, updating or changing projects.</p>
+<h3>I can see only one photo</h3>
+<p>Press <b>B</b>. Pick at least two frames with <b>P</b>, highlight one marked Picked and press Enter. Check the filename list and expand the filmstrip. <a href="#browse">Browse &amp; pick photos</a></p>
+<h3>A thumbnail works but the RAW fails</h3>
+<p>Switch Browse to RAW and try a standard full-size file. Check the <a href="#cameras">camera table</a> for compression limits. A 16-bit RGB TIFF is a useful fallback.</p>
+<h3>Everything is pink, or all the stocks look alike</h3>
+<p>Check the X-E1 infrared default. For an unconverted camera choose Clean RAW or Film. Leave Before with <b>\</b> and return Film strength to 100%. Turn off any mask, clipping, dust or difference overlay.</p>
+<h3>The preview looks softer or grainier than the file</h3>
+<p>Fast and Fit reduce detail. Choose the final size, click <b>100%</b> and check <b>Grain → Emulsion</b>. For actual JPEG compression and output sharpening, <a href="#proof">render a proof</a>.</p>
+<h3>I cannot save or reopen a session</h3>
+<p>Temporary window drops block Save. Export important work first. Reopen the disk files in a fresh editor. For a saved session check original paths, synced file availability and whether the files changed. Save a partial recovery under a new name. <a href="#sessions">Sessions</a></p>
+<h3>Export set is missing or the export paused</h3>
+<p>Select a member of the most recent paste or group transfer. Picks alone do not activate <b>Export set…</b>. If a folder is unavailable, reconnect it or choose <b>Change</b>, then <b>Retry</b>. Check <b>Save to</b> and the completion path. <a href="#sets">Batch export</a></p>
+<h3>ChatGPT cannot develop a draft</h3>
+<p>Finish sign-in on this PC. Use <b>Refresh</b> and choose an available model with image and tool support. Check <b>Manage usage</b>. For a local Codex client, verify the installed paths, restart the client and share the photo again. <a href="#recipes">Connection options</a></p>
+<h3>Help or F1 did not open</h3>
+<p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
+<h3>About this edition</h3>
+<p>Digital Film 0.14.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
+<p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
+</section>
+</article>
+<nav id="turn" class="needs-js" aria-label="Adjacent chapters">
+<a id="prev" hidden><span class="label">← Previous</span><span></span></a>
+<a id="next" hidden><span class="label">Next →</span><span></span></a>
+</nav>
+</main>
+<dialog id="viewer" aria-label="Enlarged illustration"><button id="close" autofocus>Close ×</button><img alt=""></dialog>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const chapters = [...document.querySelectorAll('article section')];
+  const links = [...document.querySelectorAll('#contents a')];
+  const input = byId('query'), menu = byId('menu'), modal = byId('viewer');
+  const compact = window.matchMedia('(max-width:820px)');
+  const title = s => s.querySelector('h2').textContent;
+  const button = (label, fn) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const showMenu = on => {
+    document.body.classList.toggle('open',on);
+    menu.setAttribute('aria-expanded',String(on));
+  };
+  const menuOpen = () => document.body.classList.contains('open');
+  menu.onclick = () => showMenu(!menuOpen());
+  byId('print').onclick = () => window.print();
+  document.addEventListener('pointerdown', event => {
+    if (menuOpen() && !event.target.closest('#rail,#menu')) showMenu(false);
+  });
+  compact.addEventListener('change', () => showMenu(false));
+  function navigate(focus) {
+    const s = chapters.find(el => '#' + el.id === location.hash) || chapters[0];
+    chapters.forEach(el => el.classList.toggle('active',el === s));
+    const i = chapters.indexOf(s);
+    links.forEach(el => el.removeAttribute('aria-current'));
+    links[i].setAttribute('aria-current','page');
+    document.title = title(s) + ' · Digital Film User manual';
+    byId('counter').textContent = 'Digital Film   /   ' + String(i+1).padStart(2,'0') + ' of ' + chapters.length;
+    for (const [id, neighbor] of [['prev',chapters[i-1]],['next',chapters[i+1]]]) {
+      const link = byId(id);
+      link.hidden = !neighbor;
+      if (neighbor) {
+        link.href = '#' + neighbor.id;
+        link.lastElementChild.textContent = title(neighbor);
+      }
+    }
+    showMenu(false);
+    if (!compact.matches && !byId('contents').hidden) links[i].scrollIntoView({block:'nearest'});
+    window.scrollTo(0,0);
+    if (focus) byId('main').focus({preventScroll:true});
+  }
+  const searchIndex = chapters.map(s => ({
+    s, text: [...s.querySelectorAll('h2,h3,p,li,tr,figcaption,.tip,blockquote')].map(el =>
+      el.textContent.replace(/\s+/g,' ').trim()).join('  ')
+  }));
+  function search() {
+    const query = input.value.trim().toLowerCase().replace(/\s+/g,' ');
+    const box = byId('matches');
+    box.replaceChildren();
+    byId('contents').hidden = !!query;
+    byId('results').hidden = !query;
+    byId('scroll').scrollTop = 0;
+    if (!query) {
+      const active = document.querySelector('[aria-current=page]');
+      if (active) active.scrollIntoView({block:'nearest'});
+      return;
+    }
+    const words = query.split(' ');
+    const results = [];
+    for (const {s,text} of searchIndex) {
+      const low = text.toLowerCase();
+      if (!words.every(w => low.includes(w))) continue;
+      const exact = low.includes(query);
+      const word = exact ? query : words[0];
+      const at = low.indexOf(word);
+      const rank = title(s).toLowerCase().includes(query) ? 0 : exact ? 1 : 2;
+      results.push({s,at,text,word,rank});
+    }
+    results.sort((a,b) => a.rank-b.rank || a.at-b.at);
+    for (const {s,at,text,word} of results) {
+      const a = document.createElement('a');
+      a.href = '#' + s.id;
+      a.textContent = title(s);
+      const snippet = document.createElement('em');
+      const mark = document.createElement('mark');
+      mark.textContent = text.slice(at,at+word.length);
+      snippet.append((at>30?'…':'') + text.slice(Math.max(0,at-30),at),
+        mark,text.slice(at+word.length,at+word.length+61) + (text.length>at+word.length+61?'…':''));
+      a.append(snippet);
+      box.append(a);
+    }
+    byId('count').textContent = results.length + (results.length === 1 ? ' chapter' : ' chapters');
+    byId('empty').hidden = results.length > 0;
+  }
+  input.addEventListener('input',search);
+  input.addEventListener('keydown',e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      byId('matches').querySelector('a')?.click();
+    }
+  });
+  document.addEventListener('keydown',e => {
+    if (modal.open) return;
+    if ((e.key === '/' && e.target !== input) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+      e.preventDefault();
+      if (compact.matches) showMenu(true);
+      input.focus();
+      input.select();
+    } else if (e.key === 'Escape') {
+      if (input.value) { input.value = ''; search(); }
+      else if (menuOpen()) { showMenu(false); menu.focus(); }
+      else input.blur();
+    }
+  });
+  document.addEventListener('click',e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (input.value) { input.value = ''; search(); }
+    if (location.hash === a.hash) { e.preventDefault(); navigate(true); }
+  });
+  const sample = document.querySelector('#film .study');
+  const clean = document.createElement('figure');
+  const caption = document.createElement('figcaption');
+  caption.innerHTML = '<b>Clean RAW</b> · Start with the neutral rendering. Compare the sky, white paint and grass.';
+  clean.append(document.querySelector('#start img').cloneNode(),caption);
+  sample.prepend(clean);
+  for (const group of document.querySelectorAll('.study')) {
+    const controls = document.createElement('div');
+    controls.className = 'switch';
+    controls.setAttribute('role','group');
+    controls.setAttribute('aria-label',group.getAttribute('aria-label'));
+    const examples = [...group.querySelectorAll('figure')];
+    function select(i) {
+      examples.forEach((fig,j) => {
+        fig.hidden = j !== i;
+        controls.children[j].setAttribute('aria-pressed',String(j === i));
+      });
+    }
+    examples.forEach((fig,i) => controls.append(button(fig.querySelector('b').textContent,() => select(i))));
+    group.prepend(controls);
+    select(0);
+  }
+  for (const img of document.querySelectorAll('figure img')) {
+    const b = button('', () => {
+      const large = modal.querySelector('img');
+      large.alt = img.alt;
+      large.src = img.src;
+      modal.showModal();
+    });
+    b.className = 'zoom';
+    b.setAttribute('aria-label','Enlarge ' + img.alt);
+    img.replaceWith(b);
+    b.append(img);
+  }
+  byId('close').onclick = () => modal.close();
+  modal.onclick = e => { if (e.target === modal) modal.close(); };
+  window.addEventListener('hashchange',() => navigate(true));
+  document.documentElement.classList.add('js');
+  navigate(false);
+})();
+</script>
+</body>
+</html>

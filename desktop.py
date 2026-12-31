@@ -234,7 +234,7 @@ def self_test(app):
     import tifffile
     from PIL import Image
     import chatgpt_auth, intent_client
-    assets = ['raw_formats.py', 'chatgpt_auth.py', 'intent_client.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
+    assets = ['manual.html', 'raw_formats.py', 'chatgpt_auth.py', 'intent_client.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
               'brush.py', 'brush.js', 'brush.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
               'sessions.py', 'sessions.js', 'sessions.css', 'repairs.py', 'repairs.js', 'repairs.css', 'editor_api.js',
               'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
@@ -242,6 +242,8 @@ def self_test(app):
               'subject.js', 'subject.css', 'transfer.js', 'export_set.js', 'transfer.css', 'camera_look.py', 'straighten.py']
     if not rawpy.libraw_version or not all((app.ROOT / name).is_file() for name in assets):
         raise RuntimeError('Missing LibRaw or editor interface.')
+    if b'User manual' not in app.manual_document():
+        raise RuntimeError('The offline manual is incomplete.')
     with tempfile.TemporaryDirectory(prefix='DigitalFilm-Test-') as tmp:
         path = Path(tmp) / 'Test frame.png'
         Image.linear_gradient('L').convert('RGB').save(path)
