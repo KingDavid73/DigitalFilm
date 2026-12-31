@@ -1,18 +1,46 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.4.0/Digital-Film-Setup-0.4.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.4.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.5.0/Digital-Film-Setup-0.5.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.5.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.4.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.5.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
 
-## What's new in 0.4.0
+## What's new in 0.5.0
+
+### Edit a set
+
+1. In **Browse**, press **P** to pick a series, then **Enter** to edit a reference frame.
+2. Adjust that photo, then choose **Apply to…**. Choose Picks, Open photos or Folder. Select the settings to reuse and Shift-click to select a range of photos. To carry over just the lens effect, click **None** and check **Lens rendering**.
+3. Review individual photos. While viewing a member of the last set, choose **Export set…** to review the list, including the source. Uncheck any frames you want to skip. Each file keeps its current edits and crop, with the same export format and size setting. You can stop after the current image and resume the remaining selection in the dialog.
+
+For one photo, use **Copy** (Ctrl+C), switch photos and **Paste** (Ctrl+V). Ctrl+Shift+C and Ctrl+Shift+V also work in the editor. Copy takes a snapshot inside Digital Film. Choose **Apply to… → From** to use a copied snapshot for a group later.
+
+Quick paste leaves crop, straightening, vignette and subject light alone. Include them explicitly in **Apply to…** if the compositions match. Auto exposure and As shot use each recipient’s own data. IR reference points and scan grain seeds stay with each photo. Incompatible modes and unavailable photos are skipped. The undo arrow reverses the last paste or group edit, preserving photos you have adjusted since. Edits and picks live in memory. Export before closing.
+
+### Light and lens rendering
+
+- **Contrast** sits directly below Exposure. Increase it for stronger overall separation around middle gray. Lower it for a gentler result.
+- **Texture** targets fine surface detail. **Clarity** targets broader shapes. Both can also soften detail.
+- **Light → Lens rendering → Gradation** redistributes separation within dark and light tones. Raising it adds separation in the lower and upper midtones and softens transitions near middle gray. Lowering it reverses that tradeoff.
+- **Microcontrast** works on subtle local variations, with less effect on flat areas and strong edges. Inspect at **Full size → 100%** for a native-pixel view. Fast and Fit approximate fine detail.
+
+Try **Summicron** for gentle transitions (+48 Gradation, +14 Microcontrast), or **Planar** for stronger local definition (+10, +55). These are creative starting points inspired by photographs from two 50 mm lenses. They change only these two sliders. **Neutral** resets both. All five new sliders default to zero and work in Clean RAW, Camera, Film and IR.
+
+### Crop in either orientation
+
+Press **C** or click **Crop / level**. Draw a rectangle, drag its edges to resize or drag inside to recompose. Choose Free, Original, Square or a fixed ratio. Press **X** to switch between portrait and landscape. For a vertical crop from a horizontal GFX image, select **4:5**, then drag the frame over the subject. The dimensions show native pixels before any export resize.
+
+Use arrow keys to nudge the crop by one pixel or Shift+arrows for ten. **R** switches to rotation, **G** toggles the grid and **Enter** applies. **Clear crop** keeps the angle. **Reset** inside this tool restores the original framing and angle. If you crop out a subject center or an IR sample, Digital Film reports the change and disables that subject adjustment or returns to automatic IR balance.
+
+## Browsing and RAW editing
+
 
 ### Browse before editing
 
@@ -39,7 +67,7 @@ New visible-light RAFs opened from the browser start on **Clean RAW**. **Open ph
 
 ### Level a photo and adjust the light
 
-Choose **Straighten** or press **R**. Drag left or right to rotate. Hold Shift to slow down or use the − and + buttons for 0.01° steps. Zoom up to 8× with the wheel or buttons, then hold Space and drag to pan. **G** toggles the grid. The amber horizontal guide stays visible. **Draw horizon** lets you trace a tilted edge. **Apply** trims exposed corners while keeping the original proportions. **Cancel** or Escape discards the change.
+Press **R** for rotation in **Crop / level**. Drag left or right to rotate. Hold Shift to slow down or use the − and + buttons for 0.01° steps. Zoom up to 8× with the wheel or buttons, then hold Space and drag to pan. **G** toggles the grid. The amber horizontal guide stays visible. **Draw horizon** lets you trace a tilted edge. **Apply** trims exposed corners and respects your chosen crop. **Cancel** or Escape discards the change.
 
 Under **Light**, raise **Vignette** to lift dark lens corners or lower it to darken the edges. **Subject light** opens a single feathered oval. Drag the center to move it and the four handles to resize it. Adjust Subject and Background separately in stops. **H** hides the guide, the checkbox beside Subject light toggles the effect, and **Done** returns to Light with the adjustment in place.
 

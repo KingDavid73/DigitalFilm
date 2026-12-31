@@ -1,9 +1,38 @@
-"""Rotate the linear camera image once, before applying film or output color."""
+"""Crop and rotate the original linear camera image in one pass."""
 from concurrent.futures import ThreadPoolExecutor
-from math import ceil, cos, floor, radians, sin
+from math import ceil, cos, floor, isfinite, radians, sin
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image
+
+
+class Crop(NamedTuple):
+    """Fractions of the straightened image, excluding any export margins."""
+    x: float
+    y: float
+    w: float
+    h: float
+    ratio: str = 'free'
+
+
+RATIOS = ('free', 'original', '1:1', '3:4', '4:3', '4:5', '5:4',
+          '2:3', '3:2', '9:16', '16:9')
+
+
+def parse_crop(data):
+    if data is None:
+        return None
+    if not isinstance(data, dict) or data.get('ratio', 'free') not in RATIOS:
+        raise ValueError('Choose a valid crop ratio.')
+    values = [data.get(k) for k in ('x', 'y', 'w', 'h')]
+    if any(type(v) not in (float, int) or not 0 <= v <= 1 or not isfinite(v)
+           for v in values):
+        raise ValueError('Invalid crop rectangle.')
+    x, y, w, h = values
+    if not w or not h or x + w > 1.000000001 or y + h > 1.000000001:
+        raise ValueError('Keep the crop inside the photograph.')
+    return Crop(x, y, w, h, data.get('ratio', 'free'))
 
 
 def crop_size(width, height, angle):
@@ -16,14 +45,39 @@ def crop_size(width, height, angle):
     return max(1, floor(width / scale)), max(1, floor(height / scale))
 
 
-def rotate(pixels, angle):
-    """Straighten uint16 linear RGB by an angle in degrees, positive clockwise."""
-    if angle == 0:
+def crop_box(width, height, angle, crop):
+    """Resolve the selection in safe-canvas pixels. Mirrors pixelBox in straighten.js."""
+    sw, sh = crop_size(width, height, angle)
+    if crop is None:
+        return 0, 0, sw, sh
+    # Round as JavaScript does. On another frame the aspect may differ.
+    # Center the largest locked crop inside the copied rectangle in that case.
+    w = min(sw, max(1, floor(crop.w * sw + .5)))
+    h = min(sh, max(1, floor(crop.h * sh + .5)))
+    if crop.ratio == 'original':
+        w, h = max(1, min(w, floor(h * sw / sh + .5))), max(1, min(h, floor(w * sh / sw + .5)))
+    elif crop.ratio != 'free':
+        p, q = map(int, crop.ratio.split(':'))
+        k = min(w // p, h // q)
+        if k < 1:
+            raise ValueError('The photograph is too small for this crop ratio.')
+        w, h = k * p, k * q
+    x = floor((crop.x + .5 * crop.w) * sw - .5 * w + .5)
+    y = floor((crop.y + .5 * crop.h) * sh - .5 * h + .5)
+    return max(0, min(sw - w, x)), max(0, min(sh - h, y)), w, h
+
+
+def rotate(pixels, angle, crop=None):
+    """Select from a uint16 linear image, positive angles clockwise."""
+    if angle == 0 and crop is None:
         return pixels
     height, width, channels = pixels.shape
     if channels != 3 or pixels.dtype != np.uint16:
         raise ValueError('Straightening requires linear 16-bit RGB pixels.')
-    w, h = crop_size(width, height, angle)
+    sw, sh = crop_size(width, height, angle)
+    ox, oy, w, h = crop_box(width, height, angle, crop)
+    if angle == 0:
+        return pixels[oy:oy+h, ox:ox+w]
     output = np.empty((h, w, 3), dtype=np.uint16)
     c, s = cos(radians(angle)), sin(radians(angle))
     tile = 1024
@@ -33,8 +87,8 @@ def rotate(pixels, angle):
         tw, th = min(tile, w - x), min(tile, h - y)
         # Pillow maps output pixel centers back into the source. Keep all
         # tiles on one grid and include the full bicubic kernel at each seam.
-        u = c * (x - w / 2) + s * (y - h / 2) + width / 2
-        v = -s * (x - w / 2) + c * (y - h / 2) + height / 2
+        u = c * (x + ox - sw / 2) + s * (y + oy - sh / 2) + width / 2
+        v = -s * (x + ox - sw / 2) + c * (y + oy - sh / 2) + height / 2
         left = max(0, floor(u + min(0, s * th)) - 2)
         right = min(width, ceil(u + c * tw + max(0, s * th)) + 2)
         top = max(0, floor(v + min(0, -s * tw)) - 2)

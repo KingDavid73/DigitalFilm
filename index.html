@@ -297,6 +297,15 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 #presetNote { grid-column: 1 / -1; margin-top: 5px; font-size: 12px; }
 #customLine, #qualityControl { margin-top: 10px; }
 #resolution { text-align: right; color: var(--muted); }
+#lens { margin-top: 9px; border: 1px solid var(--line); border-radius: 5px; }
+#lens summary { font-size: 13px; padding: 6px 9px; cursor: pointer; }
+#lens summary::marker { color: var(--muted); }
+#lens summary:hover { background: var(--raised); }
+#lensState { float: right; color: var(--amber); font: 12px/18px var(--mono); }
+#lensPresets { margin: 3px 8px 7px; }
+#lensPresets button { padding: 5px; font-size: 12px; }
+#lensNote { margin: 0 10px 8px; font-size: 12px; }
+#lensSliders { margin: 0 8px 8px; }
 #saveArea { margin-top: auto; position: sticky; bottom: 0; background: var(--surface); padding: 14px 22px 18px; }
 #save { width: 100%; padding: 10px; }
 #notice { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: 70px; width: max-content; max-width: 90%; background: #252623; padding: 13px 12px 13px 18px; border: 1px solid #50514b; border-left: 3px solid var(--amber); border-radius: 5px; box-shadow: 0 4px 20px #0006; font-size: 13px; overflow-wrap: anywhere; white-space: pre-line; }
@@ -311,6 +320,10 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   #crossoverControl { margin-top: 6px; }
 }
 @media(min-width: 801px) and (max-height: 1125px) {
+  :is(#grainControl,#sliders,#lensSliders) .slider { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  :is(#grainControl,#sliders,#lensSliders) .slider > .row { display: contents; }
+  :is(#grainControl,#sliders,#lensSliders) .value { order: 1; gap: 3px; }
+  :is(#grainControl,#sliders,#lensSliders) input[type=number] { width: 52px; padding-inline: 4px; }
   section { padding-block: 14px; }
   #histogram { height: 68px; margin-top: 12px; }
   #sourceMode,#adjustHead,#autoLine,#whiteBalance,#irNote { margin-bottom: 8px; }
@@ -356,10 +369,6 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   #edgeLine { margin-top: 5px; }
   #portraControls { margin-top: 5px; }
   #developmentHint { margin-top: 0; }
-  :is(#grainControl,#sliders) .slider { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
-  :is(#grainControl,#sliders) .slider > .row { display: contents; }
-  :is(#grainControl,#sliders) .value { order: 1; gap: 3px; }
-  :is(#grainControl,#sliders) input[type=number] { width: 52px; padding-inline: 4px; }
   #irTools { margin-bottom: 3px; }
   aside:has(#sourceMode:not([hidden])) #histogram { height: 36px; }
 }
@@ -384,6 +393,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="browser.css">
 <link rel="stylesheet" href="straighten.css">
 <link rel="stylesheet" href="subject.css">
+<link rel="stylesheet" href="transfer.css">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -437,8 +447,8 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <div id="toolbar" class="row spread">
       <div id="meta" class="mono"><span id="camera"></span><span id="size"></span><span id="iso"></span></div>
       <fieldset id="views" class="row" disabled>
-        <button id="straighten" title="Straighten and trim edges (R)">
-          <svg viewBox="0 0 24 24"><path d="M2 12h20M5 8l1-5 15 3-1 4M19 16l-1 5-15-3 1-4"/></svg><span id="straightenLabel">Straighten</span>
+        <button id="straighten" title="Crop (C) or straighten (R)">
+          <svg viewBox="0 0 24 24"><path d="M2 12h20M5 8l1-5 15 3-1 4M19 16l-1 5-15-3 1-4"/></svg><span id="straightenLabel">Crop / level</span>
         </button>
         <button id="before" aria-pressed="false" title="Bypass the film and both grain layers while keeping light, color and detail edits (backslash)">
           <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 2v20"/><path d="M13 7h6v10h-6" fill="currentColor" stroke="none"/></svg>Before
@@ -458,6 +468,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <div id="drop">Drop to develop</div>
   </div>
   <aside>
+    <div id="transferBar" hidden></div>
     <section>
       <fieldset id="sourceMode" class="segment" aria-label="RAW processing mode" hidden disabled>
         <button id="cleanRaw" aria-pressed="false" title="Develop the RAW without a film simulation">Clean RAW</button>
@@ -547,6 +558,16 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           <div id="generalLight">
           <div class="row spread" id="autoLine"><label class="row"><input id="auto" type="checkbox" checked>Auto exposure</label><span class="mono" id="meter"></span></div>
           <div id="sliders"></div>
+          <details id="lens">
+            <summary>Lens rendering<span id="lensState"></span></summary>
+            <div class="segment" id="lensPresets" role="group" aria-label="Lens-inspired starting points">
+              <button data-grade="0" data-micro="0" title="Reset gradation and microcontrast">Neutral</button>
+              <button data-grade="48" data-micro="14" title="Inspired by the Leica Summicron-R 50mm f/2">Summicron</button>
+              <button data-grade="10" data-micro="55" title="Inspired by the Zeiss Planar 50mm f/1.4 stopped down">Planar</button>
+            </div>
+            <p class="muted" id="lensNote"></p>
+            <div id="lensSliders"></div>
+          </details>
           <button id="subjectOpen" class="row spread">
             <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="7"/><circle cx="12" cy="12" r="2"/></svg>
             Subject light<span id="subjectState" class="mono muted"></span><svg><use href="#arrow"/></svg>
@@ -668,13 +689,28 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     </section>
     <div id="saveArea"><button class="primary" id="save" disabled>
       <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5"/></svg><span id="saveLabel">Export TIFF</span>
-    </button></div>
+    </button>
+    <button id="saveSet" hidden aria-haspopup="dialog" title="Review and export the last set of edited photos">Export set…</button></div>
   </aside>
 </main>
+<dialog id="setDialog" aria-labelledby="setTitle">
+  <div>
+    <div class="row spread"><h2 id="setTitle">Export set</h2><span id="setFormat" class="muted"></span></div>
+    <p class="muted">Choose photos from the last paste. Export uses each photo’s current edits and crop. Look for the Developed folder next to each original. Dropped files use the app’s export folder.</p>
+    <label class="row"><input id="setAll" type="checkbox">Select all</label>
+  </div>
+  <div id="setList"></div>
+  <div class="row" id="setActions">
+    <span class="muted" id="setStatus" role="status"></span>
+    <button id="setClose">Cancel</button>
+    <button class="primary" id="setStart">Export</button>
+  </div>
+</dialog>
 <dialog id="levelDialog" aria-labelledby="levelTitle" aria-describedby="levelHint">
   <div id="levelTop" class="row">
-    <h2 id="levelTitle">Straighten</h2>
+    <h2 id="levelTitle">Crop &amp; straighten</h2>
     <div class="segment" id="levelTools" role="group" aria-label="Drag action">
+      <button data-tool="crop" aria-pressed="false">Crop</button>
       <button data-tool="rotate" aria-pressed="true">Rotate</button>
       <button data-tool="pan" aria-pressed="false">Pan</button>
       <button data-tool="line" aria-pressed="false">Draw horizon</button>
@@ -792,13 +828,13 @@ if (location.hash === '#desktop') {
 }
 const frame = $('frame');
 const defaults = {
-  base:'film', angle:0,
+  base:'film', angle:0, crop:null,
   vignette:0, subject_enabled:false, subject_x:.5, subject_y:.5,
   radius_x:.25, radius_y:.35, feather:65, subject_ev:.30, background_ev:-.25,
   strength:1, grain:1, grainEnabled:true, emulsion:'auto', film_scale:'645', interlayer:false, variation:1,
   development:'normal', spectral:false,
   scan_enabled:false, scan_amount:100, scan_size:100, scan_roughness:50, scan_color:20, scan_seed:0,
-  auto:true, exposure:0, shadows:0, highlights:0,
+  auto:true, exposure:0, shadows:0, highlights:0, contrast:0, texture:0, clarity:0, gradation:0, microcontrast:0,
   vibrance:0, saturation:0, crossover:0, sharpen:null, denoise:null,
   ir_separation:100, ir_gain:0, ir_balance:0, ir_x:null, ir_y:null
 };
@@ -813,6 +849,7 @@ function availableStocks() {
   return Array.from(stocks.values()).filter(stock => Boolean(stock.infrared) === edit.infrared);
 }
 const adjustments = new Map();
+const originalDimensions = new Map();
 const stocks = new Map();
 let photo = null;
 let rawFile = false, xe1 = false, asShot = null;
@@ -871,6 +908,8 @@ function enableControls() {
   $('views').disabled = $('adjust').disabled = $('filmControls').disabled = unavailable;
   $('export').disabled = busy;
   $('save').disabled = unavailable || frame.hidden;
+  editTransfer.sync();
+  setExport.sync();
 }
 
 function drawHistogram(image) {
@@ -906,19 +945,19 @@ function drawHistogram(image) {
   });
 }
 
-function options() {
+function options(id=photo, state=edit, raw=rawFile) {
   const preset = Object.hasOwn(presets,$('edge').value) ? $('edge').value : '';
   const edge = preset ? 0 : $('edge').value === 'custom' ? $('custom').valueAsNumber : Number($('edge').value);
   const density = window.devicePixelRatio || 1;
-  const {grainEnabled, infrared, standard, ir, ...settings} = edit;
+  const {grainEnabled, infrared, standard, ir, ...settings} = state;
   Object.assign(settings, infrared ? ir : standard);
   if (!infrared) settings.ir_x = settings.ir_y = null;
   if (!grainEnabled) settings.grain = 0;
-  if (edit.base !== 'film') Object.assign(settings,{grain:0, strength:0, scan_enabled:false});
-  settings.sharpen ??= rawFile;
-  settings.denoise ??= rawFile;
+  if (state.base !== 'film') Object.assign(settings,{grain:0, strength:0, scan_enabled:false});
+  settings.sharpen ??= raw;
+  settings.denoise ??= raw;
   return {
-    id: photo, ...settings, edge, preset, format, quality, before, view, x, y,
+    id, ...settings, edge, preset, format, quality, before, view, x, y,
     detailWidth: Math.max(1,Math.min(1600, Math.floor($('stage').clientWidth * density))),
     detailHeight: Math.max(1,Math.min(1200, Math.floor($('stage').clientHeight * density)))
   };
@@ -964,6 +1003,7 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   $('camera').textContent = headers.get('X-Camera') || '';
   $('size').textContent = dimensions(headers.get('X-Size') || '');
+  if (headers.has('X-Size')) originalDimensions.set(settings.id, headers.get('X-Size').split(' x ').map(Number));
   const iso = headers.get('X-ISO');
   $('iso').textContent = Number(iso) > 0 ? 'ISO ' + iso : '';
   const result = headers.get('X-Output') || headers.get('X-Size') || '';
@@ -1130,6 +1170,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
       const target = whiteBalance ? currentProfile() : edit;
       target[key] = value === null ? null : range.valueAsNumber / multiplier;
       if (whiteBalance) syncWhiteBalance();
+      if (parent === $('lensSliders')) syncLens();
       if (key === 'grain') $('grainEnabled').checked = edit.grainEnabled = edit.grain > 0;
       if (key === 'grain' || key === 'strength') syncEmulsion();
       if (key.startsWith('scan_')) {
@@ -1254,10 +1295,47 @@ $('scanSeed').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('scanInspect').onclick = () => setView('detail', false);
 $('scanFit').onclick = () => setView('fit', false);
 slider($('sliders'),'exposure','Exposure',-4,4,.1,0,'EV',1);
+slider($('sliders'),'contrast','Contrast',-100,100,1,0,'',0,
+  'Separate or soften light and dark tones around middle gray');
 slider($('sliders'),'shadows','Shadows',-2,2,.05,0,'EV',2);
 slider($('sliders'),'highlights','Highlights',-2,2,.05,0,'EV',2);
+slider($('sliders'),'texture','Texture',-100,100,1,0,'',0,
+  'Emphasize or soften fine surface detail. Check at 100%');
+slider($('sliders'),'clarity','Clarity',-100,100,1,0,'',0,
+  'Increase or soften local contrast across larger details');
 slider($('sliders'),'vignette','Vignette',-2,3,.05,0,'EV',2,
   'Raise to lift dark lens corners. Lower to darken the edges.');
+const refreshGradation = slider($('lensSliders'),'gradation','Gradation',-100,100,1,0,'',0,
+  'Raise for more separation in dark and light midtones. Lower to separate tones closest to middle gray.');
+const refreshMicro = slider($('lensSliders'),'microcontrast','Microcontrast',-100,100,1,0,'',0,
+  'Raise to define subtle texture or lower to soften it. Check at 100%.');
+function syncLens() {
+  let name = 'Custom';
+  for (const button of $('lensPresets').children) {
+    const active = edit.gradation === Number(button.dataset.grade) && edit.microcontrast === Number(button.dataset.micro);
+    button.setAttribute('aria-pressed', active);
+    if (active) name = button.textContent;
+  }
+  $('lensState').textContent = name === 'Neutral' ? '' : name;
+  $('lensNote').textContent = name === 'Summicron' ? 'Leica-inspired · Gentle transitions near middle gray with light definition in fine detail.'
+    : name === 'Planar' ? 'Zeiss-inspired · Extra definition in subtle detail. Check at 100%.'
+    : 'Lens-inspired starting points change only these two sliders. Check detail at 100%.';
+}
+for (const button of $('lensPresets').children) {
+  button.onclick = () => {
+    edit.gradation = Number(button.dataset.grade);
+    edit.microcontrast = Number(button.dataset.micro);
+    refreshGradation();
+    refreshMicro();
+    syncLens();
+    if (before && edit.base === 'clean') setView(view,false);
+    else schedule(0);
+  };
+}
+$('lens').ontoggle = () => {
+  if ($('lens').open) $('lens').scrollIntoView({block:'nearest'});
+};
+syncLens();
 const refreshTemperature = slider($('colorSliders'),'temperature','Temperature',2000,12000,50,null,'K',0);
 const refreshTint = slider($('colorSliders'),'tint','Tint',-100,100,1,0,'',0);
 slider($('colorSliders'),'vibrance','Vibrance',-100,100,1,0,'%',0,
@@ -1437,7 +1515,8 @@ async function showComparison() {
   const settings = {...options(), view:'thumb'};
   const cache = edit.infrared ? infraredCache : standardCache;
   const thumbnails = cache.tiles;
-  const signature = JSON.stringify([settings.id, settings.auto, settings.exposure, settings.preset, settings.angle,
+  const signature = JSON.stringify([settings.id, settings.auto, settings.exposure, settings.preset, settings.angle, settings.crop,
+    settings.contrast, settings.texture, settings.clarity, settings.gradation, settings.microcontrast,
     settings.vignette, settings.subject_enabled && [settings.subject_x,settings.subject_y,
       settings.radius_x,settings.radius_y,settings.feather,settings.subject_ev,settings.background_ev],
     settings.shadows, settings.highlights, settings.grain, settings.emulsion, settings.film_scale,
@@ -1547,7 +1626,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
+for (const group of [$('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -1583,7 +1662,7 @@ for (const key of ['sharpen', 'denoise']) {
 }
 function syncEdit() {
   subject.close();
-  $('straightenLabel').textContent = edit.angle ? edit.angle.toFixed(2)+'°' : 'Straighten';
+  $('straightenLabel').textContent = edit.crop ? 'Cropped' : edit.angle ? edit.angle.toFixed(2)+'°' : 'Crop / level';
   syncStock();
   syncSourceControls();
   syncEmulsion();
@@ -1591,6 +1670,7 @@ function syncEdit() {
   $('auto').checked = edit.auto;
   $('grainEnabled').checked = edit.grainEnabled;
   refreshSliders.forEach(update => update());
+  syncLens();
 }
 $('auto').onchange = () => { edit.auto = $('auto').checked; schedule(0); };
 $('reset').onclick = () => {
@@ -1669,7 +1749,7 @@ function move(direction) {
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 document.addEventListener('dragover', e => {
-  if (comparison.open || $('levelDialog').open || $('browseDialog').open || !e.dataTransfer.types.includes('Files')) return;
+  if (document.querySelector('dialog[open]') || !e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
   if (!busy) document.body.classList.add('dragging');
 });
@@ -1679,7 +1759,7 @@ document.addEventListener('dragleave', e => {
 document.addEventListener('drop', e => {
   e.preventDefault();
   document.body.classList.remove('dragging');
-  if (busy || comparison.open || $('levelDialog').open || $('browseDialog').open) return;
+  if (busy || document.querySelector('dialog[open]')) return;
   const files = e.dataTransfer.files;
   if (files.length !== 1) return notify('Drop one photo at a time.', true);
   loadPhoto('upload', null, files[0]);
@@ -1750,7 +1830,7 @@ $('irPicker').onclick = () => {
 };
 const fractional = v => Math.max(0, Math.min(1, v));
 document.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.metaKey || event.altKey || busy || photo === null || comparison.open || $('levelDialog').open || $('browseDialog').open) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || busy || photo === null || document.querySelector('dialog[open]')) return;
   if (pickingNeutral && event.key === 'Escape') return cancelPicker();
   if (pickingNeutral && event.target === $('irPicker')) {
     const offset = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[event.key];
@@ -1874,6 +1954,8 @@ $('save').onclick = async () => {
 <script src="browser.js"></script>
 <script src="straighten.js"></script>
 <script src="subject.js"></script>
+<script src="transfer.js"></script>
+<script src="export_set.js"></script>
 <script>loadPhoto('state');</script>
 </body>
 </html>

@@ -153,6 +153,91 @@ def correct_detail(rgb, noise, ratio, denoise, sharpen):
     np.maximum(rgb, 0., out=rgb)
 
 
+def detail_radii(long_edge):
+    """Image-relative radii, independent of band width and 100% viewport."""
+    return max(1, round(long_edge / 1600)), max(4, round(long_edge / 280))
+
+
+def _guided_residual(light, radius, noise=None):
+    """Detail rejected by a self-guided filter, with less gain at hard edges."""
+    # Fit a straight line in every window, then average the overlapping fits.
+    # Flat windows favor the local mean. High variance favors the source,
+    # suppressing bright/dark outlines across sharp illumination boundaries.
+    size = 2 * radius + 1
+    mean, variance = local_stats(light, size)
+    if noise is None:
+        weight = .065**2 / (variance + .065**2)
+    else:
+        # Microcontrast favors *quiet but real* transitions. Adapt the noise
+        # floor to the derivative of our compressed square-root lightness,
+        # then taper the response above 3% local RMS to protect bold edges.
+        floor = .0015**2 + noise**2 * (1. - mean**2)**3
+        weight = np.maximum(variance - floor, 0.) / (variance + floor)
+        weight /= 1. + (variance / .03**2)**2
+    return light * uniform_filter(weight, size) - uniform_filter(weight * mean, size)
+
+
+def detail_signal(rgb, radii, exposure, texture, clarity, microcontrast=0., noise=0.):
+    """Measure spatial bands from the source, before generating any grain."""
+    y = np.maximum(rgb @ LUMA, 0.)
+    compressed = np.sqrt(y / (y + .64 / exposure))
+    fine, wide = radii
+    signal = 0.
+    if texture or clarity:
+        light = gaussian_filter(compressed, .6, radius=2)
+        detail = _guided_residual(light, fine)
+        signal = (texture / 100.) * detail
+        if clarity:
+            # Subtract the fine band so clarity does not double the texture gain.
+            signal += (clarity / 100.) * (_guided_residual(light, wide) - detail)
+    if microcontrast:
+        # Work between the texture and clarity scales, attenuating very fine
+        # noise before measuring subtle differences in local lightness.
+        sigma = max(.85, .35 * fine)
+        mid = gaussian_filter(compressed, sigma, radius=fine + 1)
+        threshold = noise * float(exposure)**.5 / (.8 * 1.8 * sigma)
+        micro = (microcontrast / 100.) * _guided_residual(mid, 2 * fine, threshold)
+        if microcontrast < 0 and min(texture, clarity) < 0:
+            # The negative controls can soften some of the same transitions.
+            # Combine overlapping reductions in quadrature to avoid reversal.
+            signal = np.where(signal * micro > 0.,
+                              np.copysign(np.hypot(signal, micro), signal), signal + micro)
+        else:
+            signal += micro
+    return .065 * np.tanh(signal / .065)
+
+
+def contrast(rgb, amount, detail=None):
+    """Adjust print lightness in linear sRGB, pivoting at 18% gray."""
+    if not amount and detail is None:
+        return rgb
+    r, g, b = np.moveaxis(rgb, -1, 0)
+    gray = g + SRGB_LUMA[0] * (r - g) + SRGB_LUMA[2] * (b - g)
+    root = np.sqrt(np.clip(gray, 0., 1.))
+    scale = 1.
+    if detail is not None:
+        # Apply local changes first so lowering global contrast compresses
+        # the enhanced detail along with the rest of the picture.
+        scale = 1. + (1. - root) * 3.6 * detail * (1. - .8 * root * root)
+        root *= scale
+    # An S-curve on square-root lightness. The cubic fixes black, mid-gray
+    # and white, with positive slope across the whole slider range.
+    if amount:
+        slope = (1.6 * amount / 100.) * (root - np.sqrt(np.float32(.18)))
+        scale *= 1. + (1. - root) * slope
+    return apply_tone_gain(rgb, gray, scale * scale)
+
+
+def apply_tone_gain(rgb, gray, gain):
+    # Scale all channels together. Ease increases near the brightest channel's
+    # limit without clipping extended colors carried through to ProPhoto TIFF.
+    r, g, b = np.moveaxis(rgb, -1, 0)
+    peak = np.maximum(np.maximum(r, g), b)
+    room = np.clip((1. - peak) / np.maximum(1. - gray, 1e-6), 0., 1.)
+    gain = np.where(gain > 1., 1. + (gain - 1.) * room, gain)
+    return rgb * gain[..., None]
+
+
 def _limit_gain(gain, gray, low, high):
     """Ease chroma increases into gamut boundaries without clipping HDR values."""
     lower = low / np.maximum(gray - low, 1e-6)

@@ -1,30 +1,154 @@
-// While dragging, transform one unedited preview. Only Apply resamples the
-// full-resolution linear source. Positive angles are clockwise in both views.
-(() => {
-  const box = $('levelDialog'), area = $('levelArea'), img = $('levelPhoto'), crop = $('levelCrop');
+// Crop coordinates describe fractions of the full, straightened image. The
+// alignment preview is a single transform of the source, just like the export.
+const remapCropPoints = (() => {
+  const box = $('levelDialog'), area = $('levelArea'), img = $('levelPhoto'), canvas = $('levelCrop');
   const field = $('levelInput'), slider = $('levelSlider'), line = $('levelLine');
   const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
-  let angle, zoom, panX, panY, drag, tool, session, url, space = false;
-  let width, height;
-  function layout() {
-    if (crop.hidden || !box.open) return;
-    const aw = area.clientWidth, ah = area.clientHeight;
-    const scale = Math.min((aw-16)/width,(ah-16)/height) * zoom;
-    const w = width*scale, h = height*scale;
-    const mx = Math.max(0,(w-aw)/2), my = Math.max(0,(h-ah)/2);
-    panX = clamp(panX,-mx,mx);
-    panY = clamp(panY,-my,my);
+  const ratioNames = ['free','original','1:1','3:4','4:3','4:5','5:4','2:3','3:2','9:16','16:9'];
+  $('levelTop').insertAdjacentHTML('afterend', `
+    <div class="row" id="levelFraming">
+      <label class="row">Ratio <select id="levelRatio" disabled></select></label>
+      <button id="levelSwap" title="Swap portrait and landscape (X)" disabled>
+        <svg viewBox="0 0 24 24"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg>Swap
+      </button>
+      <button id="levelClear" class="plain" title="Keep the rotation and restore the full frame">Clear crop</button>
+      <output class="mono" id="levelReadout" aria-label="Native crop size"></output>
+    </div>`);
+  const ratios = $('levelRatio'), swap = $('levelSwap'), readout = $('levelReadout');
+  for (const value of ratioNames) {
+    const label = {free:'Free', original:'Original', '1:1':'1:1 · Square'}[value];
+    ratios.add(new Option(label || value, value));
+  }
+  const selection = document.createElement('div');
+  selection.id = 'levelSelection';
+  selection.hidden = true;
+  canvas.after(selection);
+  selection.append($('levelGuides'));
+  for (const edge of ['nw','n','ne','e','se','s','sw','w']) {
+    const handle = document.createElement('span');
+    handle.dataset.edge = edge;
+    selection.append(handle);
+  }
+
+  // Match straighten.crop_box, including the inward rounding for locked ratios.
+  function pixelBox([width,height], angle, crop) {
     const a = Math.abs(angle)*Math.PI/180;
     const fill = Math.cos(a)+Math.max(width/height,height/width)*Math.sin(a);
-    const cw = Math.min(aw,w), ch = Math.min(ah,h);
-    crop.style.width = cw+'px';
-    crop.style.height = ch+'px';
-    img.style.width = w*fill+'px';
-    img.style.height = h*fill+'px';
-    img.style.transform = 'translate(-50%,-50%) translate('+panX+'px,'+panY+'px) rotate('+angle+'deg)';
-    const dims = Math.max(1,Math.floor(width/fill))+' × '+Math.max(1,Math.floor(height/fill));
-    $('levelApply').title = 'Trim edges to '+dims+' px at full resolution';
+    const sw = Math.max(1,Math.floor(width/fill)), sh = Math.max(1,Math.floor(height/fill));
+    if (!crop) return {x:0,y:0,w:sw,h:sh,sw,sh};
+    let w = clamp(Math.round(crop.w*sw),1,sw), h = clamp(Math.round(crop.h*sh),1,sh);
+    if (crop.ratio==='original') {
+      [w,h] = [clamp(Math.round(h*sw/sh),1,w),clamp(Math.round(w*sh/sw),1,h)];
+    } else if (crop.ratio!=='free') {
+      const [p,q] = crop.ratio.split(':').map(Number);
+      const step = Math.min(Math.floor(w/p),Math.floor(h/q));
+      w = p*step; h = q*step;
+    }
+    const x = clamp(Math.round((crop.x+crop.w/2)*sw-w/2),0,sw-w);
+    const y = clamp(Math.round((crop.y+crop.h/2)*sh-h/2),0,sh-h);
+    return {x,y,w,h,sw,sh};
   }
+
+  // Reproject existing local adjustments when the framing changes, including
+  // when only a copied crop is pasted onto an already-edited photo.
+  function remap(target, nextAngle, nextCrop, id) {
+    const warnings = [];
+    if (!target.subject_enabled && target.ir_x==null) return warnings;
+    const size = originalDimensions.get(id);
+    const bounds = (angle,crop) => size ? pixelBox(size,angle,crop) :
+      {sw:1,sh:1,x:0,y:0,w:1,h:1,...crop};
+    const old = bounds(target.angle,target.crop), next = bounds(nextAngle,nextCrop);
+    const a = (nextAngle-target.angle)*Math.PI/180;
+    const c = Math.cos(a), s = Math.sin(a);
+    function project(px,py) {
+      const u = old.x+px*old.w-old.sw/2, v = old.y+py*old.h-old.sh/2;
+      const x = (c*u-s*v+next.sw/2-next.x)/next.w;
+      const y = (s*u+c*v+next.sh/2-next.y)/next.h;
+      if (x>=0 && x<=1 && y>=0 && y<=1) return [x,y];
+    }
+    if (target.ir_x!=null) {
+      const dest = project(target.ir_x,target.ir_y);
+      if (!dest) warnings.push('IR sample cropped out. Using automatic balance.');
+      [target.ir_x,target.ir_y] = dest || [null,null];
+    }
+    if (target.subject_enabled) {
+      const dest = project(target.subject_x,target.subject_y);
+      if (dest) {
+        [target.subject_x,target.subject_y] = dest;
+        target.radius_x = clamp(target.radius_x*old.w/next.w,.03,1);
+        target.radius_y = clamp(target.radius_y*old.h/next.h,.03,1);
+      } else {
+        target.subject_enabled = false;
+        warnings.push('Subject center cropped out. Subject light turned off.');
+      }
+    }
+    return warnings;
+  }
+
+  let angle, zoom, panX, panY, drag, tool, session, url, space = false;
+  let source, crop, pixels, scale;
+  function layout() {
+    if (canvas.hidden || !box.open) return;
+    const aw = area.clientWidth, ah = area.clientHeight;
+    const {sw,sh,x,y,w,h} = pixels = pixelBox(source,angle,crop);
+    scale = Math.max(.0001,Math.min((aw-36)/sw,(ah-36)/sh)*zoom);
+    const mx = Math.max(0,(sw*scale-aw)/2), my = Math.max(0,(sh*scale-ah)/2);
+    panX = clamp(panX,-mx,mx);
+    panY = clamp(panY,-my,my);
+    const left = (aw-sw*scale)/2+panX, top = (ah-sh*scale)/2+panY;
+    Object.assign(canvas.style,{left:left+'px',top:top+'px',width:sw*scale+'px',height:sh*scale+'px'});
+    img.style.width = source[0]*scale+'px';
+    img.style.height = source[1]*scale+'px';
+    img.style.transform = 'translate(-50%,-50%) rotate('+angle+'deg)';
+    const sx = left+x*scale, sy = top+y*scale;
+    Object.assign(selection.style,{left:sx+'px',top:sy+'px',width:w*scale+'px',height:h*scale+'px'});
+    selection.classList.toggle('full',w===sw && h===sh);
+    // Keep the rotation guide centered on the visible portion when zoomed.
+    const mid = (start,extent,limit) => (Math.max(start,0)+Math.min(start+extent,limit))/2-start;
+    selection.style.setProperty('--mx',mid(sx,w*scale,aw)+'px');
+    selection.style.setProperty('--my',mid(sy,h*scale,ah)+'px');
+    readout.textContent = w && h ? w+' × '+h+' px · '+(w*h/1e6).toFixed(1)+' MP' : 'Crop too small';
+    $('levelApply').title = 'Full resolution · '+readout.textContent;
+    $('levelApply').disabled = !w || !h;
+    $('levelClear').disabled = !crop;
+    ratios.value = crop?.ratio || 'free';
+    swap.disabled = ratios.value==='1:1' || (w===h && ratios.value==='free');
+  }
+
+  function setBox(x,y,w,h,ratio=ratios.value) {
+    const {sw,sh} = pixels;
+    w = clamp(w,1,sw); h = clamp(h,1,sh);
+    crop = {x:clamp(x,0,sw-w)/sw, y:clamp(y,0,sh-h)/sh, w:w/sw, h:h/sh, ratio};
+    if (w===sw && h===sh && ratio==='free') crop = null;
+    layout();
+  }
+  function chooseRatio(next, reverseFree=false) {
+    setTool('crop');
+    const {sw,sh,x,y,w,h} = pixels;
+    if (next==='free' && !reverseFree) return setBox(x,y,w,h,next);
+    const aspect = next==='original' ? sw/sh : next==='free' ? h/w :
+      Number(next.split(':')[0])/Number(next.split(':')[1]);
+    // Keep framing size and center where possible. Ignore fractional rounding
+    // losses when switching between full-height/full-width ratios.
+    const factor = sw-w<16 || sh-h<16 ? 1 : Math.max(w/sw,h/sh);
+    const ch = Math.min(sh,sw/aspect)*factor, cw = ch*aspect;
+    setBox(x+(w-cw)/2,y+(h-ch)/2,cw,ch,next);
+  }
+  function reverseRatio() {
+    if (swap.disabled) return;
+    const ratio = ratios.value;
+    if (ratio.includes(':')) return chooseRatio(ratio.split(':').reverse().join(':'));
+    const {sw,sh,w,h} = pixels;
+    const inverse = ratioNames.find(r=>{
+      if (!r.includes(':')) return false;
+      const [p,q] = r.split(':').map(Number);
+      return Math.abs(h-w*p/q)<2;
+    });
+    if (inverse && (w===sw || h===sh)) chooseRatio(inverse);
+    else chooseRatio('free',true);
+  }
+  function clearCrop() { crop = null; layout(); }
+
   function change(v, typing=false) {
     if (!Number.isFinite(v)) return;
     angle = Math.round(clamp(v,-15,15)*100)/100;
@@ -40,6 +164,7 @@
     area.dataset.tool = space ? 'pan' : tool;
     for (const b of $('levelTools').children) b.setAttribute('aria-pressed',b.dataset.tool===tool);
     $('levelHint').textContent = {
+      crop:'Drag to draw, resize at the edges or drag inside to move. X swaps the ratio. Space pans.',
       rotate:'Drag left or right to rotate. Hold Shift for fine control or Space to pan. Edges trim automatically.',
       pan:'Drag to move around a magnified preview. Scroll to zoom.',
       line:'Drag along a tilted horizon to level it. The amber guide stays horizontal.'
@@ -60,24 +185,32 @@
     if (url) URL.revokeObjectURL(url);
     url = null;
     box.close();
-    if (apply && angle !== edit.angle) {
+    if (apply && (angle!==edit.angle || crop!==edit.crop)) {
+      const warnings = remap(edit,angle,crop,photo);
       edit.angle = angle;
-      $('straightenLabel').textContent = angle ? angle.toFixed(2)+'°' : 'Straighten';
+      edit.crop = crop;
+      $('straightenLabel').textContent = crop ? 'Cropped' : angle ? angle.toFixed(2)+'°' : 'Crop / level';
       $('resolution').textContent = '…';
+      cancelPicker();
       setView(overview,false);
+      if (warnings.length) notify(warnings.join(' '));
     }
   }
-  async function start() {
+  async function start(firstTool) {
     if (box.open || busy || frame.hidden || !photo) return;
     cancelPicker();
     const controller = session = new AbortController();
     zoom = 1;
     space = false;
     panX = panY = 0;
-    crop.hidden = line.hidden = $('levelApply').disabled = true;
+    crop = edit.crop;
+    readout.textContent = '';
+    canvas.hidden = selection.hidden = line.hidden = $('levelApply').disabled = true;
+    ratios.disabled = swap.disabled = $('levelClear').disabled = true;
+    ratios.value = crop?.ratio || 'free';
     $('levelState').textContent = 'Preparing alignment preview…';
     $('levelState').hidden = false;
-    setTool('rotate');
+    setTool(firstTool);
     change(edit.angle);
     magnify(1);
     box.showModal();
@@ -86,39 +219,82 @@
       const res = await request('browse-inspect',{id:photo,width:3200,height:3200},null,controller.signal);
       const blob = await res.blob();
       if (controller !== session) return;
-      [width,height] = res.headers.get('X-Size').split(' x ').map(Number);
+      source = res.headers.get('X-Size').split(' x ').map(Number);
       img.src = url = URL.createObjectURL(blob);
       await img.decode();
       if (controller !== session) return;
       $('levelState').hidden = true;
-      crop.hidden = $('levelApply').disabled = false;
+      canvas.hidden = selection.hidden = ratios.disabled = false;
       layout();
     } catch (err) {
       if (controller === session) $('levelState').textContent = err.message;
     }
   }
-  for (const b of $('levelTools').children) b.onclick = () => setTool(b.dataset.tool);
-  for (const b of $('levelZoom').children) b.onclick = () => magnify(Number(b.dataset.zoom));
+  for (const b of $('levelTools').children) b.onclick = () => { setTool(b.dataset.tool); area.focus(); };
+  for (const b of $('levelZoom').children) b.onclick = () => { magnify(Number(b.dataset.zoom)); area.focus(); };
+  ratios.onchange = () => { chooseRatio(ratios.value); area.focus(); };
+  swap.onclick = () => { reverseRatio(); area.focus(); };
+  $('levelClear').onclick = () => { clearCrop(); area.focus(); };
   $('levelGrid').onchange = e => $('levelGuides').classList.toggle('grid',e.target.checked);
   $('levelMinus').onclick = () => change(angle-.01);
   $('levelPlus').onclick = () => change(angle+.01);
-  $('levelReset').onclick = () => { change(0); magnify(1); };
+  $('levelReset').onclick = () => { crop = null; change(0); magnify(1); };
   $('levelCancel').onclick = () => finish(false);
   $('levelApply').onclick = () => finish(true);
-  $('straighten').onclick = start;
+  $('straighten').onclick = () => start('crop');
   slider.oninput = () => change(slider.valueAsNumber);
   field.oninput = () => change(field.valueAsNumber,true);
   field.onblur = () => change(angle);
   area.onwheel = e => {
     e.preventDefault();
+    if (drag) return;
     const rect = area.getBoundingClientRect();
     magnify(clamp(zoom*(e.deltaY > 0 ? .5 : 2),1,8),e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2);
   };
+
+  // Resize from the opposite edge or corner. With a lock, an edge drag also
+  // adjusts the perpendicular dimension symmetrically about its midpoint.
+  function resizeCrop(dx,dy) {
+    const {rect,mode,edge,startX,startY} = drag;
+    const {sw,sh,x,y,w,h} = rect;
+    if (mode==='move') return setBox(x+dx,y+dy,w,h);
+    const draw = mode==='draw';
+    const sx = draw ? Math.sign(dx)||1 : edge.includes('e') ? 1 : edge.includes('w') ? -1 : 0;
+    const sy = draw ? Math.sign(dy)||1 : edge.includes('s') ? 1 : edge.includes('n') ? -1 : 0;
+    const ax = draw ? startX : x+w*(1-sx)/2, ay = draw ? startY : y+h*(1-sy)/2;
+    const maxW = sx>0 ? sw-ax : sx<0 ? ax : 2*Math.min(ax,sw-ax);
+    const maxH = sy>0 ? sh-ay : sy<0 ? ay : 2*Math.min(ay,sh-ay);
+    let rw = (draw?0:w)+sx*dx, rh = (draw?0:h)+sy*dy;
+    if (ratios.value==='free') {
+      rw = clamp(rw,1,maxW); rh = clamp(rh,1,maxH);
+    } else {
+      const [p,q] = ratios.value==='original' ? [sw,sh] : ratios.value.split(':').map(Number);
+      const factor = !sx ? rh/q : !sy ? rw/p : (rw*p+rh*q)/(p*p+q*q);
+      const step = clamp(factor,ratios.value==='original' ? 1/Math.min(p,q) : 1,
+                         Math.min(maxW/p,maxH/q));
+      rw = step*p; rh = step*q;
+      if (ratios.value!=='original') {
+        if (step<1) return;
+        rw = Math.floor(step)*p; rh = Math.floor(step)*q;
+      }
+    }
+    setBox(ax-rw*(1-sx)/2,ay-rh*(1-sy)/2,rw,rh);
+  }
   area.onpointerdown = e => {
-    if (crop.hidden || e.button>1) return;
+    if (canvas.hidden || e.button>1 || drag) return;
     area.focus();
     area.setPointerCapture(e.pointerId);
-    const mode = e.button===1 || space ? 'pan' : tool;
+    let mode = e.button===1 || space ? 'pan' : tool;
+    if (mode==='crop') {
+      const rect = canvas.getBoundingClientRect();
+      const edge = e.target.dataset.edge;
+      const full = pixels.w===pixels.sw && pixels.h===pixels.sh;
+      mode = edge ? 'resize' : full || e.altKey || !selection.contains(e.target) ? 'draw' : 'move';
+      drag = {mode,x:e.clientX,y:e.clientY,edge,rect:pixels,scale,
+              startX:clamp((e.clientX-rect.left)/scale,0,pixels.sw),
+              startY:clamp((e.clientY-rect.top)/scale,0,pixels.sh)};
+      return;
+    }
     drag = {mode,x:e.clientX,y:e.clientY,angle,panX,panY};
     if (mode==='line') {
       const rect = area.getBoundingClientRect();
@@ -131,7 +307,9 @@
   area.onpointermove = e => {
     if (!drag) return;
     const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
-    if (drag.mode==='pan') {
+    if (drag.scale) {
+      if (drag.mode!=='draw' || Math.hypot(dx,dy)>3) resizeCrop(dx/drag.scale,dy/drag.scale);
+    } else if (drag.mode==='pan') {
       panX = drag.panX+dx; panY = drag.panY+dy;
       layout();
     } else if (drag.mode==='line') {
@@ -155,22 +333,40 @@
   box.oncancel = e => { e.preventDefault(); finish(false); };
   box.onkeydown = e => {
     e.stopPropagation();
+    if (e.target===ratios || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key==='Enter' && !e.target.matches('button')) {
       e.preventDefault();
       if (!$('levelApply').disabled) finish(true);
       return;
     }
-    if (e.target === field || e.target === slider || e.target === $('levelGrid')) return;
-    if (e.key===' ') { e.preventDefault(); space=true; area.dataset.tool='pan'; }
-    if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
+    if (e.target===field || e.target===slider || e.target===$('levelGrid')) return;
+    if (e.key===' ' && !e.target.matches('button')) {
+      e.preventDefault(); space=true; area.dataset.tool='pan';
+    }
+    if (tool==='crop' && !canvas.hidden && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const {x,y,w,h} = pixels;
+      const dx = (e.key==='ArrowRight')-(e.key==='ArrowLeft');
+      const dy = (e.key==='ArrowDown')-(e.key==='ArrowUp');
+      setBox(x+dx*step,y+dy*step,w,h);
+    } else if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
       e.preventDefault();
       change(angle+(e.key==='ArrowRight' ? 1 : -1)*(e.shiftKey ? .1 : .01));
     }
-    if (e.key.toLowerCase()==='g' && !e.repeat) $('levelGrid').click();
+    if (e.repeat) return;
+    const key = e.key.toLowerCase();
+    if (key==='g') $('levelGrid').click();
+    if (key==='x') reverseRatio();
+    if (key==='c') setTool('crop');
+    if (key==='r') setTool('rotate');
   };
   box.onkeyup = e => { if (e.key===' ') { space=false; area.dataset.tool=tool; } };
   document.addEventListener('keydown', e => {
-    if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.matches('input,select')
-        && e.key.toLowerCase()==='r' && !document.querySelector('dialog[open]')) start();
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select')
+        || document.querySelector('dialog[open]')) return;
+    const key = e.key.toLowerCase();
+    if (key==='c' || key==='r') start(key==='c' ? 'crop' : 'rotate');
   });
+  return remap;
 })();

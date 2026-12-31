@@ -16,7 +16,9 @@ import tifffile
 from portra import CLOUD_RATIOS, FILM_WIDTH_UM, render
 from scan_grain import apply_scan_grain
 from infrared import IRCalibration
-from corrections import BRADFORD, LUMA, WhiteBalance, correct_detail, noise_profile, saturate, vibrance
+from gradation import grade_tones
+from corrections import (BRADFORD, LUMA, WhiteBalance, contrast, correct_detail,
+                         detail_radii, detail_signal, noise_profile, saturate, vibrance)
 from stocks import STOCKS, PORTRA
 
 FORMATS = {'.raf', '.png', '.jpg', '.jpeg', '.tiff', '.tif'}
@@ -290,12 +292,24 @@ class Frame:
         denoise = self.is_raw if settings.denoise is None else settings.denoise
         sharpen = self.is_raw if settings.sharpen is None else settings.sharpen
         ratio = max(size) / max(self.pixels.shape[:2])
+        spatial = settings.texture or settings.clarity or settings.microcontrast
+        if (denoise or sharpen or settings.microcontrast) and self.noise is None:
+            self.noise = noise_profile(self.pixels, self.scale, self.iso)
+        noise = self.noise[0] * ratio**.8 if settings.microcontrast else 0.
+        source_pad = pad
+        if spatial:
+            radii = detail_radii(max(size))
+            exposure = 2. ** (settings.exposure + (self.meter if settings.auto else 0.))
+            # A prefilter and two windows for each guided filter. Film
+            # and detail read the same clean source, so their supports overlap.
+            source_pad = max(pad, 2 + 2 * (radii[1] if settings.clarity else radii[0]))
+            if settings.microcontrast:
+                source_pad = max(source_pad, (radii[0] + 1) + 4 * radii[0])
         if denoise or sharpen:
-            if self.noise is None:
-                self.noise = noise_profile(self.pixels, self.scale, self.iso)
             pad += 5  # 2 px local statistics followed by a 3 px blur
-        left = max(0, x0 - pad)
-        right = min(width, x0 + w + pad)
+            source_pad += 5
+        left = max(0, x0 - source_pad)
+        right = min(width, x0 + w + source_pad)
         if self.ir:
             # Match vectorized row boundaries in the full and cropped renders.
             # Tiny rounding changes can otherwise flip a grain count at an edge.
@@ -306,7 +320,7 @@ class Frame:
 
         def draw_band(y):
             end = min(y + rows, y0+h)
-            top, bottom = max(0, y-pad), min(height, end+pad)
+            top, bottom = max(0, y-source_pad), min(height, end+source_pad)
             band = pixels[top:bottom, left:right].astype('f', order='C')
             band *= self.scale / 65535
             if self.ir:
@@ -315,6 +329,15 @@ class Frame:
                 correct_detail(band, self.noise, ratio, denoise, sharpen)
             if wb is not None and not self.ir:
                 band = band @ wb.T
+            signal = None
+            if spatial:
+                field = detail_signal(band, radii, exposure, settings.texture, settings.clarity,
+                                      settings.microcontrast, noise)
+                signal = field[y-top:end-top, x0-left:x0-left+w]
+                # Avoid developing extra rows of emulsion for the wider filter.
+                film_top = max(0, y-pad)
+                band = band[film_top-top:end+pad-top]
+                top = film_top
             scan = render(band, settings, self.meter, pitch, (left, top), self.seed, before, size,
                           xe1_ir=self.ir is not None and self.ir.xe1, lighting=lighting,
                           preview_proxy=bool(limit))
@@ -323,6 +346,9 @@ class Frame:
                 visible = visible @ wb.T
             if camera_look is not None and not before:
                 visible = camera_look.apply(visible)
+            if settings.gradation:
+                visible = grade_tones(visible, settings.gradation)
+            visible = contrast(visible, settings.contrast, signal)
             if settings.vibrance and settings.saturation > -100:
                 visible = vibrance(visible, settings.vibrance)
             visible = saturate(visible, settings.saturation)
@@ -393,6 +419,10 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
             description += f' / color crossover {color.crossover:g}%'
         if color.vibrance and color.saturation > -100:
             description += f' / vibrance {color.vibrance:+g}%'
+        for control in ('contrast', 'texture', 'clarity', 'microcontrast', 'gradation'):
+            value = getattr(color, control)
+            if value:
+                description += f' / {control} {value:+g}'
     if scan is not None:
         slug += f'-Scan{scan.scan_amount}'
         description += (f' / scan grain {scan.scan_amount}% size {scan.scan_size}%'

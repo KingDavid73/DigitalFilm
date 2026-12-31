@@ -25,6 +25,7 @@ from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
 from local_light import LocalLight
+from straighten import crop_box, crop_size, parse_crop, rotate
 from portra import Adjustments, FILM_WIDTH_UM
 from stocks import STOCKS
 
@@ -191,6 +192,29 @@ class Library:
         self.current = key
         self.start_browsing = False
 
+    def add_targets(self, ids):
+        """Register selected browser entries without changing the reference or decoding RAWs."""
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= 200
+                or any(not isinstance(key, str) for key in ids)):
+            raise ValueError('Select 1 to 200 photos at a time.')
+        files, skipped = [], []
+        for key in dict.fromkeys(ids):
+            try:
+                path = self.browse_path(key)
+            except (ValueError, OSError):
+                skipped.append(key)
+                continue
+            if key not in self.items:
+                self.items[key] = path
+                self.ir_defaults[key] = xe1_default(path)
+            files.append(self.describe(key))
+        return dict(files=files, skipped=skipped)
+
+    def describe(self, key):
+        path = self.items[key]
+        return dict(id=key, name=path.name, raw=path.suffix.lower() == '.raf',
+                    irDefault=self.ir_defaults[key])
+
     def inspect(self, data):
         # Use the same oriented sensor pixels as the editor. Bypass the film,
         # all per-photo edits and any export resize, even after an edit.
@@ -231,10 +255,8 @@ class Library:
         return first
 
     def state(self, initial=False):
-        result = dict(version=VERSION, files=[dict(id=k, name=p.name, raw=p.suffix.lower() == '.raf',
-                                irDefault=self.ir_defaults[k])
-                           for k, p in self.items.items()],
-                    current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
+        result = dict(version=VERSION, files=[self.describe(k) for k in self.items],
+                      current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
         if initial:
             result.update(browser=self.browser(), presets=PRESETS, startBrowsing=self.start_browsing,
                           browseError=self.browse_error)
@@ -255,17 +277,17 @@ class Library:
             self.loaded = stamp
         return self.frame
 
-    def straighten(self, frame, angle):
-        if not angle:
+    def straighten(self, frame, angle, crop=None):
+        if not angle and crop is None:
             return frame
-        from straighten import rotate
-        if self.rotated is None or self.rotated[0] != angle:
+        geometry = (angle, crop)
+        if self.rotated is None or self.rotated[0] != geometry:
             self.rotated = None
             # Reuse the original metering and grain seed. Never rotate an
             # earlier result, and never share its resize buffers.
-            oriented = replace(frame, pixels=rotate(frame.pixels, angle),
+            oriented = replace(frame, pixels=rotate(frame.pixels, angle, crop),
                                cache=None, previews={}, noise=None)
-            self.rotated = (angle, oriented)
+            self.rotated = (geometry, oriented)
         return self.rotated[1]
 
     def process(self, data, export):
@@ -273,6 +295,7 @@ class Library:
         if base not in ('clean', 'camera', 'film'):
             raise ValueError('Choose a starting look.')
         angle = number(data, 'angle', 0, -15, 15)
+        crop = parse_crop(data.get('crop'))
         lighting = LocalLight.from_data(data)
         preset = data.get('preset', '')
         if not isinstance(preset, str) or (preset and preset not in PRESETS):
@@ -318,6 +341,11 @@ class Library:
             ir_point=((number(data,'ir_x',None,0,1), number(data,'ir_y',None,0,1))
                       if spot else None),
             exposure=number(data, 'exposure', 0, -4, 4),
+            contrast=number(data, 'contrast', 0, -100, 100, True),
+            texture=number(data, 'texture', 0, -100, 100, True),
+            clarity=number(data, 'clarity', 0, -100, 100, True),
+            gradation=number(data, 'gradation', 0, -100, 100, True),
+            microcontrast=number(data, 'microcontrast', 0, -100, 100, True),
             shadows=number(data, 'shadows', 0, -2, 2),
             highlights=number(data, 'highlights', 0, -2, 2),
             temperature=(None if data.get('temperature') is None
@@ -354,7 +382,10 @@ class Library:
                     self.camera_look = fit_camera(path, clean)
                 look = self.camera_look
         original = size_for(frame.pixels.shape, 0)
-        frame = self.straighten(frame, angle)
+        if crop is not None and lighting and lighting.vignette:
+            lighting = replace(lighting, lens_frame=(*crop_size(*original, angle),
+                                                       *crop_box(*original, angle, crop)))
+        frame = self.straighten(frame, angle, crop)
         target = plan(preset, *size_for(frame.pixels.shape, 0)) if preset else None
         if target:
             edge = target.edge
@@ -436,7 +467,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.allowed() and self.path == self.server.prefix:
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
-                'browser.css', 'browser.js', 'straighten.css', 'straighten.js', 'subject.js', 'subject.css'):
+                'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
+                'straighten.css', 'straighten.js', 'subject.js', 'subject.css'):
             asset = ROOT / self.path[len(self.server.prefix):]
             self.send(asset.read_bytes(), 'text/css' if asset.suffix == '.css' else 'text/javascript')
         elif self.allowed() and self.path == self.server.prefix + 'state':
@@ -509,6 +541,8 @@ class Handler(BaseHTTPRequestHandler):
         elif action == 'browse-inspect':
             image, headers = photos.inspect(data)
             self.send(image, 'image/jpeg', headers)
+        elif action == 'browse-add':
+            self.send(photos.add_targets(data.get('ids')))
         elif action == 'browse-edit':
             photos.edit_browsed(data.get('id'))
             self.send(photos.state())

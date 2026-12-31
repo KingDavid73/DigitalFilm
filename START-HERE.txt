@@ -11,7 +11,18 @@ is needed for the desktop app. See README.md for export locations.
     Camera in the editor estimates the look of the embedded preview.
     Film and 590 nm IR open the film controls.
 
-    R opens Straighten. Hold Shift for fine rotation or Space to pan.
+    Use Copy and Paste (Ctrl+C and Ctrl+V) between photos. Apply to…
+    lets you choose settings and send them to Picks, Open photos or
+    Folder. Quick paste preserves crop, angle, vignette and subject light.
+    Use Export set… to save the last group. Edits last for this session.
+
+    Contrast is under Exposure in Light. Use Texture for finer detail
+    and Clarity for larger shapes. Open Lens rendering for Gradation,
+    Microcontrast and the Summicron and Planar starting points.
+
+    C opens Crop / level. Drag to draw or move the frame, resize at its
+    edges and press X to swap orientation. Enter applies the crop.
+    R opens rotation. Hold Shift for fine rotation or Space to pan.
     G toggles the grid. Draw horizon levels a tilted edge.
     In Light, Vignette lifts or darkens corners. Subject light adds a
     soft oval with separate exposure for the subject and background.

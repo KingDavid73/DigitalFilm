@@ -229,7 +229,7 @@ def self_test(app):
     import tifffile
     from PIL import Image
     assets = ['index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
-              'subject.js', 'subject.css', 'camera_look.py', 'straighten.py']
+              'subject.js', 'subject.css', 'transfer.js', 'export_set.js', 'transfer.css', 'camera_look.py', 'straighten.py']
     if not rawpy.libraw_version or not all((app.ROOT / name).is_file() for name in assets):
         raise RuntimeError('Missing LibRaw or editor interface.')
     with tempfile.TemporaryDirectory(prefix='DigitalFilm-Test-') as tmp:
@@ -241,12 +241,15 @@ def self_test(app):
                                      'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True,
                                      'vibrance': 25, 'crossover': 100, 'development': 'push',
                                      'vignette': .5, 'subject_enabled': True, 'subject_ev': .25,
+                                     'contrast': 15, 'texture': 10, 'clarity': -8,
+                                     'gradation': 32, 'microcontrast': 24,
+                                     'crop': dict(x=.125, y=0., w=.75, h=1., ratio='3:4'),
                                      'spectral': True}, True)
             dest = Path(result['path'])
             if '-35mm-Interlayer-ThreeSpeed-EI800-Push1-D65-Cross100' not in dest.name:
                 raise RuntimeError('Missing development settings on export.')
             with Image.open(dest) as image:
-                if image.size != (256, 256) or not image.info.get('icc_profile'):
+                if image.size != (192, 256) or not image.info.get('icc_profile'):
                     raise RuntimeError('Invalid export dimensions or missing color profile.')
                 image.load()
             if fmt == 'tiff' and tifffile.imread(dest).dtype.name != 'uint16':

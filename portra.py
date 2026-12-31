@@ -62,6 +62,11 @@ class Adjustments:
     crossover: float = 0.
     development: str = "normal"
     spectral: bool = False
+    contrast: float = 0.
+    texture: float = 0.
+    clarity: float = 0.
+    microcontrast: float = 0.
+    gradation: float = 0.
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':

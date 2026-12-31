@@ -1,5 +1,5 @@
-// Folder navigation is independent of editor selection. Only Edit photo
-// adds an entry to the editor, which keeps that frame's adjustments.
+// Folder navigation is independent of editor selection. Edit photo and
+// Apply to… register the selected entries with the editor.
 const photoBrowser = (() => {
   const dialog = $('browseDialog'), stage = $('browseStage'), image = $('browsePhoto');
   const strip = $('browseStrip'), track = $('browseTrack');
@@ -394,7 +394,7 @@ const photoBrowser = (() => {
     }
   });
   document.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || busy || comparison.open || $('levelDialog')?.open) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || busy || document.querySelector('dialog[open]:not(#browseDialog)')) return;
     const key = e.key.toLowerCase();
     if (!dialog.open) {
       if (key === 'b' && !e.repeat && !e.target.matches('input, select') && available().length) open();
@@ -412,5 +412,10 @@ const photoBrowser = (() => {
     e.preventDefault();
     if (!e.repeat || key.startsWith('arrow')) actions[key]();
   });
-  return {update};
+  return {
+    update,
+    opened: () => opened.slice(),
+    picked: () => available().filter(f => picks.has(f.id)),
+    folderFiles: () => folder?.files || []
+  };
 })();

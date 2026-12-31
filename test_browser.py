@@ -103,6 +103,41 @@ class BrowserTests(unittest.TestCase):
             self.assertEqual(photos.items, {})
             self.assertIsNone(photos.frame)
 
+    def test_browse_add_registers_targets_without_changing_the_reference(self):
+        raw = b'FUJIFILMCCD-RAW'.ljust(28, b' ') + b'X-E1'.ljust(20, b'\0')
+        (self.album / 'Frame 3.RAF').write_bytes(raw)
+        stale = self.album / 'Frame 4.jpg'
+        stale.touch()
+        with self.session(self.album) as photos:
+            source, infrared, missing = [f['id'] for f in self.post('browse-folder')['files']]
+            self.post('browse-edit', dict(id=source))
+            self.post('preview', dict(id=source, edge=320))
+            frame = photos.frame
+            stale.unlink()
+            ids = [infrared, missing, infrared, source, missing, str(self.path)]
+            with patch.object(Frame, 'open', side_effect=AssertionError('Unexpected decode')):
+                result = self.post('browse-add', dict(ids=ids))
+                self.assertEqual(self.post('browse-add', dict(ids=ids)), result)
+            self.assertEqual(result['files'], [
+                dict(id=infrared, name='Frame 3.RAF', raw=True, irDefault=True),
+                dict(id=source, name=self.path.name, raw=False, irDefault=False)])
+            self.assertEqual(result['skipped'], [missing, str(self.path)])
+            self.assertEqual(list(photos.items), [source, infrared])
+            self.assertEqual(photos.current, source)
+            self.assertIs(photos.frame, frame)
+            self.assertEqual(self.post('select', dict(id=infrared))['current'], infrared)
+
+    def test_browse_add_validates_the_entire_batch_before_registration(self):
+        with self.session(self.album) as photos, patch('app.print', create=True):
+            key = self.post('browse-folder')['files'][0]['id']
+            for invalid in (None, key, [], [key, {}], [key] * 201):
+                self.assertIn('error', self.post('browse-add', dict(ids=invalid), status=400))
+            self.assertEqual(photos.items, {})
+            result = self.post('browse-add', dict(ids=[key] * 200))
+            self.assertEqual([f['id'] for f in result['files']], [key])
+            self.assertEqual(result['skipped'], [])
+            self.assertIsNone(photos.current)
+
     def test_preview_inspect_edit_and_export(self):
         before = self.path.read_bytes()
         with self.session(self.album) as photos:

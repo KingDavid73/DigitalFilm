@@ -1,5 +1,17 @@
 # Digital Film · RAW editor
 
+## Tonal and spatial controls in 0.5.0
+
+**Gradation** operates on square-root luminance after the film or camera response, before global contrast and color adjustments. Two smooth segments meet at 18% linear gray. Each segment maps a fractional lightness t to t − k sin(2πt)/(2π), where k is 0.0045 times the signed slider value. The minimum slope on a neutral ramp is 0.55. Increasing the slider allocates more separation around the middle of each segment, at the expense of separation at the ends. The same gain applies to all channels, with a taper near gamut limits. A curve can make captured differences easier to see. It cannot restore clipped values or add captured dynamic range.
+
+**Contrast** uses a separate cubic adjustment of square-root luminance with the same gray pivot. Texture, clarity and microcontrast measure variations on the source before grain synthesis. A guided filter separates fine detail from broad local contrast. Microcontrast measures an intermediate scale after smoothing, attenuating the response both near the measured noise floor and at strong edges. The detail signal adjusts developed lightness before the contrast curve. The independent scan grain follows the tone and color controls. Filter radii follow render size. Preview downsampling removes some spatial frequencies, so check a native 100% view for fine detail.
+
+**Lens references.** The [Summicron-R 50 mm f/2 examples](https://dearsusans.wordpress.com/2014/01/02/191-leica-summicron-r-502-the-perfect-50-for-the-sony-a7r/) and [Planar 50 mm f/1.4 C/Y aperture series](https://www.flickr.com/photos/96189377%40N08/albums/72157659736095202) inform two interpretations. The Planar starting point draws on stopped-down detail. The slider values are subjective. Different subjects, lighting and processing prevent measuring a lens transfer function from these photographs. The controls leave focus, bokeh, field curvature and aberrations as captured.
+
+**Framing.** Save a normalized rectangle relative to the full straightened canvas. A fixed aspect ratio resolves to an integer multiple of its two terms within that rectangle. With zero rotation the crop is a direct slice. With rotation the renderer samples only the crop in the same transform used for leveling. Keep the original metering and anchor vignette correction to the uncropped canvas. Reproject subject centers and IR samples after framing changes. Export sizes and sharing margins apply to the result.
+
+**Multiple photos.** Store an in-memory snapshot of editor settings. Validate browser IDs against the active folder and opened photos, then register the requested files without decoding whole RAFs. Resolve per-image defaults at render time. A single undo record tracks which recipients are unchanged since the transfer. Set export uses the regular single-photo export one photo at a time, so it can stop between photos. Files already written cannot be undone by reversing a paste.
+
 ## Browsing and editing in 0.4.0
 
 ### Browser and camera color

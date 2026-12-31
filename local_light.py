@@ -15,6 +15,8 @@ class LocalLight:
     feather: float
     subject_ev: float
     background_ev: float
+    # Safe canvas dimensions and the selected crop in its native pixels.
+    lens_frame: tuple[int, int, int, int, int, int] | None = None
 
     @classmethod
     def from_data(cls, data):
@@ -80,8 +82,15 @@ class LocalLight:
         if self.vignette:
             # Approximate cos⁴ light falloff using distance from the optical
             # center. Calibrate the reciprocal gain at the four corner pixels.
-            corner = max((width - 1)**2 + (height - 1)**2, 1) / 4.
-            gain = (x - width/2)**2 + (y - height/2)**2
+            # Cropping off-center must not move the optical center. Only
+            # the lens correction uses the original canvas coordinates.
+            if self.lens_frame:
+                lw, lh, left, top, cw, ch = self.lens_frame
+                lx, ly = x * (cw / width) + left, y * (ch / height) + top
+            else:
+                lw, lh, lx, ly = width, height, x, y
+            corner = max((lw - 1)**2 + (lh - 1)**2, 1) / 4.
+            gain = (lx - lw/2)**2 + (ly - lh/2)**2
             gain *= (2. ** (abs(self.vignette) / 2) - 1.) / corner
             gain += 1.
             gain *= gain
