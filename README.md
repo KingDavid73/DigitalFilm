@@ -1,22 +1,36 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.11.0/Digital-Film-Setup-0.11.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.11.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.12.0/Digital-Film-Setup-0.12.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.12.0)
 
-A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
+A local RAW editor for Windows x64. Open a Fujifilm RAF, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.11.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.12.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
 
+## What's new in 0.12.0
+
+### Direct a first draft with ChatGPT (preview)
+
+Open a photo and choose **ChatGPT → Continue with ChatGPT**. Authorize use of an eligible ChatGPT plan or credits in the browser. This route works inside the editor without a separate Codex client or API key. [Read the setup and privacy guide](CODEX.md).
+
+1. Describe the feeling you want and what should stay the same. Try “The quiet before a summer storm. Let the yellow nose catch the last sunlight. Keep the blue wings believable and stay in Clean RAW.” You can add up to four references and say what to borrow from each.
+2. Choose **Develop draft**. ChatGPT can request local renders, inspect the results, and revise editable settings, masks, Studio lighting and Dodge & Burn layers. Check **Chat** for questions and **Review** for drafts.
+3. Select a draft, add feedback and choose **Refine draft**. Compare it with the current edit, an earlier version or a reference. Use **Detail** and **6× diff** to check small changes.
+4. Choose **Apply to virtual copy** to keep both versions, or **Apply** to update the current one. Only you can apply or export.
+5. To revisit an unfinished direction, choose **Pin draft** and enable **Include edit briefs and pinned drafts** in Sessions. One proposal per photo can be restored while its starting edit remains unchanged.
+
+Each request shares rendered previews, selected reference previews, notes, recent conversation and settings with OpenAI. Original files stay on your computer. Plan availability varies. Normal editing works offline. The **External Codex** option and manual **Recipe…** workflow are still available.
+
 ## What's new in 0.11.0
 
 ### Edit with Codex
 
-Open a photo and choose **Codex → Set up** to connect your local Codex client once. Digital Film includes the MCP server. The model runs through your own Codex account. [See setup, examples and troubleshooting](CODEX.md).
+Open a photo and choose **ChatGPT → External Codex → Set up** to connect your local Codex client once. Digital Film includes the MCP server. The model runs through your own Codex account. [See setup, examples and troubleshooting](CODEX.md).
 
 1. Describe the look, what should stay unchanged and where the viewer should look. Add up to four reference photos. Give each a role such as **Lighting** or **Color** and explain what to borrow.
 2. Choose **Share this photo**, then **Copy prompt** and send it to your local Codex chat. The model can see the actual rendered previews, read the available controls, and try editable film settings, grading, masks, Studio and named Dodge & Burn layers.

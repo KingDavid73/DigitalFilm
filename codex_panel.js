@@ -7,10 +7,15 @@
   panel.setAttribute('aria-labelledby','cxTitle');
   panel.innerHTML=`
     <div id="cxHead" class="row">
-      <h2 id="cxTitle">Edit with Codex</h2>
-      <span id="cxStatus" role="status">Private</span>
+      <h2 id="cxTitle">Edit with ChatGPT</h2>
+      <span id="cxStatus" role="status">Signed out</span>
+      <button id="cxSignOut" class="plain" hidden>Sign out</button>
       <button id="cxStop" hidden>Stop sharing</button>
-      <button id="cxSetup" aria-pressed="false" aria-controls="cxSetupPane">Set up</button>
+      <div id="cxClient" class="segment" role="group" aria-label="Edit here or use an external client">
+        <button id="cxNative" aria-pressed="true">ChatGPT</button>
+        <button id="cxExternal" aria-pressed="false" title="Connect another local Codex client">External Codex</button>
+      </div>
+      <button id="cxSetup" aria-pressed="false" aria-controls="cxSetupPane" hidden>Set up</button>
       <button id="cxClose" title="Stop sharing and return to the editor (Esc)">Close</button>
     </div>
     <div id="cxBody">
@@ -33,15 +38,22 @@
           <div id="cxStrip" role="group" aria-label="Preview history"></div>
         </div>
       </div>
-      <div id="cxSide">
-        <div id="cxNav" class="segment" role="group" aria-label="Codex panel">
+      <div id="cxRail">
+       <div id="cxSide">
+        <div id="cxNav" class="segment" role="group" aria-label="Edit and review">
           <button id="cxBriefTab" aria-controls="cxBriefPane">Brief</button>
           <button id="cxReviewTab" aria-controls="cxReviewPane">Review</button>
+          <button id="cxHistoryTab" aria-controls="cxHistoryPane">Chat</button>
         </div>
         <div id="cxBriefPane">
           <fieldset id="cxFields">
-            <label for="cxIntent">What are you going for?</label>
-            <textarea rows="3" maxlength="1500" id="cxIntent" placeholder="Lead the eye along the sunlit ridge. Keep the foreground cool and the mood quiet."></textarea>
+            <label for="cxIntent">How should the photo feel?</label>
+            <textarea rows="3" maxlength="1500" id="cxIntent" placeholder="Where should your eye go first? Describe the light, colors or mood you have in mind."></textarea>
+            <div id="cxIdeas" role="group" aria-label="Start with an idea">
+              <button type="button">Soft portrait</button>
+              <button type="button">Evening glow</button>
+              <button type="button">More depth</button>
+            </div>
             <label for="cxProtect">What should stay the same? <span class="muted">Optional</span></label>
             <textarea rows="2" maxlength="600" id="cxProtect" placeholder="Snow detail, natural greens and the existing grain"></textarea>
           </fieldset>
@@ -54,18 +66,26 @@
           <div id="cxRefs"></div>
         </div>
         <div id="cxReviewPane" hidden>
-          <h3 id="cxReviewTitle"></h3>
+          <div class="row spread">
+            <h3 id="cxReviewTitle"></h3>
+            <button id="cxPin" aria-pressed="false" title="Pin one draft per photo. In Sessions, select “Include edit briefs and pinned drafts” to save it.">Pin draft</button>
+          </div>
           <p id="cxReason"></p>
           <p id="cxSummary"></p>
           <details id="cxChanges">
             <summary>Proposed adjustments</summary>
             <dl id="cxValues"></dl>
           </details>
-          <label for="cxFeedback">Refinement notes</label>
-          <textarea rows="3" maxlength="800" id="cxFeedback" placeholder="Keep that light, but soften the edge of the burn and reduce the blue in the sky."></textarea>
-          <p class="muted">Notes don’t start a new pass. Ask Codex to read them and refine this version. The latest 12 drafts are kept.</p>
         </div>
-        <div id="cxConnect">
+        <div id="cxHistoryPane" hidden>
+          <div id="cxMessages" aria-label="Conversation about this photo"></div>
+        </div>
+        <div id="cxReply" hidden>
+          <label for="cxFeedback">What would you change?</label>
+          <textarea rows="3" maxlength="800" id="cxFeedback" placeholder="Keep that light, but give the foreground less attention."></textarea>
+          <p id="cxExternalHint" class="muted">Notes don’t start a new pass. Ask Codex to read them and refine this version.</p>
+        </div>
+        <div id="cxConnect" hidden>
           <div id="cxPrivacy">
             <p>Share this photo’s previews, edit settings, brief and references with a local MCP client. Codex may send them to its model.</p>
             <p class="muted">The original file stays on this computer. Only you can apply edits. Closing stops sharing.</p>
@@ -94,6 +114,37 @@
           <p class="muted">A separate cloud chat cannot see this computer directly. Use Recipe… in the editor to exchange settings manually.</p>
           <button id="cxBack">Back to editing</button>
         </div>
+       </div>
+       <div id="cxActions">
+         <div id="cxError" role="alert" hidden></div>
+         <div id="cxLogin">
+           <p id="cxPlanInfo">Use your ChatGPT plan or credits for editing. Signing in keeps the photo private until you request a draft.</p>
+           <div class="row" id="cxAccountRow" hidden>
+             <select id="cxAccounts" aria-label="Choose a ChatGPT account"></select>
+             <button class="plain" id="cxForget" title="Remove this saved account from this computer">Forget</button>
+           </div>
+           <button id="cxSignIn" data-oai-siwc-button>Continue with ChatGPT</button>
+         </div>
+         <div id="cxLoggingIn" hidden>
+           <p role="status">Finish signing in and allowing plan use in your browser.</p>
+           <button id="cxCancelLogin">Cancel sign-in</button>
+         </div>
+         <div id="cxSend" hidden>
+           <div class="row spread" id="cxPlan">
+             <span>Using ChatGPT plan</span>
+             <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage</a>
+           </div>
+           <div class="row" id="cxModelRow" hidden>
+             <label for="cxModels">Model</label>
+             <select id="cxModels"></select>
+             <button id="cxRefreshModels" title="Refresh available models">Refresh</button>
+           </div>
+           <p id="cxDisclosure">Send previews, references, settings and notes to ChatGPT. Your original stays here.</p>
+           <p id="cxProgress" role="status" hidden></p>
+           <button id="cxDevelop" class="primary" aria-describedby="cxDisclosure">Develop draft</button>
+           <button id="cxCancelTurn" hidden>Stop</button>
+         </div>
+       </div>
       </div>
     </div>
     <div class="row" id="cxFoot">
@@ -101,17 +152,25 @@
       <button id="cxReset" class="plain" title="Stop sharing and remove this brief, its references and proposed edits">Clear</button>
       <button id="cxApply">Apply</button>
       <button id="cxCopy" class="primary">Apply to virtual copy</button>
-    </div>`;
+    </div>
+    <dialog id="cxWelcome" aria-labelledby="cxWelcomeHeading" aria-describedby="cxWelcomeBody">
+      <h2 id="cxWelcomeHeading">You’re using your ChatGPT plan</h2>
+      <p id="cxWelcomeBody">Eligible AI requests use your ChatGPT plan or credits. You can <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">manage usage</a> in ChatGPT settings.</p>
+      <button id="cxGotIt" class="primary" autofocus>Got it</button>
+    </dialog>`;
   document.body.append(panel);
 
   const roles=['Overall','Color','Lighting','Mood','Composition','Texture'];
-  const tabs=['Brief','Review','Setup'];
+  const tabs=['Brief','Review','Setup','History'];
   let state, tab='Brief', mode='fit', selected, reference, focus=[.5,.5], comparison;
+  let external=false, authBusy=false, lastChat, turnInProgress=false, forgetting=false;
+  let lastAccount, welcomeAccount, previousCount;
   let inspecting=0, cycle=0, loading=false, committing=false, importing=false;
   let lastRefs, lastHistory, lastDraft, lastState, errorText='', resetting=false;
   const item=id=>[state.current,...state.drafts].find(v=>v?.id===id);
   const isLive=()=>state.status==='live';
-  const isLocked=()=>isLive() || loading || state.status==='starting' || committing;
+  const running=()=>state.status==='native' || Boolean(state.native?.running);
+  const isLocked=()=>isLive() || running() || loading || state.status==='starting' || committing;
   const label=v=>v===state.current?'Current edit':v.title || 'Draft '+(state.drafts.indexOf(v)+1);
   const refLabel=i=>'Reference '+(i+1)+' · '+state.refs[i].role;
   function say(text='',warning=false) {
@@ -128,8 +187,11 @@
       $(id+'Pane').hidden=tab!==key;
       pressed(id+(key==='Setup'?'':'Tab'),tab===key);
     }
-    $('cxConnect').hidden=$('cxNav').hidden=tab==='Setup';
+    $('cxConnect').hidden=!external || tab==='Setup';
+    $('cxNav').hidden=tab==='Setup';
+    $('cxReply').hidden=tab!=='Review' && tab!=='History';
     $('cxSide').scrollTop=0;
+    if (tab==='History') $('cxSide').scrollTop=$('cxSide').scrollHeight;
     promptText();
   }
   function promptText() {
@@ -139,7 +201,7 @@
       'Use Digital Film to refine draft '+version.id+'. Read my latest feedback, inspect the result and present the version that best matches the brief.' :
       'Use Digital Film to read my brief and references. Preview a first pass, inspect the result, refine the light and color where needed and present your best version.';
   }
-  for (const key of ['Brief','Review']) $('cx'+key+'Tab').onclick=()=>showTab(key);
+  for (const key of ['Brief','Review','History']) $('cx'+key+'Tab').onclick=()=>showTab(key);
   const back=()=>showTab(state.drafts.length?'Review':'Brief');
   $('cxBack').onclick=back;
   $('cxSetup').onclick=()=>tab==='Setup'?back():showTab('Setup');
@@ -175,7 +237,7 @@
   }
   function applyButtons() {
     const disabled=!state.current || state.selected==='current' || mode==='reference' || mode==='before' ||
-      state.busy || committing || loading || importing || state.status==='starting';
+      state.busy || committing || loading || importing || state.status==='starting' || running();
     $('cxApply').disabled=$('cxCopy').disabled=disabled;
   }
   async function setMode(next) {
@@ -232,7 +294,7 @@
 
   function history() {
     const list=state.current?[state.current,...state.drafts]:[];
-    const ids=list.map(v=>v.id).join('|')+' '+state.recommended;
+    const ids=list.map(v=>v.id+!!v.pinned).join('|')+' '+state.recommended;
     if (lastHistory!==ids) {
       lastHistory=ids;
       $('cxStrip').replaceChildren(...list.map((version,i)=>{
@@ -240,8 +302,8 @@
         thumb.src=version.jpeg;
         thumb.alt='';
         const pick=version.id===state.recommended;
-        title.textContent=(pick?'★ ':'')+label(version);
-        b.title=(pick?'Recommended · ':'')+label(version);
+        title.textContent=(pick?'★ ':'')+(version.pinned?'◆ ':'')+label(version);
+        b.title=(pick?'Recommended · ':'')+(version.pinned?'Pinned · ':'')+label(version);
         b.append(thumb,title);
         b.dataset.version=version.id;
         b.onclick=()=>{
@@ -255,7 +317,7 @@
     for (const button of $('cxStrip').children) {
       const on=button.dataset.version===state.selected;
       button.setAttribute('aria-pressed',String(on));
-      button.disabled=committing;
+      button.disabled=committing || running();
       if (on && selected!==state.selected) {
         const strip=$('cxStrip');
         const offset=button.getBoundingClientRect().left-strip.getBoundingClientRect().left;
@@ -265,6 +327,10 @@
   }
   function changes(version) {
     const draft=version && version!==state.current;
+    $('cxPin').hidden=!draft;
+    $('cxPin').disabled=running() || committing;
+    $('cxPin').textContent=version?.pinned?'Unpin':'Pin draft';
+    pressed('cxPin',Boolean(version?.pinned));
     $('cxReviewTitle').textContent=draft ? label(version):'Current edit';
     $('cxReason').textContent=draft?version.rationale:'Select a draft below the photo to inspect its adjustments.';
     $('cxSummary').hidden=!state.summary || version?.id!==state.recommended;
@@ -379,34 +445,211 @@
   panel.ondrop=e=>{
     e.preventDefault();
     panel.classList.remove('cxDropping');
-    if (isLocked()) return say('Stop sharing before adding references.',true);
+    if (isLocked()) return say('Finish the current request before adding references.',true);
     showTab('Brief');
     addFiles(Array.from(e.dataTransfer.files));
   };
   const fields={intent:'cxIntent',protect:'cxProtect',feedback:'cxFeedback'};
   for (const [key,id] of Object.entries(fields)) $(id).oninput=()=>link.brief({[key]:$(id).value});
+  const ideas=[
+    'Bring my eye to the face with soft light. Keep skin texture and let the background fade gently.',
+    'Make this feel like a long summer evening. Give the highlights a warm glow and keep the shadows cool.',
+    'Draw my eye through the scene. Deepen the foreground and bring out the light in the distance.'
+  ];
+  [...$('cxIdeas').children].forEach((b,i)=>{
+    b.title=ideas[i];
+    b.onclick=()=>{
+      const field=$('cxIntent');
+      link.brief({intent:[field.value.trim(),ideas[i]].filter(Boolean).join(' ').slice(0,field.maxLength)});
+      field.focus();
+      field.setSelectionRange(field.value.length,field.value.length);
+    };
+  });
+
+  function switchClient(useExternal) {
+    if (isLocked() || authBusy || state.native?.state==='signing_in') return;
+    external=useExternal;
+    showTab(state.selected==='current'?'Brief':'Review');
+    say();
+    draw();
+  }
+  $('cxExternal').onclick=()=>switchClient(true);
+  $('cxNative').onclick=()=>switchClient(false);
+  $('cxPin').onclick=()=>run(async()=>{
+    await link.pin(state.selected);
+    if (item(state.selected)?.pinned) say('One draft pinned. In Sessions, select “Include edit briefs and pinned drafts” to save it.');
+  });
+  function accountAction(action) {
+    if (authBusy || isLocked()) return;
+    authBusy=true;
+    draw();
+    return run(async()=>{
+      try { await action(); }
+      finally { authBusy=false; }
+    });
+  }
+  $('cxSignIn').onclick=()=>accountAction(()=>link.signIn($('cxAccounts').value || null));
+  $('cxSignOut').onclick=()=>accountAction(()=>link.signOut());
+  $('cxCancelLogin').onclick=()=>accountAction(()=>link.cancelLogin());
+  $('cxModels').onchange=e=>{
+    const model=e.target.value;
+    accountAction(()=>link.selectModel(model));
+  };
+  $('cxRefreshModels').onclick=()=>accountAction(()=>link.refreshModels());
+  const resetForget=()=>{
+    forgetting=false;
+    $('cxForget').textContent='Forget';
+  };
+  $('cxForget').onblur=resetForget;
+  $('cxAccounts').onchange=()=>{
+    resetForget();
+    $('cxForget').hidden=!$('cxAccounts').value || $('cxAccounts').value===state.native?.active;
+  };
+  $('cxForget').onclick=()=>{
+    if (!forgetting) {
+      forgetting=true;
+      $('cxForget').textContent='Confirm';
+      return;
+    }
+    resetForget();
+    const id=$('cxAccounts').value;
+    if (id) accountAction(()=>link.forget(id));
+  };
+  $('cxGotIt').onclick=()=>$('cxWelcome').close();
+  $('cxWelcome').onclose=()=>{
+    if (state.native?.welcome) run(()=>link.acknowledgePlan());
+  };
+  $('cxDevelop').onclick=()=>run(async()=>{
+    if (!state.intent.trim() && !state.feedback.trim() && !state.refs.length) {
+      showTab('Brief');
+      $('cxIntent').focus();
+      say('Describe a change, choose an idea or add a reference photo.',true);
+      return;
+    }
+    await link.develop();
+  });
+  $('cxCancelTurn').onclick=()=>run(()=>link.cancelTurn());
+
+  function chooseOptions(select,items,value) {
+    // Keep focus intact while a login or model response is arriving.
+    const signature=JSON.stringify(items);
+    if (select.dataset.options!==signature) {
+      select.dataset.options=signature;
+      select.replaceChildren(...items.map(([id,label])=>new Option(label,id)));
+    }
+    if (value!=null && select.value!==value) select.value=value;
+  }
+  function chat(native) {
+    const entries=native.history || [];
+    $('cxHistoryTab').hidden=external;
+    $('cxHistoryTab').disabled=!entries.length;
+    const signature=JSON.stringify(entries);
+    if (signature===lastChat) return;
+    lastChat=signature;
+    const log=$('cxMessages');
+    log.replaceChildren(...entries.map(({role,text})=>{
+      const box=document.createElement('div'), author=document.createElement('strong'), words=document.createElement('p');
+      const mine=role==='user';
+      box.className=mine?'cxYou':'cxGPT';
+      author.textContent=mine?'You':'ChatGPT';
+      words.textContent=text;
+      box.append(author,words);
+      return box;
+    }));
+    if (tab==='History') {
+      if (entries.length) $('cxSide').scrollTop=$('cxSide').scrollHeight;
+      else showTab('Brief');
+    }
+  }
+  function assistant(available,draft) {
+    const native=state.native || {}, live=running();
+    const login=native.state==='signing_in', connected=native.state==='connected';
+    const locked=isLocked() || authBusy || importing;
+    const accounts=native.accounts || [], models=native.models || [];
+    const account=accounts.find(a=>a.id===native.active);
+    $('cxClient').querySelectorAll('button').forEach(b=>b.disabled=locked || login);
+    pressed('cxExternal',external);
+    pressed('cxNative',!external);
+    $('cxTitle').textContent=external?'Edit with Codex':'Edit with ChatGPT';
+    $('cxSetup').hidden=!external;
+    $('cxConnect').hidden=!external || tab==='Setup';
+    $('cxExternalHint').hidden=!external;
+    $('cxActions').hidden=external || loading;
+    $('cxSignOut').hidden=external || login || !(connected || native.active);
+    $('cxSignOut').disabled=locked;
+    $('cxIdeas').hidden=!!state.intent.trim() || isLocked();
+    $('cxHistoryTab').hidden=external;
+    if (external) return;
+    const status=$('cxStatus');
+    status.textContent=loading?'Loading…':live?'Working…':login?'Signing in…':connected?(account?.label || 'Signed in'):native.active?'Reconnect':'Signed out';
+    status.title=connected?(account?.label || 'ChatGPT connected'):'';
+    status.classList.toggle('live',connected);
+    $('cxAccountRow').hidden=!accounts.length;
+    const picker=$('cxAccounts');
+    chooseOptions(picker,[...accounts.map(a=>[a.id,a.label]),['','Use another account']]);
+    if (lastAccount!==native.active && account) picker.value=account.id;
+    lastAccount=native.active;
+    $('cxForget').hidden=!picker.value || picker.value===native.active;
+    $('cxLogin').hidden=connected || login;
+    $('cxLoggingIn').hidden=!login;
+    $('cxSend').hidden=!connected;
+    for (const id of ['cxSignIn','cxCancelLogin','cxAccounts','cxForget','cxModels','cxRefreshModels']) $(id).disabled=locked;
+    const message=native.error || (native.state==='error' ? native.message : '');
+    $('cxError').textContent=message || '';
+    $('cxError').hidden=!message;
+    $('cxSend').classList.toggle('cxLimit',/usage limit|quota|credits|rate limit/i.test(message || ''));
+    const choices=models.map(m=>[m.slug,m.display_name || m.slug]);
+    if (native.model && !choices.some(([slug])=>slug===native.model)) choices.unshift([native.model,native.model]);
+    if (!native.model) choices.unshift(['','Choose a model']);
+    chooseOptions($('cxModels'),choices,native.model || '');
+    $('cxModels').disabled=locked || !models.length;
+    $('cxModelRow').hidden=live || (models.length===1 && !!native.model && !message);
+    $('cxRefreshModels').hidden=!!native.model && !message;
+    $('cxDisclosure').hidden=live;
+    $('cxCancelTurn').hidden=$('cxProgress').hidden=!live;
+    $('cxProgress').textContent=live?(native.progress || 'Preparing the preview…'):'';
+    $('cxDevelop').hidden=live;
+    $('cxDevelop').disabled=!connected || !native.model || !available || state.busy || locked;
+    $('cxDevelop').textContent=message?'Try again':draft?'Refine draft':state.feedback.trim()?'Send reply':'Develop draft';
+    if (native.welcome && connected && !loading && welcomeAccount!==(native.active || 'connected') && !$('cxWelcome').open) {
+      welcomeAccount=native.active || 'connected';
+      $('cxWelcome').showModal();
+    }
+    chat(native);
+    if (!turnInProgress && live) previousCount=native.history?.length;
+    // A clarifying question can arrive without a new rendered version.
+    const latest=native.history?.at(-1);
+    if (turnInProgress && !live && !message && latest?.role==='assistant' &&
+        native.history.length>previousCount && (!draft || latest.text!==state.summary)) showTab('History');
+    turnInProgress=live;
+  }
 
   function draw() {
     if (!panel.open || !state) return;
     const v=item(state.selected), available=!!v && !loading;
     const draft=available && v!==state.current;
     const active=isLive(), locked=isLocked();
-    $('cxStatus').textContent=({live:'Sharing',starting:'Connecting…',offline:'Disconnected',
-      idle:'Private',loading:'Loading…',applying:'Applying…'})[state.status] || 'Private';
-    $('cxStatus').classList.toggle('live',active);
+    if (external) {
+      $('cxStatus').textContent=({live:'Sharing',starting:'Connecting…',offline:'Disconnected',
+        idle:'Private',loading:'Loading…',applying:'Applying…'})[state.status] || 'Private';
+      $('cxStatus').title='';
+      $('cxStatus').classList.toggle('live',active);
+    }
+    assistant(available,draft);
     $('cxStop').hidden=!active;
     $('cxStop').disabled=committing;
     $('cxStart').disabled=locked || importing || !available || state.busy;
-    $('cxReset').disabled=loading || committing || importing;
+    $('cxReset').disabled=loading || committing || importing || running() || authBusy || state.native?.state==='signing_in';
     $('cxClose').disabled=committing;
     $('cxStart').textContent=state.status==='starting'?'Connecting…':'Share this photo';
     $('cxPrivacy').hidden=active;
     $('cxPrompt').hidden=!active;
     $('cxFields').disabled=locked;
+    $('cxApply').hidden=$('cxCopy').hidden=!state.drafts.length;
     $('cxReviewTab').disabled=!state.drafts.length;
     $('cxReviewTab').textContent=state.drafts.length?'Review · '+state.drafts.length:'Review';
     applyButtons();
-    $('cxFeedback').disabled=committing;
+    $('cxFeedback').disabled=committing || running();
     $('cxBefore').disabled=$('cxDiff').disabled=!draft;
     $('cxSplit').disabled=!available || !(state.refs.length || state.drafts.length);
     $('cxDetail').disabled=$('cxFit').disabled=!available;
@@ -475,7 +718,7 @@
     try {
       if (await link.apply(id,copy)) {
         panel.close();
-        notify(copy?'Codex edit applied to a new virtual copy.':'Codex edit applied. Undo restores the previous edit.');
+        notify(copy?'Draft applied to a new virtual copy.':'Draft applied. Undo restores the previous edit.');
       }
     } catch(e) { report(e); }
     finally {committing=false;draw();}
@@ -491,9 +734,11 @@
     for (const image of panel.querySelectorAll('img')) image.removeAttribute('src');
     $('cxRefs').replaceChildren();
     $('cxStrip').replaceChildren();
+    $('cxMessages').replaceChildren();
     link.close().catch(e=>notify(e.message,true));
   };
   panel.onkeydown=e=>{
+    if ($('cxWelcome').open) return;
     if (committing || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input,textarea,select')) return;
     const key=e.key.toLowerCase();
     const target=({'s':'cxSplit','d':'cxDiff','f':'cxFit','\\':'cxBefore'})[key];
@@ -508,7 +753,8 @@
   $('codexOpen').onclick=async()=>{
     if (frame.hidden || busy || !edgeValid()) return;
     const id=++cycle;
-    selected=lastRefs=lastHistory=lastDraft=lastState=reference=comparison=null;
+    selected=lastRefs=lastHistory=lastDraft=lastState=reference=comparison=lastChat=null;
+    external=turnInProgress=false;
     loading=true;
     mode='fit';
     errorText='';

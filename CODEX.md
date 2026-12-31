@@ -2,18 +2,41 @@
 
 The goal is an editable starting point. You decide where the eye should go, which colors matter, and what should stay untouched. Digital Film renders the choices locally, with its own film, RAW and finishing pipeline.
 
+## Edit inside Digital Film with ChatGPT
+
+The native connection is a preview. It uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/) and the models available to the selected account. Access depends on plan, workspace, region and [preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). A separate installation of Codex is optional. A conversation in the editor starts with the selected photo and its brief. Existing ChatGPT conversations are separate.
+
+1. Choose a starting point such as **Clean RAW** or **Film**, frame your subject and set **Export → Output for**. Click **ChatGPT → Continue with ChatGPT**. Finish sign-in in the browser and allow plan usage. Choose an available model that accepts images and tools.
+2. In **Brief**, use your own words. Try “I want to see the sunlit face first, then the light through the windows. Keep the texture in the skin and the shape of the reflections.” Add references if helpful. Describe the light you like in one and the color you like in another.
+3. Choose **Develop draft**. This sends the request to OpenAI and uses your ChatGPT plan or credits. A single turn can make several requests to inspect and refine the result. **Stop** cancels work in progress. A question can appear in **Chat**. Answer in the feedback field and choose **Send reply**.
+4. Choose the version closest to your intention in **Review**. Try **Side by side**, **Detail** or **6× diff**. Name what still feels off, such as “I like the warmer face. Let a little more light into the room.” Choose **Refine draft**. The selected draft is the starting point.
+5. Choose **Apply** for an undoable edit, or **Apply to virtual copy** to preserve the current edit alongside it. Inspect the masks, grading and named brush layers in the normal tools. Render a full output proof before exporting.
+
+### What leaves the computer
+
+- Signing in and listing models require network access. Neither sends the photo. A draft request sends the current rendered preview, the selected draft when applicable, reduced references, settings, visible layer names, measurements, your brief, notes and up to eight recent chat messages. The model can request additional local renders and detail crops of that photo. Text in images and notes may identify people or places.
+- The native connection calls OpenAI directly with storage disabled on Responses requests. It does not send source files, their paths or reference filenames. Its tools cannot open other files, change the accepted edit, run commands or export. Each turn allows up to three new renders of proposals and eight model calls. Stopping a request cannot recall data already sent or undo usage.
+- On Windows, the editor protects the account file with Windows data protection for the current user. **Sign out** ends the connection. **Forget** removes a saved account from this installation. **Manage usage** opens [ChatGPT settings](https://chatgpt.com/settings/usage).
+- **Sessions → Include edit briefs and pinned drafts** saves the brief, protected details, latest refinement notes and at most one pinned recipe per photo in the local session file. It is off for new sessions. Reference images, chat transcripts and account credentials stay out of that file. Changing the starting edit invalidates the pin. Apply to a virtual copy if you want to keep several versions.
+
+### Connection problems
+
+Finish sign-in on the computer running Digital Film. If access was declined, select the account and continue again to review permissions. Use **Refresh** to update the model list. If the chosen model rejects images or tools, select another available model. For a usage limit, check **Manage usage**. You can always edit manually or use **Recipe…**.
+
+The release tests exercise sign-in with a local test issuer and replay model responses against the real renderer. Live account authorization and model behavior need confirmation on a supported account.
+
 ## Connect local Codex once
 
-Open a photo in Digital Film and choose **Codex → Set up**. Use a Codex client on the same computer, under the same Windows account, with a model that can see images. The installer includes the local MCP server and Python runtime. You supply the Codex client and sign-in.
+Open a photo in Digital Film and choose **ChatGPT → External Codex → Set up**. Use a Codex client on the same computer, under the same Windows account, with a model that can see images. The installer includes the local MCP server and Python runtime. You supply the Codex client and sign-in.
 
 - **PowerShell** — If you use the Codex CLI, select **Copy command** and run it once. It starts with `codex mcp add digitalfilm --` and includes the exact installed paths, even if you chose a custom installation folder.
 - **MCP settings** — Alternatively, create a stdio server named `digitalfilm`. Copy the displayed executable into Command and add the three displayed arguments separately, in order. Leave the spaces inside file paths intact.
 
 Restart Codex and start a fresh local chat. You can do this setup before sharing any photos. Digital Film does not modify your Codex configuration. To unregister, remove the server from MCP settings or run `codex mcp remove digitalfilm`. See [Codex MCP configuration](https://developers.openai.com/codex/mcp) for client details.
 
-## Direct an edit
+## Direct an edit through external Codex
 
-1. Open the photo. Choose your starting look, crop and **Export → Output for**. Open **Codex**. Describe the mood, intended viewer and where the eye should go. List important details to keep intact.
+1. Open the photo. Choose your starting look, crop and **Export → Output for**. Open **ChatGPT → External Codex**. Describe the mood, intended viewer and where the eye should go. List important details to keep intact.
 2. Drop in up to four optional references or use **+ Add photos**. Choose **Overall**, **Color**, **Lighting**, **Mood**, **Composition** or **Texture** for each. Be specific about what you like. For instance, borrow the direction of the light from one frame and the shadow color from another. The crop stays under your control.
 3. Choose **Share this photo**. Use **Copy prompt** and send it in your local Codex conversation. Keep the editor and panel open. Ask for a first pass, a visual check of the important areas, and a revision if needed. The client runs the model and may ask for tool permissions.
 4. Open **Review**. Pick a draft and compare it with **Current** or use **Side by side** with an earlier version or reference. **Detail** inspects a region at the selected output resolution. **6× diff** amplifies absolute changes from the current edit before JPEG compression. Brightness in that view shows the size of the change, regardless of direction.
@@ -24,7 +47,7 @@ Restart Codex and start a fresh local chat. You can do this setup before sharing
 
 The connection is off by default. The local client can request previews of the selected edit, including detail crops, up to four reduced reference images, your notes, adjustment values, output settings and image measurements. The client may send that material to its model. Only share photos you are comfortable sending. The tools omit source files, filenames and paths. Visible details and text in the pictures, layer names and your typed notes may still be identifying.
 
-JPEG, PNG, WebP, TIFF and Fujifilm RAF references are limited to 512 MiB each. The editor normalizes them to display JPEGs up to 960 pixels on the long edge and strips input metadata. RAF references use the embedded camera look where available. The reference list, notes and draft history are temporary and stay out of saved sessions.
+JPEG, PNG, WebP, TIFF and Fujifilm RAF references are limited to 512 MiB each. The editor normalizes them to display JPEGs up to 960 pixels on the long edge and strips input metadata. RAF references use the embedded camera look where available. Reference images and full draft history stay out of saved sessions. Briefs and a single pinned draft can be saved as described above.
 
 One editor window can share at a time. **Stop sharing**, closing the panel, applying a draft or leaving the photo ends access. **Clear** also forgets the brief, references and drafts. Stopping prevents future requests. It cannot recall material already shared with a model. The local connection uses a short-lived discovery file for the active Windows user. Only enable sharing around trusted local software.
 

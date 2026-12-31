@@ -133,3 +133,78 @@
   #cxCompareMenu select { flex:1; }
   #cxModes button { padding:5px 6px; }
 }
+
+/* Keep the current action visible independently of the brief or conversation. */
+#cxRail { display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0; min-width:0; border-left:1px solid var(--line); }
+#cxRail #cxSide { border:none; }
+#cxRail #cxNav { z-index:2; box-shadow:0 -17px var(--surface); }
+#cxStatus { max-width:min(29vw,320px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#cxStatus::before { flex:none; }
+#cxClient { margin-left:auto; }
+#cxHead #cxSetup { margin-left:0; }
+#cxHead #cxSignOut { padding:5px 6px; }
+#cxIdeas { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+#cxIdeas button { padding:4px 8px; border-radius:14px; background:none; color:#d3d5ce; }
+#cxIdeas button:hover { border-color:var(--amber); color:var(--amber); }
+#cxActions { padding:12px 16px 14px; border-top:1px solid var(--line); min-width:0; background:#21221f;
+  font-size:12px; line-height:1.45; color:#c6c8bf; max-height:min(42dvh,250px); overflow:auto; scrollbar-width:thin; }
+#cxActions p { margin:0 0 9px; }
+#cxActions button:not(.plain) { padding:8px 12px; font-size:13px; }
+#cxActions select { flex:1; min-width:0; max-width:100%; text-overflow:ellipsis; }
+#cxActions #cxSignIn { color:#101110; background:#fff; width:100%; font-weight:600; border-radius:22px; }
+#cxActions #cxSignIn:hover { background:#e2e3df; }
+#cxActions #cxDevelop, #cxActions #cxCancelTurn { width:100%; }
+#cxActions #cxCancelTurn { color:var(--amber); border-color:#a68548; }
+#cxModelRow, #cxPlan, #cxAccountRow { margin-bottom:10px; }
+#cxActions #cxModelRow select, #cxActions #cxRefreshModels { padding:4px 8px; font-size:12px; }
+#cxActions #cxPlan { gap:5px; flex-wrap:wrap; }
+#cxPlan span { font-weight:600; color:var(--text); }
+#cxActions a, #cxWelcome a { color:var(--amber); text-underline-offset:3px; }
+#cxActions .cxLimit a { color:#201812; background:var(--amber); padding:5px 9px; border-radius:4px; text-decoration:none; }
+#cxActions .cxLimit #cxDevelop { background:transparent; color:var(--text); border-color:#5c5c58; font-weight:500; }
+#cxActions .cxLimit #cxDevelop:hover { background:#343532; }
+#cxError { margin-bottom:9px; color:#fdc996; overflow-wrap:anywhere; }
+#cxProgress { color:var(--text); }
+#cxProgress::before { content:''; display:inline-block; width:9px; height:9px; border:2px solid #ffffff38;
+  border-top-color:var(--amber); border-radius:50%; margin-right:7px; vertical-align:-2px; animation:spin .95s linear infinite; }
+@media(prefers-reduced-motion:reduce) { #cxProgress::before { animation:none; } }
+#cxRail #cxMessages { margin:12px 0; display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
+#cxMessages p { white-space:pre-wrap; line-height:1.55; }
+#cxMessages strong { color:var(--amber); font-size:12px; }
+#cxMessages .cxYou { padding:10px 13px; background:#30312f; border-radius:9px 9px 0 9px; }
+#cxMessages .cxYou strong { color:#c4c7bd; }
+#cxMessages .cxYou p { margin-bottom:0; }
+#cxPin { flex:none; }
+#cxWelcome { max-width:min(90vw,385px); padding:22px 24px; background:var(--surface); color:var(--text);
+  border:1px solid #555751; border-radius:10px; line-height:1.55; box-shadow:0 14px 48px #0008; }
+#cxWelcome::backdrop { background:#000a; }
+#cxWelcome h2 { font-size:17px; }
+#cxWelcome p { margin:10px 0 18px; }
+#cxWelcome button { float:right; min-width:86px; }
+@media(max-height:680px) {
+  #cxRail #cxSide { padding:10px 12px; }
+  #cxRail #cxActions { padding:8px 12px; }
+  #cxHead,#cxFoot { padding:7px 12px; }
+  #cxRail #cxSide label:not(.row), #cxRail #cxRefHead { margin-top:9px; }
+  #cxRail #cxIdeas { margin-top:6px; }
+  #cxRail #cxIdeas button { padding:3px 7px; }
+  #cxRail #cxActions p,#cxRail #cxPlan,#cxRail #cxModelRow { margin-bottom:6px; }
+}
+@media(max-width:785px) {
+  #cxRail { border-left:none; border-top:1px solid var(--line); }
+  #cxRail #cxActions { padding:8px 12px; }
+  #cxHead #cxClient { margin-left:0; order:4; }
+  #cxHead #cxClose { order:1; margin-left:auto; }
+  #cxHead #cxSetup { order:5; }
+  #cxHead #cxStop { order:5; }
+  #cxHead #cxSignOut { order:6; }
+  #cxHead #cxStatus { max-width:27vw; }
+  #cxBody { grid-template-rows:minmax(0,38%) minmax(0,1fr); }
+  #cxRail #cxNav { box-shadow:0 -11px var(--surface); }
+  #cxRail #cxActions p { margin-bottom:5px; line-height:1.35; }
+  #cxRail #cxActions { max-height:26dvh; }
+  #cxRail #cxPlan,#cxRail #cxModelRow { margin-bottom:5px; }
+  #cxRail #cxActions button:not(.plain) { padding:6px 8px; }
+  #cxHead #cxStatus { display:block; text-align:left; }
+  #cxHead #cxStatus::before { display:none; }
+}

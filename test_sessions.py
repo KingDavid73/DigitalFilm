@@ -72,6 +72,74 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.lib.sessions.copies, {})
         self.assertTrue(self.paths[0].is_file())
 
+    @staticmethod
+    def intent():
+        pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',
+                   settings=dict(stock='portra400', temperature=None, grain=.65,
+                                 contrast=10, add_masks=[dict(type='radial', x=.4, y=.5)],
+                                 add_brush=[dict(name='Light', ev=.25,
+                                                 strokes=[dict(points=[[.3, .55], [.44, .5]])])]))
+        return dict(intent='Follow the light', protect='White paint',
+                    feedback='Keep it subtle', pinned=[pin])
+
+    def test_briefs_require_opt_in_and_can_be_removed(self):
+        payload = self.recipe() | dict(intents={self.lib.current: self.intent()})
+        saved = self.handle('session-save', payload)
+        path = self.folder / (saved['id'] + '.json')
+        # A v1 file without the optional extension stays readable.
+        self.assertNotIn('rememberIntent', json.loads(path.read_text()))
+        self.assertNotIn('Follow the light', path.read_text())
+        saved = self.handle('session-save', payload | saved | {'rememberIntent': True})
+        self.assertTrue(saved['rememberIntent'])
+        self.assertIn('Follow the light', path.read_text())
+        self.assertNotIn('Follow the light', json.dumps(self.handle('session-list', {})))
+        saved = self.handle('session-save', payload | saved | {'rememberIntent': False})
+        self.assertNotIn('Follow the light', path.read_text())
+        self.assertFalse(saved['rememberIntent'])
+        self.assertEqual(self.handle('session-open', saved)['intents'], {})
+
+    def test_intents_follow_independent_variants_across_remaps_and_save_as(self):
+        first, original, last = self.lib.items
+        self.lib.current = original
+        copy = self.handle('virtual-copy', dict(id=original))['current']
+        original_note, copy_note = self.intent(), dict(intent='Bolder light', pinned=[])
+        saved = self.handle('session-save', self.recipe() | dict(
+            rememberIntent=True, intents={original:original_note, copy:copy_note, last:dict(intent='Third')}))
+        reopened = self.handle('session-open', saved)
+        current_ids = list(self.lib.items)
+        self.assertEqual(reopened['current'], current_ids[2])
+        self.assertEqual(reopened['intents'][current_ids[1]], original_note)
+        self.assertEqual(reopened['intents'][current_ids[2]], copy_note)
+        second = self.handle('session-save', self.recipe() | dict(
+            name='Another version', rememberIntent=True, intents=reopened['intents']))
+        doc = json.loads((self.folder / (second['id'] + '.json')).read_text())
+        self.assertEqual([i['id'] for i in doc['photos']], [first, original, copy, last])
+        self.assertEqual(doc['current'], copy)
+        self.paths[-1].unlink()
+        partial = self.handle('session-open', second)
+        self.assertEqual(partial['missing'], ['Frame 3.jpg'])
+        self.assertEqual(list(partial['intents'].values()), [original_note, copy_note])
+        self.assertEqual(partial['group'], list(reversed(self.lib.items)))
+        self.assertEqual(partial['picks'], [])
+        self.assertFalse(set(current_ids).intersection(partial['intents']))
+
+    def test_reject_invalid_pins_or_unrelated_data(self):
+        payload = self.recipe() | dict(rememberIntent=True)
+        base = self.intent()
+        pin = base['pinned'][0]
+        bad = [dict(history=['secret']), dict(references=['path']), dict(intent='x'*1501),
+               dict(feedback=42), dict(pinned=[pin, pin]), dict(pinned=[pin | dict(jpeg='image')])]
+        for values in (dict(path='/a.jpg'), dict(contrast='password'), dict(stock='fake'),
+                       dict(studio=dict(jwt='no')), dict(add_masks=[dict(type='radial', path='file')]),
+                       dict(add_brush=[dict(ref='private')]), dict(auto={'client_id':'no'})):
+            bad.append(dict(pinned=[pin | dict(settings=values)]))
+        for case in bad:
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                self.handle('session-save', payload | dict(intents={self.lib.current: base | case}))
+        with self.assertRaises(ValueError):
+            self.handle('session-save', payload | dict(intents={'unopened': base}))
+        self.assertFalse(self.folder.exists())
+
     def test_missing_changed_and_total_failure(self):
         saved = self.handle('session-save', self.recipe())
         self.paths[0].unlink()

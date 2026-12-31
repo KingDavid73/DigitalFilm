@@ -25,13 +25,17 @@ DATA = {
                              '1071e6e8011593c366ffdadc3d3513f57c90202d526e133174945ec1dd53f2a1'),
 }
 WHEELS = {
+    'cffi-2.1.1-cp312-cp312-win_amd64.whl': 'f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a',
+    'cryptography-50.0.0-cp311-abi3-win_amd64.whl': 'bd1c592e4d5974f0d08d4888e432157adba757c66da0246918e43677fafa2d30',
+    'pycparser-3.0-py3-none-any.whl': 'b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992',
+    'pyjwt-2.13.0-py3-none-any.whl': '66adcc2aff09b3f1bbd95fc1e1577df8ac8723c978552fd43304c8a290ac5728',
     'numpy-2.3.5-cp312-cp312-win_amd64.whl': '86945f2ee6d10cdfd67bcb4069c1662dd711f7e2a4343db5cecec06b87cf31aa',
     'pillow-12.0.0-cp312-cp312-win_amd64.whl': '9fe611163f6303d1619bbcb653540a4d60f9e55e622d60a3108be0d5b441017a',
     'rawpy-0.26.1-cp312-cp312-win_amd64.whl': '30551fbb279f214390b9d7aa2b4227256f71324bb8a82cbe8dc4c8157835f834',
     'scipy-1.16.3-cp312-cp312-win_amd64.whl': '56edc65510d1331dae01ef9b658d428e33ed48b4f77b1d51caf479a0253f96dc',
     'tifffile-2025.10.16-py3-none-any.whl': '41463d979c1c262b0a5cdef2a7f95f0388a072ad82d899458b154a48609d759c',
 }
-APP = ['film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
+APP = ['intent_client.py', 'chatgpt_auth.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
        'app.py', 'browse_preview.py', 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
        'camera_look.py', 'corrections.py', 'desktop.py', 'development.py', 'export_sizes.py', 'gradation.py',
        'imaging.py', 'index.html', 'local_light.py', 'lens_tools.py', 'lens_tools.css', 'lens_tools.js',

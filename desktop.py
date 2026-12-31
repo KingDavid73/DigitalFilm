@@ -15,6 +15,9 @@ import webbrowser
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
+from identity import DISPLAY_NAME
+
+
 def pictures():
     if sys.platform == 'win32':
         # FOLDERID_Pictures follows a relocated Pictures folder, including OneDrive.
@@ -46,7 +49,7 @@ def _dialog_owner():
     owner = user.GetForegroundWindow()
     title = ctypes.create_unicode_buffer(512)
     user.GetWindowTextW(w.HWND(owner), title, len(title))
-    return owner if 'Digital Film' in title.value else None
+    return owner if DISPLAY_NAME in title.value else None
 
 
 def choose_windows():
@@ -70,7 +73,7 @@ def choose_windows():
     dialog = OpenFileName()
     dialog.lStructSize = ctypes.sizeof(dialog)
     dialog.hwndOwner = _dialog_owner()
-    dialog.lpstrTitle = 'Open photos in Digital Film'
+    dialog.lpstrTitle = 'Open photos in ' + DISPLAY_NAME
     dialog.lpstrFilter = 'Photographs\0*.raf;*.jpg;*.jpeg;*.tif;*.tiff;*.png\0All files\0*.*\0\0'
     dialog.nFilterIndex = 1
     dialog.lpstrFile = ctypes.cast(names, w.LPWSTR)
@@ -98,7 +101,7 @@ def _shell_call(interface, slot, *args):
     return prototype(table[slot])(interface, *args)
 
 
-def choose_folder_windows(title='Browse photos in Digital Film'):
+def choose_folder_windows(title='Browse photos in ' + DISPLAY_NAME):
     """Use the Explorer folder picker on this request's own COM thread."""
     from uuid import UUID
 
@@ -229,7 +232,8 @@ def self_test(app):
     import rawpy
     import tifffile
     from PIL import Image
-    assets = ['film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
+    import chatgpt_auth, intent_client
+    assets = ['chatgpt_auth.py', 'intent_client.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
               'brush.py', 'brush.js', 'brush.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
               'sessions.py', 'sessions.js', 'sessions.css', 'repairs.py', 'repairs.js', 'repairs.css', 'editor_api.js',
               'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
@@ -282,5 +286,5 @@ if __name__ == '__main__':
             run_session(app, sys.argv[1:])
     except Exception as error:
         if sys.platform == 'win32' and not testing:
-            ctypes.windll.user32.MessageBoxW(None, str(error) or type(error).__name__, 'Digital Film', 0x10)
+            ctypes.windll.user32.MessageBoxW(None, str(error) or type(error).__name__, DISPLAY_NAME, 0x10)
         raise

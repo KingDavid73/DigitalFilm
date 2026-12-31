@@ -414,7 +414,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 </svg>
 <header>
-  <h1 class="row"><svg id="mark" viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg>Digital Film<span class="mono muted" id="version"></span></h1>
+  <h1 class="row"><svg id="mark" viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span id="displayName">Digital Film</span><span class="mono muted" id="version"></span></h1>
   <div id="files" class="row" hidden>
     <button class="plain" id="prev" aria-label="Previous photo"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
     <select id="photoList" aria-label="Current photo"></select>
@@ -454,7 +454,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <div id="toolbar" class="row spread">
       <div id="meta" class="mono"><span id="camera"></span><span id="size"></span><span id="iso"></span></div>
       <div class="row" id="photoHistory" aria-label="Photo history" role="group">
-        <button id="codexOpen" disabled aria-haspopup="dialog" title="Edit with local Codex, references and preview history">Codex</button>
+        <button id="codexOpen" disabled aria-haspopup="dialog" title="Describe a change, compare drafts or use external Codex">ChatGPT</button>
         <button id="recipeOpen" disabled aria-haspopup="dialog" title="Preview an editing recipe from Codex or another person">Recipe…</button>
         <button id="undoPhoto" disabled title="Undo photo edit (Ctrl+Z)" aria-label="Undo photo edit"><svg viewBox="0 0 24 24"><path d="M3 10h11a6 6 0 0 1 0 12H8M9 4l-6 6 6 6"/></svg></button>
         <button id="redoPhoto" disabled title="Redo photo edit (Ctrl+Y)" aria-label="Redo photo edit"><svg viewBox="0 0 24 24"><path d="M21 10H10a6 6 0 0 0 0 12h6M15 4l6 6-6 6"/></svg></button>
@@ -1924,7 +1924,8 @@ async function loadPhoto(route, data, file, group = []) {
     if (state.destination) destination.show(state.destination);
     if (state.version) {
       $('version').textContent = 'v' + state.version;
-      document.title = 'Digital Film ' + state.version + ' · RAW Developer';
+      $('displayName').textContent=state.displayName;
+      document.title = state.displayName + ' ' + state.version + ' · RAW Developer';
     }
     clearThumbnails(standardCache);
     clearThumbnails(infraredCache);

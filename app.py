@@ -37,6 +37,8 @@ from stocks import STOCKS
 from sessions import SessionStore
 from references import MAX_REFERENCE_BYTES, reference_preview, describe_preview
 from codex_bridge import Bridge
+from identity import DISPLAY_NAME
+from intent_client import ChatEditor
 from repairs import parse_repairs, repair_pixels, sensor_info, map_dust
 
 ROOT = Path(__file__).resolve().parent
@@ -73,7 +75,7 @@ def choose(folder=False, export=False):
         print(json.dumps(choice or None))
     else:
         names = filedialog.askopenfilenames(
-            parent=window, title="Open photos in Digital Film",
+            parent=window, title="Open photos in " + DISPLAY_NAME,
             initialdir=str(next((p for p in sample_folders() if p.is_dir()), ROOT.parent)),
             filetypes=[('Photographs', '*.raf *.RAF *.tif *.tiff *.png *.jpg *.jpeg'),
                        ('All files', '*.*')])
@@ -422,7 +424,7 @@ class Library:
         return first
 
     def state(self, initial=False):
-        result = dict(version=VERSION, destination=self.destination.info(), files=[self.describe(k) for k in self.items],
+        result = dict(version=VERSION, displayName=DISPLAY_NAME, destination=self.destination.info(), files=[self.describe(k) for k in self.items],
                       current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
         if initial:
             result.update(browser=self.browser(), presets=PRESETS, startBrowsing=self.start_browsing,
@@ -865,6 +867,13 @@ class Handler(BaseHTTPRequestHandler):
             action = self.path[len(self.server.prefix):]
             # The broker waits for the foreground page. It must never own
             # the renderer lock needed to answer a tool request.
+            if action.startswith('chatgpt-'):
+                # Native requests belong to this page. MCP never receives an account operation.
+                if self.headers.get('Origin') != self.server.origin or self.headers.get_content_type() != 'application/json':
+                    self.send({'error': 'Use the active editor window.'}, status=403)
+                    return
+                self.send(self.server.chat.handle(action[8:], self.read_json()))
+                return
             if action == 'codex-setup':
                 self.send(codex_setup())
                 return
@@ -903,7 +912,7 @@ class Handler(BaseHTTPRequestHandler):
     def read_json(self):
         length = int(self.headers.get('Content-Length', 0))
         action = self.path[len(self.server.prefix):]
-        limit = {'session-save': 20*1024**2, 'codex-reply': 16*1024**2,
+        limit = {'session-save': 20*1024**2, 'codex-reply': 16*1024**2, 'chatgpt-next': 24*1024**2,
                  'codex-render': 2*1024**2}.get(action, 640*1024)
         if not 0 <= length <= limit:
             raise ValueError('Invalid request size.')
@@ -991,11 +1000,13 @@ def server_context(paths, handler=Handler, *, chooser=choose_files, folder_choos
             server.host = f'127.0.0.1:{server.server_port}'
             server.origin = 'http://' + server.host
             server.prefix = '/' + secrets.token_urlsafe(24) + '/'
+            server.chat = ChatEditor((preference or preference_path()).parent)
             server.bridge = Bridge(server.host, server.prefix, (preference or preference_path()).parent)
             try:
                 yield server
             finally:
                 server.bridge.close()
+                server.chat.close()
 
 
 def serve(paths, browser=True):

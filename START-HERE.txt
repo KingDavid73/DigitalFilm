@@ -22,7 +22,14 @@ is needed for the desktop app. See README.md for export locations.
     hand. Alt-click selects a sample. Only the explicit Dust setting in
     Apply to… transfers sensor spots to compatible RAFs.
 
-    Codex > Set up shows how to register the included local MCP server.
+    ChatGPT > Continue with ChatGPT connects an eligible plan or credits.
+    Write a brief and say what should stay the same. Develop draft sends
+    previews, settings, references and notes to OpenAI. Review the result,
+    enter feedback and choose Refine draft. Only you can apply or export.
+    Pin draft and use Include edit briefs and pinned drafts in Sessions
+    to save one proposal per photo. Manual editing works offline.
+
+    ChatGPT > External Codex > Set up shows how to register the MCP server.
     Add the brief and up to four references. Choose Share this photo
     and send Copy prompt to your local Codex. Review the actual edits,
     request a refinement and apply your choice to a virtual copy.

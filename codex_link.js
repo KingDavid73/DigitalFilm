@@ -4,13 +4,14 @@ const codexLink = (() => {
   const api=window.digitalFilm.v1, fresh=()=>crypto.randomUUID();
   const empty=()=>({status:'idle',busy:false,message:'',setup:'',command:'',args:[],
     intent:'',protect:'',feedback:'',refs:[],current:null,drafts:[],selected:'current',
-    recommended:null,summary:''});
+    recommended:null,summary:'',native:{state:'signed_out',message:'',models:[],model:'',active:null,
+      progress:'',running:false,history:[],error:'',accounts:[],welcome:false}});
   let state=empty(), key=null, revision=null, source=null, owner=null;
   let epoch=0, refCount=0, tasks=Promise.resolve(), rendering=0, visible=false;
   const listeners=new Set();
   const send=()=>listeners.forEach(fn=>fn({...state,busy:Boolean(rendering||refCount)}));
   const check=(ok,reason)=>{if (!ok) throw new Error(reason);};
-  const stale='The photo or output settings changed. Reopen Codex and share again.';
+  const stale='The photo or output settings changed. Reopen the panel to continue.';
   function active() {
     check(visible && photo===owner && source && api.read().revision===source.revision,stale);
   }
@@ -64,12 +65,13 @@ const codexLink = (() => {
     } finally {refCount--;send();}
   }
   function brief(changes) {
+    if (turn) return;
     for (const [field,limit] of Object.entries({intent:1500,protect:600,feedback:800})) {
       if (!Object.hasOwn(changes,field)) continue;
       if (field!=='feedback' && (key || state.status==='starting')) continue;
       state[field]=String(changes[field]).slice(0,limit);
     }
-    send();
+    remember();send();
   }
   // Serialize zoom requests and tool calls because the renderer has a
   // single-use staging token. A disconnected generation cannot add drafts.
@@ -131,7 +133,7 @@ const codexLink = (() => {
       const d=item(args.draft);
       check(d.id!=='current','Present a rendered draft.');
       Object.assign(state,{selected:d.id,recommended:d.id,summary:args.summary,
-        message:'Ready for review. Apply here or ask Codex for another pass.'});
+        message:'Ready for review. Apply here or ask for another pass.'});
       send();
       return result({revision,draft:d.id,presented:true,applied:false,feedback:state.feedback});
     }
@@ -145,11 +147,144 @@ const codexLink = (() => {
       settings.studio={...parent.settings.studio,...patch.studio};
     const {token,revision:unused,...image}=await render(settings);
     const d={id:fresh(),title:args.title,rationale:args.rationale,parent:parent.id,settings,...image};
-    state.drafts=[...state.drafts.slice(-11),d];
+    if (state.drafts.length>=12) {
+      const first=state.drafts.find(v=>!v.pinned);
+      state.drafts=state.drafts.filter(v=>v!==first);
+    }
+    state.drafts=[...state.drafts,d];
     Object.assign(state,{selected:d.id,recommended:null,summary:'',message:'New preview ready. Your current edit is unchanged.'});
     send();
     return result({revision,...describe(d),parent:d.parent,feedback:state.feedback,
       review:'Inspect the preview against the stated intent. Use film_inspect for a detail or 6× difference, film_refine for revisions, then film_present.'},[d]);
+  }
+  // Native turns use the same tool dispatcher as external Codex, without
+  // opening discovery or giving the browser access to account credentials.
+  let identityCycle=0, loginTimer=null, turn=null;
+  function remember() {
+    if (owner && owner===photo) window.intentMemory.write(owner,{
+      intent:state.intent,protect:state.protect,feedback:state.feedback,
+      pinned:state.drafts.filter(d=>d.pinned)
+    });
+  }
+  function pin(id) {
+    active();
+    const chosen=item(id);
+    check(chosen!==state.current && !turn,'Choose a finished draft.');
+    state.drafts=state.drafts.map(d=>({...d,pinned:d===chosen && !chosen.pinned}));
+    remember();send();
+  }
+  function resetLogin() {
+    clearTimeout(loginTimer);
+    ++identityCycle;
+  }
+  function setIdentity(info) {
+    const n=state.native;
+    if (info.active!==n.active) {n.history=[];n.model='';}
+    Object.assign(n,info);
+    if (!n.models.some(m=>m.slug===n.model)) n.model=n.models[0]?.slug || '';
+  }
+  async function account(action,data={}) {
+    check(!turn && !key,'Stop sharing before changing accounts.');
+    resetLogin();
+    const mine=identityCycle;
+    state.native.error='';
+    try {
+      const info=await request('chatgpt-'+action,data);
+      if (mine!==identityCycle || !visible) return;
+      setIdentity(info);
+      send();
+      if (info.state==='signing_in') {
+        loginTimer=setTimeout(()=>void account('status'),700);
+      } else if (info.state==='connected' && !info.models.length && action!=='models') {
+        await account('models');
+      }
+    } catch(e) {
+      if (mine!==identityCycle || !visible) return;
+      if (action==='models') {
+        const info=await request('chatgpt-status',{}).catch(()=>null);
+        if (mine!==identityCycle || !visible) return;
+        if (info) setIdentity(info);
+      }
+      if (state.native.state==='signing_in') state.native.state='error';
+      state.native.error=e.message;
+      send();
+    }
+  }
+  function chooseModel(slug) {
+    check(!turn && state.native.models.some(m=>m.slug===slug),'Choose an available model.');
+    state.native.model=slug;
+    state.native.error='';send();
+  }
+  const endTurn=k=>k?request('chatgpt-stop',{key:k}).catch(()=>{}):Promise.resolve();
+  async function cancelTurn() {
+    if (!turn) return;
+    const previous=turn;
+    turn=null;revision=null;epoch++;
+    api.discard();
+    state.status='idle';
+    state.message='Stopped. You can keep any finished previews.';
+    Object.assign(state.native,{running:false,progress:'',history:previous.history});
+    send();
+    await endTurn(previous.key);
+  }
+  async function develop() {
+    active();privateOnly();
+    const n=state.native;
+    check(n.state==='connected' && n.model,'Sign in and choose a model.');
+    check(state.current && !rendering && !refCount && !turn,'Wait for the current preview.');
+    const prompt=state.feedback.trim() || state.intent.trim() || 'Use the selected references.';
+    const job=turn={key:null,history:n.history.slice(-8)};
+    const entries=[...job.history,{role:'user',text:prompt}];
+    const ticket=++epoch;
+    revision=fresh();
+    state.status='native';state.message='';
+    Object.assign(n,{running:true,history:entries,progress:'Preparing the photograph…',error:''});
+    send();
+    const current=()=>turn===job && epoch===ticket && visible;
+    try {
+      const start=await request('chatgpt-begin',{revision,history:job.history,account:n.active,model:n.model});
+      job.key=start.key;
+      if (!current()) {await endTurn(job.key);return;}
+      let reply={};
+      while (current()) {
+        const event=await request('chatgpt-next',{key:job.key,...reply});
+        if (!current()) return;
+        active();
+        if (event.done) {
+          if (event.error) throw new Error(event.error);
+          n.history=[...entries,{role:'assistant',text:event.text}];
+          state.feedback='';
+          remember();
+          break;
+        }
+        n.progress=event.progress;
+        n.history=event.partial?[...entries,{role:'assistant',text:event.partial}]:entries;
+        send();
+        reply={seq:event.seq};
+        if (event.tool) {
+          const task=event.tool;
+          reply.id=task.id;
+          try {reply.result=await run(task.name,task.arguments);}
+          catch(e) {reply.error=e.message;}
+          if (!current()) return;
+          active();
+        }
+      }
+    } catch(e) {
+      if (current()) {
+        n.error=e.message;n.history=job.history;
+        await endTurn(job.key);
+        const status=await request('chatgpt-status',{}).catch(()=>null);
+        if (current() && status) setIdentity(status);
+      }
+    } finally {
+      if (current()) {
+        n.running=false;n.progress='';
+        state.status='idle';
+        turn=revision=null;
+        send();
+      }
+    }
   }
   async function poll(k) {
     try {
@@ -196,6 +331,7 @@ const codexLink = (() => {
     }
   }
   async function stop() {
+    if (turn) return cancelTurn();
     const existing=key;
     key=revision=null;
     epoch++;
@@ -211,11 +347,14 @@ const codexLink = (() => {
     const next=api.read();
     const samePhoto=owner===photo;
     if (!samePhoto) state=empty();
+    const saved=window.intentMemory.read(photo);
     if (source?.revision!==next.revision) {
-      state.current=null;state.drafts=[];state.summary='';state.recommended=null;state.selected='current';state.feedback='';
+      state.current=null;state.drafts=[];state.summary='';state.recommended=null;state.selected='current';state.native.history=[];
+      state.intent=saved?.intent || '';state.protect=saved?.protect || '';state.feedback=saved?.feedback || '';
     }
     owner=photo;source=next;
     const ticket=++epoch;
+    void account('status');
     state.status='loading';state.message='';send();
     try {
       const setup=await request('codex-setup',{});
@@ -227,12 +366,24 @@ const codexLink = (() => {
         state.drafts=[];state.summary='';state.recommended=null;state.selected='current';
       }
       state.current={...image,id:'current',title:'Current edit',settings:{}};
+      if (saved?.pinned.length && !state.drafts.length) {
+        const pin=saved.pinned[0];
+        try {
+          const {token,revision,...preview}=await render(pin.settings);
+          if (ticket!==epoch) return;
+          const id=fresh();
+          state.drafts=[{...pin,...preview,id,pinned:true,parent:'current'}];
+          state.selected=id;
+        } catch(e) {
+          if (ticket===epoch) state.message='Could not restore this draft. '+e.message;
+        }
+      }
     } finally {
       if (ticket===epoch) {state.status='idle';send();}
     }
   }
   async function apply(id,copy=true) {
-    check(!rendering && !refCount && state.status!=='applying','Wait for the preview.');
+    check(!turn && !rendering && !refCount && state.status!=='applying','Wait for the preview.');
     active();
     const d=item(id);
     check(id!=='current','Choose a draft to apply.');
@@ -247,23 +398,35 @@ const codexLink = (() => {
       return true;
     } finally {if (owner===target) {state.status='idle';send();}}
   }
+  function disconnect() {
+    resetLogin();
+    visible=false;
+    if (state.native.state==='signing_in') void request('chatgpt-cancel',{}).catch(()=>{});
+    return stop();
+  }
   function leavePhoto() {
     if (owner===null) return;
-    visible=false;
-    void stop();
+    void disconnect();
     owner=source=null;
     state=empty();
     send();
   }
   window.addEventListener('pagehide',()=>{
+    if (turn?.key) navigator.sendBeacon('chatgpt-stop',new Blob([JSON.stringify({key:turn.key})],{type:'application/json'}));
     if (key) navigator.sendBeacon('codex-stop',JSON.stringify({key}));
     key=revision=null;epoch++;
   });
   return Object.freeze({
     subscribe(fn) { listeners.add(fn);fn({...state});return ()=>listeners.delete(fn); },
-    open,async close(){visible=false;await stop();},start,stop,leavePhoto,
-    async clear() {await stop();state=empty();source=null;await open();},
+    open,close:disconnect,start,stop,leavePhoto,pin,develop,cancelTurn,selectModel:chooseModel,
+    refreshModels:()=>account('models'),signIn:(accountId=null)=>account('signin',{account:accountId}),
+    signOut:()=>account('signout'),cancelLogin:()=>account('cancel'),forget:id=>account('forget',{account:id}),
+    acknowledgePlan() {
+      state.native.welcome=false;send();
+      return request('chatgpt-ack',{});
+    },
+    async clear() {await stop();window.intentMemory.remove(photo);state=empty();source=null;await open();},
     brief,addRef,updateRef,removeRef(id) {privateOnly();state.refs=state.refs.filter(r=>r.id!==id);send();},
-    select(id){state.selected=item(id).id;send();},inspect,apply
+    select(id){if (!turn) {state.selected=item(id).id;send();}},inspect,apply
   });
 })();

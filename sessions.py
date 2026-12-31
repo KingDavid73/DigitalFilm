@@ -9,7 +9,7 @@ import secrets
 from tempfile import NamedTemporaryFile
 
 from imaging import FORMATS
-from local_light import LocalLight
+from local_light import LocalLight, Mask
 from print_curve import parse_points
 from repairs import parse_repairs
 from stocks import STOCKS
@@ -78,6 +78,66 @@ def _validate_edit(edit):
             raise ValueError('Invalid adjustment.')
 
 
+# A pin is the accepted surface of a preview request, never the response
+# object. The editor will also validate every setting against the active
+# camera/mode and render a fresh preview before allowing Apply.
+_PIN_SCALARS = frozenset("""
+    auto exposure shadows highlights contrast clarity texture gradation microcontrast
+    temperature tint vibrance saturation sharpen denoise strength grain crossover
+    interlayer variation scan_enabled scan_amount scan_color scan_size scan_roughness
+    vignette vignette_midpoint vignette_roundness vignette_feather vignette_protect
+    post_vignette post_midpoint post_roundness post_feather highlight_color
+    grade_balance grade_overlap grade_strength halo_amount halo_radius halo_threshold
+    halo_tint bloom diffusion black_point white_point print_contrast print_fade
+    print_shoulder print_toe glare defringe_green defringe_purple spectral
+    filter_strength filter_compensate tone_amount ir_balance ir_gain ir_separation
+""".split())
+_PIN_CHOICES = {
+    'base': ('film', 'clean', 'camera'), 'stock': STOCKS,
+    'film_scale': ('35mm', '645'), 'emulsion': ('classic', 'auto', 'full'),
+    'halation': ('stock', 'custom', 'off'), 'development': ('normal', 'under', 'push', 'over', 'pull'),
+    'mono_filter': ('none', 'yellow', 'orange', 'red', 'green', 'blue'),
+    'print_tone': ('neutral', 'warm', 'selenium'), 'ir_filter': ('15', '16', '21', 'river', 'garden', 'classic')
+}
+
+
+def _check_intent(record):
+    limits = dict(intent=1500, protect=600, feedback=800)
+    if (not isinstance(record, dict) or record.keys() - limits.keys() - {'pinned'}
+            or any(not isinstance(record.get(k, ''), str) or len(record.get(k, '')) > limit
+                   for k, limit in limits.items())):
+        raise ValueError('Invalid edit brief.')
+    pins = record.get('pinned', [])
+    if not isinstance(pins, list) or len(pins) > 1:
+        raise ValueError('Keep one pinned draft per photo.')
+    for pin in pins:
+        if (not isinstance(pin, dict) or pin.keys() != {'title', 'rationale', 'settings'}
+                or any(not isinstance(pin[k], str) or not pin[k].strip() or len(pin[k]) > limit
+                       for k, limit in [('title', 120), ('rationale', 2000)])):
+            raise ValueError('Invalid pinned draft.')
+        settings = pin['settings']
+        if not isinstance(settings, dict) or not settings or len(_encode(settings)) > 256*1024:
+            raise ValueError('Invalid pinned recipe.')
+        for key, value in settings.items():
+            if key in _PIN_SCALARS:
+                if value is None and key in ('temperature', 'sharpen', 'denoise'):
+                    continue
+                if type(value) in (bool, int, float):
+                    continue
+            elif key in _PIN_CHOICES and isinstance(value, str) and value in _PIN_CHOICES[key]:
+                continue
+            elif key in ('add_masks', 'add_brush', 'tone_curve', 'studio', 'hsl', 'grade_hues', 'grade_amounts'):
+                continue
+            raise ValueError('Unsupported setting in pinned draft.')
+        patch = dict(settings)
+        patch['masks'] = patch.pop('add_masks', [])
+        patch['brush'] = patch.pop('add_brush', [])
+        _validate_edit(patch)
+        if any(mask.keys() - Mask.__annotations__.keys() for mask in patch['masks']):
+            raise ValueError('Invalid pinned mask.')
+    return record
+
+
 class SessionStore:
     """The caller holds the Library lock. All paths originate in Library.items."""
 
@@ -85,6 +145,7 @@ class SessionStore:
         self.photos = library
         self.folder = Path(folder)
         self.copies = {}  # Photo ID -> virtual copy number. Originals have no entry.
+        self.saved_ids = {}  # Current window ID -> stable per-variant session ID.
 
     def handle(self, action, data):
         if action == 'session-list':
@@ -108,6 +169,7 @@ class SessionStore:
                 raise ValueError('Only virtual copies can be removed.')
             lib.current = siblings[siblings.index(key) - 1]
             del lib.items[key], lib.ir_defaults[key], self.copies[key]
+            self.saved_ids.pop(key, None)
         else:
             new = secrets.token_hex(8)
             self.copies[new] = 1 + max(self.copies.get(k, 0) for k in siblings)
@@ -156,7 +218,8 @@ class SessionStore:
 
     @staticmethod
     def _summary(doc):
-        return {k: doc[k] for k in ('id', 'revision', 'name', 'saved')} | {'count': len(doc['photos'])}
+        return {k: doc[k] for k in ('id', 'revision', 'name', 'saved')} | {
+            'count': len(doc['photos']), 'rememberIntent': doc.get('rememberIntent') is True}
 
     def _list(self):
         rows = []
@@ -188,6 +251,11 @@ class SessionStore:
         if (not lib.items or lib.current != data.get('current') or not isinstance(edits, dict)
                 or set(edits) != set(lib.items) or not isinstance(output, dict)):
             raise ValueError('The open photos changed. Try saving again.')
+        remember = data.get('rememberIntent') is True
+        intents = data.get('intents', {}) if remember else {}
+        if not isinstance(intents, dict) or intents.keys() - lib.items.keys():
+            raise ValueError('The photos in these edit briefs changed. Try saving again.')
+        keys = {k: self.saved_ids.get(k, k) for k in lib.items}
         photos, stamps = [], {}
         scratch = Path(lib.scratch).resolve()
         for key, path in lib.items.items():
@@ -200,13 +268,17 @@ class SessionStore:
             except (ValueError, OSError, RuntimeError) as error:
                 raise ValueError(f'Reconnect the original photo before saving: {path.name}') from error
             _validate_edit(edits[key])
-            photos.append(dict(id=key, path=str(path), stamp=stamps[path], ir=lib.ir_defaults[key],
-                               copy=self.copies.get(key, 0), edit=edits[key]))
-        keys = {k: k for k in lib.items}
+            item = dict(id=keys[key], path=str(path), stamp=stamps[path], ir=lib.ir_defaults[key],
+                        copy=self.copies.get(key, 0), edit=edits[key])
+            if key in intents:
+                item['intent'] = _check_intent(intents[key])
+            photos.append(item)
         doc = dict(version=1, id=ident, revision=secrets.token_hex(16), name=name,
-                   saved=datetime.now(timezone.utc).isoformat(), current=lib.current, photos=photos,
+                   saved=datetime.now(timezone.utc).isoformat(), current=keys[lib.current], photos=photos,
                    picks=_select(data.get('picks', []), keys), group=_select(data.get('group', []), keys),
                    output=output)
+        if remember:
+            doc['rememberIntent'] = True
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         doc['signature'] = hmac.digest(self._key(create=True), _encode(doc), 'sha256').hex()
         encoded = _encode(doc)
@@ -226,7 +298,7 @@ class SessionStore:
     def _open(self, ident):
         lib = self.photos
         doc = self._read(ident)
-        items, defaults, copies, ids, edits = {}, {}, {}, {}, {}
+        items, defaults, copies, ids, edits, intents = {}, {}, {}, {}, {}, {}
         missing, changed, stamps = [], [], {}
         for item in doc['photos']:
             path = Path(item['path'])
@@ -243,18 +315,21 @@ class SessionStore:
                 continue
             key = ids[item['id']] = secrets.token_hex(8)
             items[key], defaults[key], edits[key] = path, item['ir'], item['edit']
+            if doc.get('rememberIntent') is True and 'intent' in item:
+                intents[key] = _check_intent(item['intent'])
             if item['copy']:
                 copies[key] = item['copy']
         if not items:
             raise ValueError('All photos are missing or changed. Restore the originals and try again.')
         # Commit only after validation. No folder scan or RAW decode on restore.
         self.copies = copies
+        self.saved_ids = {key: saved for saved, key in ids.items()}
         lib.items, lib.ir_defaults = items, defaults
         lib.current = ids.get(doc['current'], next(iter(items)))
         lib.browse_items.clear()
         lib.browse_name = lib.browse_error = ''
         lib.start_browsing = False
         lib.color_sample = lib.loaded = lib.frame = lib.camera_look = lib.rotated = lib.repaired = None
-        return lib.state() | dict(session=self._summary(doc), edits=edits, output=doc['output'],
+        return lib.state() | dict(session=self._summary(doc), edits=edits, output=doc['output'], intents=intents,
                                   picks=_select(doc['picks'], ids), group=_select(doc['group'], ids),
                                   missing=missing, changed=changed)
