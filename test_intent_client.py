@@ -37,7 +37,8 @@ def message(text):
 def fixture(tool, revision='original', selected='current'):
     # Tiny base64 markers exercise transport ordering. No decoder or user files.
     if tool == 'film_context':
-        return dict(text=dict(revision=revision, selected=selected, intent='Lift the wings'),
+        return dict(text=dict(revision=revision, selected=selected, intent='Lift the wings',
+                              regions=[dict(x=.2,y=.3,w=.4,h=.2,note='Keep wing texture')]),
                     images=['/9j/AA==', '/9j/AQ=='])
     if tool == 'film_controls':
         return dict(text=dict(contrast=[-100, 100]))
@@ -221,6 +222,8 @@ class NativeEditorTests(unittest.TestCase):
         self.assertEqual(first['input'][0], dict(role='user', content='Keep the paint'))
         self.assertNotIn('do not inject', json.dumps(first))
         blocks = first['input'][-1]['content']
+        context = json.loads(blocks[0]['text'])
+        self.assertEqual(context['regions'], [dict(x=.2,y=.3,w=.4,h=.2,note='Keep wing texture')])
         self.assertEqual([b['image_url'].split(',')[1] for b in blocks if b['type']=='input_image'],
                          ['/9j/AA==', '/9j/AQ==', '/9j/Ag=='])
         self.assertEqual(second['input'][-1]['output'][-1]['image_url'], 'data:image/jpeg;base64,/9j/Aw==')

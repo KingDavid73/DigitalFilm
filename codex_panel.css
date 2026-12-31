@@ -208,3 +208,13 @@
   #cxHead #cxStatus { display:block; text-align:left; }
   #cxHead #cxStatus::before { display:none; }
 }
+
+/* The numbered ellipses sit over the actual displayed photo, never over its letterbox. */
+#cxAreaOverlay { position:absolute; overflow:hidden; pointer-events:none; z-index:1; }
+.cxOval { position:absolute; border:2px solid #ffd075; border-radius:50%; box-shadow:0 0 0 1px #151410a0; }
+.cxOval span { position:absolute; top:0; left:50%; transform:translate(-50%,-35%); border-radius:20px;
+  color:#1f201d; background:#ffd075; font:bold 12px/1.5 sans-serif; padding:1px 7px; }
+#cxStage img.cxMarking { cursor:crosshair; touch-action:none; }
+#cxAreas { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+#cxAreaNotes .cxAreaNote { background:#252623; border:1px solid #41423e; padding:8px; border-radius:6px; margin:8px 0; }
+#cxAreaNotes .cxAreaNote label { margin:0; color:var(--amber); }

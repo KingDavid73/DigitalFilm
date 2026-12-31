@@ -3,7 +3,7 @@
 const codexLink = (() => {
   const api=window.digitalFilm.v1, fresh=()=>crypto.randomUUID();
   const empty=()=>({status:'idle',busy:false,message:'',setup:'',command:'',args:[],
-    intent:'',protect:'',feedback:'',refs:[],current:null,drafts:[],selected:'current',
+    intent:'',protect:'',feedback:'',regions:[],refs:[],current:null,drafts:[],selected:'current',
     recommended:null,summary:'',native:{state:'signed_out',message:'',models:[],model:'',active:null,
       progress:'',running:false,history:[],error:'',accounts:[],welcome:false}});
   let state=empty(), key=null, revision=null, source=null, owner=null;
@@ -73,6 +73,17 @@ const codexLink = (() => {
     }
     remember();send();
   }
+  function regions(next) {
+    active();
+    check(!turn && !rendering && state.status!=='starting','Wait for the current request.');
+    check(Array.isArray(next) && next.length<=12,'Mark up to twelve areas.');
+    state.regions=next.map(({x,y,w,h,note})=>{
+      check([x,y,w,h].every(v=>Number.isFinite(v) && v>=0 && v<=1) &&
+        w>0 && h>0 && x+w<=1.000001 && y+h<=1.000001,'Draw an area inside the photo.');
+      return {x,y,w,h,note:String(note).slice(0,320)};
+    });
+    remember();send();
+  }
   // Serialize zoom requests and tool calls because the renderer has a
   // single-use staging token. A disconnected generation cannot add drafts.
   async function render(settings,mode='fast',cx=.5,cy=.5) {
@@ -105,11 +116,11 @@ const codexLink = (() => {
     if (name==='film_context') {
       const {revision:unused,output:outputSettings,...base}=source;
       const refs=state.refs.map(({role,notes,stats},i)=>({image:i+2,role,notes,stats}));
-      return result({revision,intent:state.intent,protect:state.protect,feedback:state.feedback,
+      return result({revision,intent:state.intent,protect:state.protect,feedback:state.feedback,regions:state.regions,
         current:{image:1,...base,outputSettings,...summarize(state.current)},references:refs,
         drafts:state.drafts.map(d=>({draft:d.id,title:d.title,parent:d.parent})),
         selected:state.selected,recommended:state.recommended,
-        guidance:'Image 1 is the active crop. Other images are reference examples only. Honor each role and protect request. Use current geometry, not reference positions. Stats are sRGB 0..255. Grids run top to bottom, left to right. Clipping counts are [red,green,blue,any,total] in the output space. Read film_controls, preview, inspect the result, then refine and present the preferred draft.'},
+        guidance:'Image 1 is the active crop. Other images are reference examples only. Honor each role, protect request and region note. Each region is an ellipse bounded by x,y,w,h (0..1 of the active cropped photo, origin top left). Its note describes a local edit or protection. Region outlines are display guides, not literal image edits. Use current geometry, not reference positions. Stats are sRGB 0..255. Grids run top to bottom, left to right. Clipping counts are [red,green,blue,any,total] in the output space. Read film_controls, preview, inspect the result, then refine and present the preferred draft.'},
         [state.current,...state.refs]);
     }
     if (name==='film_controls') {
@@ -126,7 +137,7 @@ const codexLink = (() => {
     check(args.revision===revision,'The sharing session changed. Call film_context again.');
     if (name==='film_inspect') {
       const d=item(args.draft), image=await inspect(d.id,args.mode,args.cx,args.cy);
-      return result({revision,...describe(d),mode:args.mode,...summarize(image),feedback:state.feedback,
+      return result({revision,...describe(d),mode:args.mode,...summarize(image),feedback:state.feedback,regions:state.regions,
         note:args.mode==='difference'?'6× absolute difference from current. Stats measure difference brightness. Clipping counts describe the proposal.':undefined},[image]);
     }
     if (name==='film_present') {
@@ -135,7 +146,7 @@ const codexLink = (() => {
       Object.assign(state,{selected:d.id,recommended:d.id,summary:args.summary,
         message:'Ready for review. Apply here or ask for another pass.'});
       send();
-      return result({revision,draft:d.id,presented:true,applied:false,feedback:state.feedback});
+      return result({revision,draft:d.id,presented:true,applied:false,feedback:state.feedback,regions:state.regions});
     }
     check(name==='film_preview'||name==='film_refine','Unknown preview operation.');
     const parent=name==='film_preview'?state.current:item(args.draft);
@@ -154,7 +165,7 @@ const codexLink = (() => {
     state.drafts=[...state.drafts,d];
     Object.assign(state,{selected:d.id,recommended:null,summary:'',message:'New preview ready. Your current edit is unchanged.'});
     send();
-    return result({revision,...describe(d),parent:d.parent,feedback:state.feedback,
+    return result({revision,...describe(d),parent:d.parent,feedback:state.feedback,regions:state.regions,
       review:'Inspect the preview against the stated intent. Use film_inspect for a detail or 6× difference, film_refine for revisions, then film_present.'},[d]);
   }
   // Native turns use the same tool dispatcher as external Codex, without
@@ -162,7 +173,7 @@ const codexLink = (() => {
   let identityCycle=0, loginTimer=null, turn=null;
   function remember() {
     if (owner && owner===photo) window.intentMemory.write(owner,{
-      intent:state.intent,protect:state.protect,feedback:state.feedback,
+      intent:state.intent,protect:state.protect,feedback:state.feedback,regions:state.regions,
       pinned:state.drafts.filter(d=>d.pinned)
     });
   }
@@ -232,7 +243,7 @@ const codexLink = (() => {
     const n=state.native;
     check(n.state==='connected' && n.model,'Sign in and choose a model.');
     check(state.current && !rendering && !refCount && !turn,'Wait for the current preview.');
-    const prompt=state.feedback.trim() || state.intent.trim() || 'Use the selected references.';
+    const prompt=state.feedback.trim() || state.intent.trim() || (state.regions.some(r=>r.note.trim())?'Follow the marked area notes.':'Use the selected references.');
     const job=turn={key:null,history:n.history.slice(-8)};
     const entries=[...job.history,{role:'user',text:prompt}];
     const ticket=++epoch;
@@ -350,7 +361,7 @@ const codexLink = (() => {
     const saved=window.intentMemory.read(photo);
     if (source?.revision!==next.revision) {
       state.current=null;state.drafts=[];state.summary='';state.recommended=null;state.selected='current';state.native.history=[];
-      state.intent=saved?.intent || '';state.protect=saved?.protect || '';state.feedback=saved?.feedback || '';
+      state.intent=saved?.intent || '';state.protect=saved?.protect || '';state.feedback=saved?.feedback || '';state.regions=saved?.regions || [];
     }
     owner=photo;source=next;
     const ticket=++epoch;
@@ -426,7 +437,7 @@ const codexLink = (() => {
       return request('chatgpt-ack',{});
     },
     async clear() {await stop();window.intentMemory.remove(photo);state=empty();source=null;await open();},
-    brief,addRef,updateRef,removeRef(id) {privateOnly();state.refs=state.refs.filter(r=>r.id!==id);send();},
+    brief,regions,addRef,updateRef,removeRef(id) {privateOnly();state.refs=state.refs.filter(r=>r.id!==id);send();},
     select(id){if (!turn) {state.selected=item(id).id;send();}},inspect,apply
   });
 })();

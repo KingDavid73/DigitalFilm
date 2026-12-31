@@ -26,11 +26,12 @@
           <button id="cxSplit" title="Compare two images side by side (S)">Side by side</button>
           <button id="cxDiff" title="Show 6× the absolute difference from the current edit (D)">6× diff</button>
           <button id="cxDetail" title="Inspect a crop at the selected output resolution. Click the preview to choose a location.">Detail</button>
+          <button id="cxMark" aria-pressed="false" title="Drag an oval over a part of the photograph">Mark area</button>
           <span id="cxClip" class="mono" title="Pixels clipped in any output channel"></span>
         </div>
         <div id="cxStage">
           <figure id="cxCompare" hidden><img draggable="false" alt=""><figcaption></figcaption></figure>
-          <figure id="cxPrimary" hidden><img draggable="false" alt=""><figcaption></figcaption></figure>
+          <figure id="cxPrimary" hidden><img draggable="false" alt=""><div id="cxAreaOverlay" aria-hidden="true" hidden></div><figcaption></figcaption></figure>
           <span id="cxWorking" role="status" hidden></span>
         </div>
         <div id="cxBar">
@@ -84,6 +85,11 @@
           <label for="cxFeedback">What would you change?</label>
           <textarea rows="3" maxlength="800" id="cxFeedback" placeholder="Keep that light, but give the foreground less attention."></textarea>
           <p id="cxExternalHint" class="muted">Notes don’t start a new pass. Ask Codex to read them and refine this version.</p>
+        </div>
+        <div id="cxAreas" hidden>
+          <div class="row spread"><strong>Marked areas <span id="cxAreaCount" class="muted"></span></strong><button id="cxAreaAdd">+ Mark area</button></div>
+          <p class="muted" id="cxAreaHelp">Drag an oval around a part of the photo, then describe the change. Marked areas guide the edit and never appear in exports.</p>
+          <div id="cxAreaNotes"></div>
         </div>
         <div id="cxConnect" hidden>
           <div id="cxPrivacy">
@@ -188,6 +194,7 @@
       pressed(id+(key==='Setup'?'':'Tab'),tab===key);
     }
     $('cxConnect').hidden=!external || tab==='Setup';
+    updateAreas();
     $('cxNav').hidden=tab==='Setup';
     $('cxReply').hidden=tab!=='Review' && tab!=='History';
     $('cxSide').scrollTop=0;
@@ -225,12 +232,120 @@
     box.classList.toggle('cxStatic',!choose);
     image.title=choose?'Click to inspect this area':'';
     image.onclick=choose ? e=>{
+      if (marking || suppressClick) return;
       const rect=image.getBoundingClientRect();
       focus=[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height].map(v=>Math.max(0,Math.min(1,+v.toFixed(5))));
       setMode('detail');
     } : null;
     box.hidden=false;
   }
+  const areaBox=$('cxAreaOverlay'), areaImage=$('cxPrimary').querySelector('img');
+  let marking=false, drag=null, pending=null, suppressClick=false, lastShapes='';
+  function stopMarking() {
+    marking=false;drag=null;pending=null;
+    areaImage.classList.remove('cxMarking');
+    pressed('cxMark',false);
+  }
+  function areaLocked() {
+    return !state?.current || running() || loading || committing || state.busy || state.status==='starting';
+  }
+  const shapes=()=>state?.regions || [];
+  function bounds() {
+    const image=areaImage.getBoundingClientRect(), parent=$('cxPrimary').getBoundingClientRect();
+    return {left:image.left-parent.left,top:image.top-parent.top,width:image.width,height:image.height};
+  }
+  function paintAreas() {
+    if (!panel.open || mode!=='fit' || !state?.current || areaImage.hidden || $('cxPrimary').hidden) {
+      areaBox.hidden=true;return;
+    }
+    const r=bounds();
+    areaBox.hidden=!(r.width && r.height && (shapes().length || pending));
+    if (areaBox.hidden) return;
+    Object.assign(areaBox.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+    areaBox.replaceChildren();
+    for (const [i,a] of [...shapes(),...(pending?[pending]:[])].entries()) {
+      const oval=document.createElement('div');
+      oval.className='cxOval';
+      Object.assign(oval.style,{left:a.x*100+'%',top:a.y*100+'%',width:a.w*100+'%',height:a.h*100+'%'});
+      const badge=document.createElement('span');
+      badge.textContent=String(i+1);
+      oval.append(badge);areaBox.append(oval);
+    }
+  }
+  function updateAreas() {
+    if (!state || !panel.open) return;
+    const list=shapes(), locked=areaLocked();
+    if (locked && marking) stopMarking();
+    $('cxMark').disabled=locked || list.length>=12;
+    $('cxAreaAdd').disabled=$('cxMark').disabled;
+    $('cxAreas').hidden=tab==='Setup' || !state.current;
+    $('cxAreaCount').textContent=list.length?list.length+'/12':'';
+    $('cxAreaHelp').textContent=marking?'Drag to draw an oval. Release to add its note. Esc cancels.':
+      'Drag an oval around a part of the photo, then describe the change. Marked areas guide the edit and never appear in exports.';
+    const signature=JSON.stringify(list.map(({x,y,w,h})=>[x,y,w,h]));
+    const root=$('cxAreaNotes');
+    if (signature!==lastShapes || root.children.length!==list.length) {
+      lastShapes=signature;
+      root.replaceChildren(...list.map((a,i)=>{
+        const row=document.createElement('div');row.className='cxAreaNote';
+        const head=document.createElement('div');head.className='row spread';
+        const name=document.createElement('label');name.htmlFor='cxAreaNote'+i;name.textContent='Area '+(i+1);
+        const del=document.createElement('button');del.textContent='Remove';del.type='button';
+        del.setAttribute('aria-label','Remove area '+(i+1));
+        del.onclick=()=>run(()=>link.regions(shapes().filter((_,j)=>j!==i)));
+        head.append(name,del);
+        const note=document.createElement('textarea');note.id='cxAreaNote'+i;note.rows=2;note.maxLength=320;
+        note.placeholder='What should change here?';note.value=a.note;
+        note.oninput=()=>run(()=>link.regions(shapes().map((r,j)=>j===i?{...r,note:note.value}:r)));
+        row.append(head,note);return row;
+      }));
+    }
+    [...root.children].forEach((row,i)=>{
+      const note=row.querySelector('textarea');
+      if (note.value!==list[i].note) note.value=list[i].note;
+      note.disabled=row.querySelector('button').disabled=locked;
+    });
+    paintAreas();
+  }
+  async function startMarking() {
+    if (marking) {stopMarking();updateAreas();return;}
+    if (areaLocked() || shapes().length>=12) return;
+    if (tab==='Setup') showTab('Brief');
+    await setMode('fit');
+    marking=true;pressed('cxMark',true);areaImage.classList.add('cxMarking');
+    updateAreas();say('Draw an oval on the photo to add a targeted instruction.');
+  }
+  $('cxMark').onclick=$('cxAreaAdd').onclick=()=>run(startMarking);
+  const point=e=>{
+    const r=areaImage.getBoundingClientRect();
+    return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))];
+  };
+  areaImage.addEventListener('pointerdown',e=>{
+    if (!marking || e.button!==0 || areaLocked()) return;
+    e.preventDefault();drag=point(e);areaImage.setPointerCapture(e.pointerId);
+  });
+  areaImage.addEventListener('pointermove',e=>{
+    if (!drag) return;
+    const [x,y]=point(e),[a,b]=drag;
+    pending={x:Math.min(x,a),y:Math.min(y,b),w:Math.abs(x-a),h:Math.abs(y-b)};
+    paintAreas();
+  });
+  areaImage.addEventListener('pointercancel',()=>{drag=pending=null;paintAreas();});
+  areaImage.addEventListener('pointerup',e=>{
+    if (!drag) return;
+    const [a,b]=drag,[x,y]=point(e);
+    const rect={x:Math.min(a,x),y:Math.min(b,y),w:Math.abs(a-x),h:Math.abs(b-y),note:''};
+    drag=pending=null;
+    suppressClick=true;setTimeout(()=>suppressClick=false,0);
+    if (rect.w<.008 || rect.h<.008) {paintAreas();return;}
+    stopMarking();
+    run(()=>{
+      const index=shapes().length;link.regions([...shapes(),rect]);
+      const field=$('cxAreaNote'+index);field.scrollIntoView({block:'nearest'});field.focus();
+    });
+  });
+  new ResizeObserver(paintAreas).observe(areaImage);
+  areaImage.addEventListener('load',paintAreas);
   function clipping(result) {
     const rate=counts=>counts?.[4] ? (100*counts[3]/counts[4]).toFixed(2)+'%' : '';
     $('cxClip').textContent=result?.highs && result.lows?'High '+rate(result.highs)+' · Low '+rate(result.lows):'';
@@ -247,6 +362,8 @@
     if (next==='difference' && !draft || next==='before' && !draft) next='fit';
     if (next==='reference' && !state.refs.some(r=>r.id===reference)) next='fit';
     mode=next;
+    if (next!=='fit') stopMarking();
+    updateAreas();
     applyButtons();
     for (const [name,value] of Object.entries({Fit:'fit',Before:'before',Diff:'difference',Split:'split',Detail:'detail'})) {
       pressed('cx'+name,next===value);
@@ -520,7 +637,7 @@
     if (state.native?.welcome) run(()=>link.acknowledgePlan());
   };
   $('cxDevelop').onclick=()=>run(async()=>{
-    if (!state.intent.trim() && !state.feedback.trim() && !state.refs.length) {
+    if (!state.intent.trim() && !state.feedback.trim() && !state.refs.length && !state.regions.some(r=>r.note.trim())) {
       showTab('Brief');
       $('cxIntent').focus();
       say('Describe a change, choose an idea or add a reference photo.',true);
@@ -573,6 +690,7 @@
     $('cxTitle').textContent=external?'Edit with Codex':'Edit with ChatGPT';
     $('cxSetup').hidden=!external;
     $('cxConnect').hidden=!external || tab==='Setup';
+    updateAreas();
     $('cxExternalHint').hidden=!external;
     $('cxActions').hidden=external || loading;
     $('cxSignOut').hidden=external || login || !(connected || native.active);
@@ -674,6 +792,7 @@
       setMode(mode==='split'?'split':'fit');
     }
     if (tab==='Review' && !state.drafts.length) showTab('Brief');
+    updateAreas();
     promptText();
     if (lastState!==state.message || !errorText) say();
     lastState=state.message;
@@ -731,6 +850,7 @@
     ++cycle;
     ++inspecting;
     panel.classList.remove('cxDropping');
+    stopMarking();
     for (const image of panel.querySelectorAll('img')) image.removeAttribute('src');
     $('cxRefs').replaceChildren();
     $('cxStrip').replaceChildren();
@@ -739,6 +859,7 @@
   };
   panel.onkeydown=e=>{
     if ($('cxWelcome').open) return;
+    if (e.key==='Escape' && marking) {e.preventDefault();stopMarking();updateAreas();return;}
     if (committing || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input,textarea,select')) return;
     const key=e.key.toLowerCase();
     const target=({'s':'cxSplit','d':'cxDiff','f':'cxFit','\\':'cxBefore'})[key];

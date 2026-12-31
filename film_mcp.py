@@ -42,7 +42,7 @@ def _tool(name, description, **fields):
 
 
 TOOLS = [
-    _tool('film_context', 'Read the shared photo, reference images and roles, intent, protected '
+    _tool('film_context', 'Read the shared photo, reference images and roles, intent, marked areas, protected '
           'details, output destination and current revision. Start here.'),
     _tool('film_controls', 'Read the available film IDs, control ranges and local adjustment shapes.'),
     _tool('film_preview', 'Create a preview draft from the shared edit. Give it a short title and '

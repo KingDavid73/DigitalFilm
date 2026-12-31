@@ -4,22 +4,27 @@ const sessions = (() => {
   // recipe is a patch over one edit, so never carry it over a changed base.
   const notes = new Map();
   const signature = id => JSON.stringify(id===photo ? edit : adjustments.get(id));
+  const framing = id => {
+    const e = id===photo ? edit : adjustments.get(id);
+    return JSON.stringify([e?.crop ?? null,e?.angle ?? 0]);
+  };
   const memory = window.intentMemory = Object.freeze({
     read(id) {
       const row=notes.get(id);
       if (!row) return null;
       const data=structuredClone(row.data);
       if (data.pinned.length && row.base!==signature(id)) data.pinned=[];
+      if (data.regions?.length && row.frame!==framing(id)) data.regions=[];
       return data;
     },
-    write(id, {intent='',protect='',feedback='',pinned=[]}) {
+    write(id, {intent='',protect='',feedback='',regions=[],pinned=[]}) {
       if (!id || !fileIds.includes(id)) return;
       // Never copy the conversation, reference files, images, render tokens
       // or credentials into the session, even if a larger object is passed.
-      const data={intent,protect,feedback,pinned:pinned.slice(0,1).map(({title,rationale,settings})=>
+      const data={intent,protect,feedback,...(regions.length?{regions:structuredClone(regions)}:{}),pinned:pinned.slice(0,1).map(({title,rationale,settings})=>
         ({title,rationale,settings:structuredClone(settings)}))};
-      if (intent || protect || feedback || data.pinned.length) {
-        notes.set(id,{data,base:data.pinned.length ? signature(id) : null});
+      if (intent || protect || feedback || data.pinned.length || regions.length) {
+        notes.set(id,{data,base:data.pinned.length ? signature(id) : null,frame:regions.length?framing(id):null});
       } else notes.delete(id);
     },
     remove(id) { notes.delete(id); }
@@ -50,7 +55,7 @@ const sessions = (() => {
         <div id="sessionNotes">
           <label><input type="checkbox" id="sessionRemember" aria-describedby="sessionNoteInfo">
             Include edit briefs and pinned drafts</label>
-          <p class="muted" id="sessionNoteInfo">Keep the brief, protected details and refinement notes.
+          <p class="muted" id="sessionNoteInfo">Keep the brief, protected details, marked areas and refinement notes.
             One pinned recipe per photo stays available until you change the starting edit.
             Chat history and reference images stay out of the session.</p>
           <div class="row spread" id="sessionCurrent">

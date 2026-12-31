@@ -66,37 +66,39 @@ def sample_folders():
         yield Path.home() / 'Desktop' / 'Digital Film' / 'sample images'
 
 
-def choose(folder=False, export=False):
+def choose(folder=False, export=False, initial=None):
     import tkinter as tk
     from tkinter import filedialog
     window = tk.Tk()
     window.withdraw()
     window.attributes('-topmost', True)
+    initial = initial or next((p for p in sample_folders() if p.is_dir()), Path.home())
     if folder:
-        choice = filedialog.askdirectory(parent=window, title="Choose export folder" if export else "Browse a photo folder", mustexist=True)
+        choice = filedialog.askdirectory(parent=window, title="Choose export folder" if export else "Browse a photo folder",
+                                         initialdir=str(initial), mustexist=True)
         print(json.dumps(choice or None))
     else:
         names = filedialog.askopenfilenames(
             parent=window, title="Open photos in " + DISPLAY_NAME,
-            initialdir=str(next((p for p in sample_folders() if p.is_dir()), ROOT.parent)),
+            initialdir=str(initial),
             filetypes=[('Photographs', PHOTO_FILTER + tuple(x.upper() for x in PHOTO_FILTER)),
                        ('All files', '*.*')])
         print(json.dumps(list(names)))
     window.destroy()
 
 
-def choose_files():
+def choose_files(initial=None):
     # Keep the development launcher's Tk dialog on its own main thread.
-    dialog = subprocess.run([sys.executable, str(ROOT / 'app.py'), '--choose'],
+    dialog = subprocess.run([sys.executable, str(ROOT / 'app.py'), '--choose', *([str(initial)] if initial else [])],
                             capture_output=True)
     if dialog.returncode:
         raise ValueError('Could not open the system file chooser. Drop a photo in the window.')
     return json.loads(dialog.stdout)
 
 
-def choose_folder(export=False):
+def choose_folder(export=False, *, initial=None):
     flag = '--export-folder' if export else '--choose-folder'
-    dialog = subprocess.run([sys.executable, str(ROOT / 'app.py'), flag],
+    dialog = subprocess.run([sys.executable, str(ROOT / 'app.py'), flag, *([str(initial)] if initial else [])],
                             capture_output=True)
     if dialog.returncode:
         raise ValueError('Could not open the folder chooser. Try the Digital Film shortcut.')
@@ -281,9 +283,38 @@ class Destination:
         return default
 
 
+class SourceLocation(Destination):
+    """Remember a source independently of the export destination; read-only is fine."""
+    @staticmethod
+    def check(folder):
+        if not folder.is_absolute() or not folder.is_dir():
+            raise ValueError('Photo folder unavailable.')
+
+    def remember(self, folder):
+        if self.file is None:
+            self.folder = Path(folder)
+            return
+        try:
+            self.change(folder)
+        except (ValueError, OSError):
+            # A read-only preference directory must not block photo browsing.
+            self.folder = Path(folder)
+
+    def initial(self):
+        return available_folder(self.folder)
+
+
+def available_folder(folder):
+    try:
+        return folder if folder and folder.is_dir() else None
+    except OSError:
+        return None
+
+
 class Library:
     def __init__(self, paths, scratch, drop_folder=None, preference=None):
         self.destination = Destination(preference)
+        self.source = SourceLocation(preference.with_name("source-folder.json") if preference else None)
         self.items = {}
         self.ir_defaults = {}
         self.current = None
@@ -310,7 +341,8 @@ class Library:
             except (OSError, ValueError) as error:
                 self.browse_error = str(error)
             return
-        self.add(paths)
+        if self.add(paths):
+            self.source.remember(self.items[self.current].parent)
         if not self.items:
             for folder in sample_folders():
                 try:
@@ -338,6 +370,7 @@ class Library:
             known.setdefault(path, key)  # Prefer the master over a virtual copy.
         self.browse_items = {known.get(p) or secrets.token_hex(8): p for p in paths}
         self.browse_name = root.name or str(root)
+        self.source.remember(root)
         return self.browser()
 
     def browser(self):
@@ -951,7 +984,7 @@ class Handler(BaseHTTPRequestHandler):
             if data.get('default') is True:
                 photos.destination.change(None)
             else:
-                chosen = self.server.export_chooser()
+                chosen = self.server.export_chooser(initial=available_folder(photos.destination.folder))
                 if chosen:
                     photos.destination.change(chosen)
             self.send(photos.destination.info())
@@ -961,7 +994,7 @@ class Handler(BaseHTTPRequestHandler):
         elif action == 'map-dust':
             self.send(photos.transfer_dust(data))
         elif action == 'browse-folder':
-            folder = self.server.folder_chooser()
+            folder = self.server.folder_chooser(initial=photos.source.initial())
             self.send(photos.open_folder(folder) if folder else None)
         elif action == 'browse-inspect':
             image, headers = photos.inspect(data)
@@ -972,9 +1005,11 @@ class Handler(BaseHTTPRequestHandler):
             photos.edit_browsed(data.get('id'))
             self.send(photos.state())
         elif action == 'open':
-            paths = self.server.chooser()
-            if paths and not photos.add(paths):
-                raise ValueError('Select a RAW, TIFF, JPEG or PNG.')
+            paths = self.server.chooser(initial=photos.source.initial())
+            if paths:
+                if not photos.add(paths):
+                    raise ValueError('Select a RAW, TIFF, JPEG or PNG.')
+                photos.source.remember(photos.items[photos.current].parent)
             self.send(photos.state())
         elif action == 'select' and data.get('id') in photos.items:
             photos.current = data['id']
@@ -1010,7 +1045,7 @@ def server_context(paths, handler=Handler, *, chooser=choose_files, folder_choos
     with tempfile.TemporaryDirectory(prefix='DigitalFilm-') as temp:
         with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
             server.photos = Library(paths, Path(temp), drop_folder, preference or preference_path())
-            server.export_chooser = export_chooser or (lambda: choose_folder(export=True))
+            server.export_chooser = export_chooser or (lambda *, initial=None: choose_folder(export=True, initial=initial))
             server.chooser = chooser
             server.folder_chooser = folder_chooser
             server.preview_slots = threading.BoundedSemaphore(2)
@@ -1040,12 +1075,10 @@ def serve(paths, browser=True):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['--choose']:
-        choose()
-    elif sys.argv[1:] == ['--choose-folder']:
-        choose(folder=True)
-    elif sys.argv[1:] == ['--export-folder']:
-        choose(folder=True, export=True)
+    if len(sys.argv) in (2, 3) and sys.argv[1] in ('--choose', '--choose-folder', '--export-folder'):
+        flag = sys.argv[1]
+        choose(folder=flag != '--choose', export=flag == '--export-folder',
+               initial=Path(sys.argv[2]) if len(sys.argv) == 3 else None)
     elif os.environ.get('DIGITAL_FILM_COMPARE_590') == '1':
         from ir_sheet import run
         sys.exit(run(sys.argv[1:], Library))

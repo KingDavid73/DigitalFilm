@@ -42,7 +42,10 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(state['current'], state['files'][1]['id'])
         self.assertEqual(self.lib.items[state['current']], self.paths[0])
         self.assertEqual(self.handle('session-list', {})['sessions'], [])
-        self.assertFalse(self.folder.parent.exists())
+        # Source navigation remembers the launch folder, but browsing and
+        # virtual copies must not create a saved session or signing key.
+        self.assertEqual({p.name for p in self.folder.parent.iterdir()}, {'source-folder.json'})
+        self.assertFalse(self.folder.exists())
         payload = self.recipe()
         saved = self.handle('session-save', payload)
         reopened = Library([self.paths[1]], self.scratch, preference=self.preference)
@@ -102,7 +105,7 @@ class SessionTests(unittest.TestCase):
         first, original, last = self.lib.items
         self.lib.current = original
         copy = self.handle('virtual-copy', dict(id=original))['current']
-        original_note, copy_note = self.intent(), dict(intent='Bolder light', pinned=[])
+        original_note, copy_note = self.intent() | dict(regions=[dict(x=.1,y=.2,w=.3,h=.2,note='Lift this face')]), dict(intent='Bolder light', pinned=[])
         saved = self.handle('session-save', self.recipe() | dict(
             rememberIntent=True, intents={original:original_note, copy:copy_note, last:dict(intent='Third')}))
         reopened = self.handle('session-open', saved)
@@ -128,7 +131,11 @@ class SessionTests(unittest.TestCase):
         base = self.intent()
         pin = base['pinned'][0]
         bad = [dict(history=['secret']), dict(references=['path']), dict(intent='x'*1501),
-               dict(feedback=42), dict(pinned=[pin, pin]), dict(pinned=[pin | dict(jpeg='image')])]
+               dict(feedback=42), dict(regions=[dict(x=.8,y=0,w=.4,h=.3,note='Out of frame')]),
+               dict(regions=[dict(x=.1,y=0,w=.3,h=.3,note=42)]),
+               dict(regions=[dict(x=.1,y=0,w=.3,h=.3,note='x'*321)]),
+               dict(regions=[dict(x=.1,y=0,w=.3,h=.3,note='Fine')]*13),
+               dict(pinned=[pin, pin]), dict(pinned=[pin | dict(jpeg='image')])]
         for values in (dict(path='/a.jpg'), dict(contrast='password'), dict(stock='fake'),
                        dict(studio=dict(jwt='no')), dict(add_masks=[dict(type='radial', path='file')]),
                        dict(add_brush=[dict(ref='private')]), dict(auto={'client_id':'no'})):

@@ -113,6 +113,47 @@ class BrowserTests(unittest.TestCase):
             self.assertEqual(Path(self.post('export', dict(id=key))['path']).parent,
                              self.album / 'Developed')
 
+    def test_source_and_export_chooser_locations_are_independent(self):
+        dest = self.root / 'OneDrive' / 'Exports'
+        dest.mkdir(parents=True)
+        second = self.root / 'Next shoot'
+        second.mkdir()
+        another = second / 'Frame.jpg'
+        another.write_bytes(self.path.read_bytes())
+        with self.session(self.album, None, second) as photos:
+            self.server.export_chooser = Mock(side_effect=[dest, None])
+            self.post('browse-folder')
+            self.server.folder_chooser.assert_called_with(initial=None)
+            key = self.post('browse-folder')  # Cancel preserves the starting location.
+            self.assertIsNone(key)
+            self.server.folder_chooser.assert_called_with(initial=self.album)
+            self.post('browse-edit', {'id': photos.browser()['files'][0]['id']})
+            self.post('export-folder')
+            self.server.export_chooser.assert_called_with(initial=None)
+            self.assertEqual(Path(self.post('export', dict(id=photos.current, format='jpeg'))['path']).parent, dest)
+            self.post('browse-folder')
+            self.server.folder_chooser.assert_called_with(initial=self.album)
+            self.post('export-folder')
+            self.server.export_chooser.assert_called_with(initial=dest)
+        with self.session(None, None) as photos:
+            self.server.export_chooser = Mock(return_value=None)
+            self.post('browse-folder')
+            self.server.folder_chooser.assert_called_with(initial=second)
+            self.server.chooser = Mock(return_value=[self.path])
+            self.post('open')
+            self.server.chooser.assert_called_with(initial=second)
+            self.post('browse-folder')
+            self.server.folder_chooser.assert_called_with(initial=self.album)
+            self.post('export-folder')
+            self.server.export_chooser.assert_called_with(initial=dest)
+            self.post('export-folder', {'default': True})
+        with self.session(None) as photos:
+            self.server.export_chooser = Mock(return_value=None)
+            self.post('browse-folder')
+            self.server.folder_chooser.assert_called_with(initial=self.album)
+            self.post('export-folder')
+            self.server.export_chooser.assert_called_with(initial=None)
+
     def test_missing_or_unwritable_export_folder(self):
         dest = self.root / 'OneDrive'
         dest.mkdir()

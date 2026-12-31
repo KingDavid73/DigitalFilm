@@ -103,10 +103,21 @@ _PIN_CHOICES = {
 
 def _check_intent(record):
     limits = dict(intent=1500, protect=600, feedback=800)
-    if (not isinstance(record, dict) or record.keys() - limits.keys() - {'pinned'}
+    if (not isinstance(record, dict) or record.keys() - limits.keys() - {'pinned', 'regions'}
             or any(not isinstance(record.get(k, ''), str) or len(record.get(k, '')) > limit
                    for k, limit in limits.items())):
         raise ValueError('Invalid edit brief.')
+    regions = record.get('regions', [])
+    if not isinstance(regions, list) or len(regions) > 12:
+        raise ValueError('Invalid marked areas.')
+    for region in regions:
+        if (not isinstance(region, dict) or region.keys() != {'x', 'y', 'w', 'h', 'note'}
+                or not isinstance(region['note'], str) or len(region['note']) > 320
+                or any(type(region[k]) not in (int, float) or not 0 <= region[k] <= 1
+                       for k in ('x', 'y', 'w', 'h'))
+                or not region['w'] or not region['h']
+                or region['x'] + region['w'] > 1.000001 or region['y'] + region['h'] > 1.000001):
+            raise ValueError('Invalid marked area.')
     pins = record.get('pinned', [])
     if not isinstance(pins, list) or len(pins) > 1:
         raise ValueError('Keep one pinned draft per photo.')

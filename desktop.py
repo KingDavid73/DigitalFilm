@@ -53,7 +53,7 @@ def _dialog_owner():
     return owner if DISPLAY_NAME in title.value else None
 
 
-def choose_windows():
+def choose_windows(*, initial=None):
     """Unicode, multi-select Windows dialog. The embedded Python has no Tk."""
     from ctypes import wintypes as w
 
@@ -79,7 +79,7 @@ def choose_windows():
     dialog.nFilterIndex = 1
     dialog.lpstrFile = ctypes.cast(names, w.LPWSTR)
     dialog.nMaxFile = len(names)
-    dialog.lpstrInitialDir = str(pictures())
+    dialog.lpstrInitialDir = str(initial or pictures())
     # Explorer, multi-select, require files and folders, hide read-only,
     # keep the working directory and leave selections out of Recent Items.
     dialog.Flags = 0x80000 | 0x200 | 0x1000 | 0x800 | 0x4 | 0x8 | 0x2000000
@@ -102,7 +102,7 @@ def _shell_call(interface, slot, *args):
     return prototype(table[slot])(interface, *args)
 
 
-def choose_folder_windows(title='Browse photos in ' + DISPLAY_NAME):
+def choose_folder_windows(title='Browse photos in ' + DISPLAY_NAME, *, initial=None):
     """Use the Explorer folder picker on this request's own COM thread."""
     from uuid import UUID
 
@@ -114,6 +114,7 @@ def choose_folder_windows(title='Browse photos in ' + DISPLAY_NAME):
     iid = UUID('D57C7288-D4AD-4768-BE02-9D969532D960').bytes_le  # IFileOpenDialog
     dialog = ctypes.c_void_p()
     item = ctypes.c_void_p()
+    start = ctypes.c_void_p()
     path = ctypes.c_wchar_p()
     ole = ctypes.windll.ole32
     check(ole.CoInitializeEx(None, 2 | 4))  # apartment threaded, disable OLE 1 DDE
@@ -126,6 +127,23 @@ def choose_folder_windows(title='Browse photos in ' + DISPLAY_NAME):
         flags.value |= 0x8 | 0x20 | 0x40 | 0x800 | 0x100000 | 0x2000000
         check(_shell_call(dialog, 9, flags))  # SetOptions
         check(_shell_call(dialog, 17, ctypes.c_wchar_p(title)))  # SetTitle
+        # Windows remembers the last location of FileOpenDialog globally.
+        # SetFolder (not SetDefaultFolder) makes the explicit starting folder win.
+        # Give each use its own shell history as well.
+        client = UUID('7e9e5c0b-cf4b-415e-b0ef-9a21d30b4d32' if title == 'Choose export folder'
+                      else 'ac002196-dcaf-4bb0-97ca-0fe850d601dd').bytes_le
+        guid = (ctypes.c_ubyte * 16).from_buffer_copy(client)
+        check(_shell_call(dialog, 24, ctypes.pointer(guid)))  # SetClientGuid
+        start_path = initial if initial else pictures()
+        if not start_path.is_dir():
+            start_path = Path.home()
+        shell = ctypes.windll.shell32
+        shell.SHCreateItemFromParsingName.restype = ctypes.c_int32
+        shell_iid = (ctypes.c_ubyte * 16).from_buffer_copy(UUID('43826d1e-e718-42ee-bc55-a1e261c37bfe').bytes_le)
+        hr = shell.SHCreateItemFromParsingName(ctypes.c_wchar_p(str(start_path)), None,
+                                               ctypes.byref(shell_iid), ctypes.byref(start))
+        if hr >= 0 and start:
+            check(_shell_call(dialog, 12, start))  # SetFolder
         result = _shell_call(dialog, 3, ctypes.c_void_p(_dialog_owner()))  # Show
         if result & 0xffffffff == 0x800704C7:  # HRESULT_FROM_WIN32(ERROR_CANCELLED)
             return None
@@ -137,6 +155,8 @@ def choose_folder_windows(title='Browse photos in ' + DISPLAY_NAME):
     finally:
         if path:
             ole.CoTaskMemFree(path)
+        if start:
+            _shell_call(start, 2)
         if item:
             _shell_call(item, 2)  # Release
         if dialog:
@@ -214,7 +234,7 @@ def run_session(app, paths, opener=launch):
     pick_folder = choose_folder_windows if sys.platform == 'win32' else app.choose_folder
     drop = pictures() / 'Digital Film' / 'Developed'
     with app.server_context(paths, WindowHandler, chooser=pick, folder_chooser=pick_folder,
-                            export_chooser=(lambda: choose_folder_windows('Choose export folder'))
+                            export_chooser=(lambda *, initial=None: choose_folder_windows('Choose export folder', initial=initial))
                             if sys.platform == 'win32' else None, drop_folder=drop) as server:
         server.timeout = .5
         server.windows = 0

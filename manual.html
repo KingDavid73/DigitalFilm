@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.14.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.15.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.14.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.15.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -282,7 +282,7 @@ th,td{padding:4px 7px}
 <li>Choose <b>Open folder</b>. Digital Film reads supported images directly inside the folder in filename order. Open a subfolder separately. <b>Open photo</b> also accepts several selected files.</li>
 <li>If JPEGs are missing, clear <b>RAW only</b>. It starts on when a folder contains RAWs. <b>Camera</b> shows a fast embedded preview when available. <b>RAW</b> tests the original conversion.</li>
 <li>Move with <b>←</b> and <b>→</b>. Press <b>F</b> for full screen. Click or press <b>Space</b> to see original pixels, then drag to pan. Browse checks source detail independently of export sizing and editor adjustments.</li>
-<li>Press <b>P</b> on each keeper. <b>Picks</b> filters the view to marked frames. Changing folders clears the picks.</li>
+<li>Press <b>P</b> on each keeper. <b>Picks</b> filters the view to marked frames. Changing folders clears the picks. Open folder remembers the last source location you selected, independent of the export folder, including across restarts.</li>
 <li>On a frame marked <b>Picked</b>, press <b>Enter</b> or choose <b>Edit photo</b>. All the picks join the editor. On an unpicked frame, only that frame joins.</li>
 </ol>
 <h3>Switch photos while editing</h3>
@@ -306,7 +306,7 @@ th,td{padding:4px 7px}
 <li><b>Keep originals available.</b> Moved or changed files may be skipped. Restore the originals to their saved paths and reopen. Use Save as for a partially restored session.</li>
 <li><b>Avoid temporary drops.</b> Even one image dropped into the editor window blocks saving the session. Export important results first and reopen disk files in a fresh editor. Dropping files on the Windows shortcut opens them from disk.</li>
 <li><b>Back up both parts.</b> Keep the original photographs, the folder <code>%LOCALAPPDATA%\Digital Film\sessions</code> and the adjacent <code>.session-key</code> file together in your backup.</li>
-<li><b>Include edit briefs and pinned drafts</b> is optional. It keeps notes and one pinned proposal per photo while its starting edit stays unchanged. Reference images, full chats and sign-in details stay out of the session.</li>
+<li><b>Include edit briefs and pinned drafts</b> is optional. It keeps notes, marked areas and one pinned proposal per photo while its starting edit stays unchanged. Reference images, full chats and sign-in details stay out of the session.</li>
 </ul>
 </section>
 <section id="crop" data-group="Develop">
@@ -584,7 +584,7 @@ th,td{padding:4px 7px}
 <h3>Remember a OneDrive folder</h3>
 <ol>
 <li>Scroll to <b>Export → Save to → Change</b>. Pick a writable folder in your locally synced OneDrive directory.</li>
-<li>Confirm the path before choosing <b>Export JPEG</b> or <b>Export TIFF</b>. The preference applies to single files and <a href="#sets">sets</a>, including after you restart. OneDrive handles syncing separately.</li>
+<li>Confirm the path before choosing <b>Export JPEG</b> or <b>Export TIFF</b>. The preference applies to single files and <a href="#sets">sets</a>, including after you restart. OneDrive handles syncing separately. Change starts at your saved export folder. Open folder and Open photo use the separate source location.</li>
 <li><b>Use default</b> restores the <b>Developed</b> folder alongside each original. For temporary editor-window drops in the installed app the default is <code>Pictures\Digital Film\Developed</code>. Existing names get numbered suffixes.</li>
 </ol>
 <h3>Choose a size</h3>
@@ -636,11 +636,14 @@ th,td{padding:4px 7px}
 <li>Select the closest version and ask for one specific change. <b>Refine draft</b> builds on that version. <b>Apply</b> makes an undoable edit. <b>Apply to virtual copy</b> keeps both versions.</li>
 <li>Inspect masks and named brush layers in the normal tools. Check a <a href="#proof">rendered proof</a> and save the session. You can optionally retain the brief and a pinned draft in <a href="#sessions">Sessions</a>.</li>
 </ol>
+<h3>Give instructions to a specific area</h3>
+<ol><li>Choose <b>Mark area</b> in the ChatGPT panel, then drag an oval over the subject or detail. A numbered guide and note field appear.</li><li>Describe the change or what to protect. For example, “Lift the face a little, keep natural skin texture.” Add up to twelve areas.</li><li>Choose <b>Develop draft</b> or <b>Refine draft</b>. The assistant receives the area bounds and your notes with the photo and can use local masks and brush strokes. External Codex can read the same notes when you share the photo.</li><li>Switch to Fit to see the guides. Edit a note, remove an area or add another during review. The guides never appear in the developed image or export.</li></ol>
+<p>Keep your framing consistent. Changing the crop or rotation hides previous marks to avoid applying a note to the wrong region. Marked areas are included when a session is saved with <b>Include edit briefs and pinned drafts</b>.</p>
 <h3>A brief and a refinement</h3>
 <blockquote>“Let me notice the yellow nose first, then the texture of the clouds. Use the warm afternoon light in reference one and the restrained blues in reference two. Keep detail in the white paint. This is for a phone.”</blockquote>
 <blockquote>“Keep the sky from this draft. Open the shadow under the wing a little, and leave the grass dark enough to separate the plane.”</blockquote>
 <h3>Privacy and usage</h3>
-<p>Signing in and listing models do not send a photo. <b>Develop draft</b> and subsequent turns use your plan or credits and can make several requests. The native connection sends OpenAI the rendered preview, a selected draft when applicable, reduced references, settings, visible layer names, measurements, notes, your brief and up to eight recent messages. It can request extra renders and detail crops. People, locations and text may be identifiable.</p>
+<p>Signing in and listing models do not send a photo. <b>Develop draft</b> and subsequent turns use your plan or credits and can make several requests. The native connection sends OpenAI the rendered preview, a selected draft when applicable, reduced references, settings, visible layer names, measurements, marked-area coordinates and notes, your brief and up to eight recent messages. It can request extra renders and detail crops. People, locations and text may be identifiable.</p>
 <p>The native tools omit source files, paths and reference filenames. They cannot browse other files, apply the result or export. Stopping cannot recall material already sent or reverse usage. Only share material you are comfortable sending.</p>
 <p><b>Sign out</b> ends the connection. <b>Forget</b> removes the saved account from this installation. <b>Manage usage</b> opens usage settings. If access is unavailable, keep editing locally or use <a href="#recipes">a recipe</a>.</p>
 </section>
@@ -745,7 +748,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.14.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.15.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>
