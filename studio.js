@@ -45,7 +45,7 @@ const studioLight = (() => {
           </div>
         </div>
         <div id="studioLighting"></div>
-        <p class="muted" id="studioDirectionHint">Drag K (key) or R (rim) on the photo, or use their rotation sliders. Zero restores the preset angle. Adjusting the oval keeps the lights aimed in place. Fill follows the key.</p>
+        <p class="muted" id="studioDirectionHint">Drag K (key) or R (rim) on the photo, or use their rotation sliders. Zero restores the preset angle. Softness ranges from a small hard light at 0% through the preset at 50% to a large soft light at 100%. Fill follows the key.</p>
         <div class="row spread" id="studioPosition">
           <strong>Subject area</strong>
           <button id="studioCenter" class="plain">Reset position</button>
@@ -84,6 +84,10 @@ const studioLight = (() => {
     $(parent).append(row);
     const input = row.querySelector('input'), value = row.querySelector('output');
     Object.assign(input,{min,max,step});
+    if (key.endsWith('_softness')) {
+      input.title='0% hard light · 50% preset softness · 100% soft light';
+      input.setAttribute('aria-describedby','studioDirectionHint');
+    }
     sliders.push(() => {
       const v = draft[key]*scale;
       input.value = v;
@@ -98,9 +102,11 @@ const studioLight = (() => {
   }
   range('studioLighting','amount','Intensity',0,150,1,'%');
   range('studioLighting','key_angle','Key rotation',-180,180,1,'°');
+  range('studioLighting','key_softness','Key softness',0,100,1,'%');
   range('studioLighting','fill','Fill',0,100,1,'%');
   range('studioLighting','rim','Rim',0,100,1,'%');
   range('studioLighting','rim_angle','Rim rotation',-180,180,1,'°');
+  range('studioLighting','rim_softness','Rim softness',0,100,1,'%');
   range('studioLighting','background','Background',-2,2,.05,' EV');
   range('studioShape','rx','Width',4,200,1,'%',200);
   range('studioShape','ry','Height',4,200,1,'%',200);
@@ -109,7 +115,7 @@ const studioLight = (() => {
     const button = document.createElement('button');
     button.dataset.style = style;
     button.innerHTML = `<span aria-hidden="true"></span>${name}`;
-    button.onclick = () => change({style,fill,rim,background,amount:draft.amount || 100});
+    button.onclick = () => change({style,fill,rim,background,key_softness:50,rim_softness:50,amount:draft.amount || 100});
     $('studioLooks').append(button);
   }
   for (const button of panel.querySelectorAll('[data-side]')) {

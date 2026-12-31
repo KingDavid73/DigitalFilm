@@ -71,12 +71,40 @@ class LightingOutputTests(unittest.TestCase):
                 with self.subTest(field=field,val=val), self.assertRaises(ValueError):
                     gain(**{field:val})
 
+    def test_independent_key_and_rim_softness(self):
+        def gain(**patch):
+            studio=dict(style='split', amount=100, fill=0, rim=0,
+                        x=.5,y=.5,rx=.43,ry=.43) | patch
+            return LocalLight.from_data(dict(studio=studio)).apply(
+                np.full((301,301,3),.18,'f'),0,0,301,301)
+        preset=gain()
+        np.testing.assert_array_equal(preset,gain(key_softness=50,rim_softness=50))
+        hard=gain(key_softness=0)
+        soft=gain(key_softness=100)
+        slope=lambda a: np.max(np.abs(np.diff(a[150,80:221])))
+        self.assertGreater(slope(hard),3*slope(preset))
+        self.assertGreater(slope(preset),3*slope(soft))
+        self.assertEqual(hard[150,150],soft[150,150])
+        self.assertEqual(hard[0,0],soft[0,0])
+        np.testing.assert_array_equal(preset,gain(rim_softness=100))
+        hard_rim=gain(rim=100,rim_softness=0)-preset
+        normal_rim=gain(rim=100)-preset
+        soft_rim=gain(rim=100,rim_softness=100)-preset
+        self.assertGreater(soft_rim[150,200],normal_rim[150,200]+.1)
+        self.assertGreater(normal_rim[150,200],hard_rim[150,200])
+        self.assertGreater(hard_rim[150,257],hard_rim[150,200]+.3)
+        self.assertEqual(hard_rim[0,0],soft_rim[0,0])
+        for field in ('key_softness','rim_softness'):
+            for val in (-1,101,'50',True,float('nan')):
+                with self.subTest(field=field,val=val), self.assertRaises(ValueError):
+                    gain(**{field:val})
+
     def test_rotated_studio_native_detail_and_emulsion_parity(self):
         pixels=np.random.default_rng(43).integers(2000,62000,(450,4096,3),dtype=np.uint16)
         frame=Frame(pixels,1.7,'Studio band',100,3,0.)
         settings=Adjustments(stock='portra400',emulsion='auto',film_scale='35mm')
         light=LocalLight.from_data(dict(studio=dict(amount=85,style='softbox',angle=27,
-            key_angle=98,rim_angle=-71,rx=.22,ry=.47,fill=25,rim=52)))
+            key_angle=98,rim_angle=-71,key_softness=13,rim_softness=83,rx=.22,ry=.47,fill=25,rim=52)))
         full=frame.photo(settings,tiff=True,lighting=light)
         np.testing.assert_array_equal(full,frame.photo(replace(settings,emulsion='full'),tiff=True,lighting=light))
         detail=frame.photo(settings,tiff=True,preview=True,detail=(.5,390/450,320,100),lighting=light)

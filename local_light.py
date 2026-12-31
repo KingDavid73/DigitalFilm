@@ -181,6 +181,8 @@ class Studio:
     background: float
     key_angle: float = 0.
     rim_angle: float = 0.
+    key_softness: float = 50.
+    rim_softness: float = 50.
 
     @classmethod
     def from_data(cls, d):
@@ -195,7 +197,8 @@ class Studio:
                    _number(d,'rx',.32,1e-8,10000), _number(d,'ry',.48,1e-8,10000),
                    _number(d,'angle',0,-180,180), _number(d,'fill',50,0,100),
                    _number(d,'rim',15,0,100), _number(d,'background',-.6,-2,2),
-                   _number(d,'key_angle',0,-180,180), _number(d,'rim_angle',0,-180,180))
+                   _number(d,'key_angle',0,-180,180), _number(d,'rim_angle',0,-180,180),
+                   _number(d,'key_softness',50,0,100), _number(d,'rim_softness',50,0,100))
 
     def gain(self, rgb, x, y, width, height, infrared):
         # Dimensionless geometry, shared by reduced previews and every tile.
@@ -228,7 +231,18 @@ class Studio:
             scale = hypot(h, k)/hypot(a, b)
             return a*scale, b*scale
 
+        # Approximate the wider penumbra from a larger apparent source.
+        # Interpolate widths logarithmically for useful control over small
+        # lights. Fifty is the original style response, not a common width.
+        def source_width(value, hard, preset, soft):
+            if value == 50:
+                return preset
+            if value < 50:
+                return hard * (preset/hard)**(value/50.)
+            return preset * (soft/preset)**((value-50.)/50.)
+
         h, k = direction(sign*lateral, -elevation, self.key_angle)
+        spread = source_width(self.key_softness, .075, spread, 3.0)
         key = _smooth(.5 + (h*u + k*v)/spread)
         # Shadow-side fill in linear light. A broad edge lift on the opposite
         # side favors existing midtones so a dark backdrop stays clean.
@@ -239,7 +253,16 @@ class Studio:
         np.maximum(gray, 0., out=gray)
         if self.rim:
             h, k = direction(-sign, -.25, self.rim_angle)
-            edge = np.exp(-((r2 - .68)/.34)**2) * _smooth(.38 + h*u + k*v)
+            # A harder rim stays close to the edge and has a sharper cutoff
+            # along its direction; a broad source spills farther inward.
+            width = source_width(self.rim_softness, .085, .34, .85)
+            transition = source_width(self.rim_softness, .25, 1., 2.5)
+            if self.rim_softness == 50:
+                # Keep old recipes bit-identical, including arithmetic order.
+                directional = _smooth(.38 + h*u + k*v)
+            else:
+                directional = _smooth(.5 + ((h*u + k*v)-.12)/transition)
+            edge = np.exp(-((r2 - .68)/width)**2) * directional
             stops += (self.rim/100.) * 1.8 * edge * (gray / (gray + .045))
         delta = self.background + subject * (stops - self.background)
         # Ease positive gain as scene luminance nears white. Keep channel

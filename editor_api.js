@@ -34,7 +34,7 @@
     shadows:signed,warmth:signed,tint:signed,saturation:signed,clarity:signed,
     low:pct,high:pct,softness:pct,feather:pct};
   const studio={...radial,style:['softbox','split','beauty','low-key','high-key'],amount:range(0,150),
-    side:['left','right'],key_angle:angle,rim_angle:angle,fill:pct,rim:pct,background:exposure};
+    side:['left','right'],key_angle:angle,rim_angle:angle,key_softness:pct,rim_softness:pct,fill:pct,rim:pct,background:exposure};
   const layer={range:['all','shadows','midtones','highlights'],ev:exposure};
   const stroke={r:range(.001,1,.00001),feather:pct,flow:range(1,100)};
   const keysOf = () => ({...common,...(edit.infrared?infrared:standard),
@@ -278,7 +278,7 @@
       'Available settings (min..max/step, | means choices). Strength and grain 1=100%. Stock selects film. Use development only with portra400. '+JSON.stringify(schema(c.settings)),
       'Optional color arrays. '+[c.grade_hues,c.grade_amounts,c.hsl,c.tone_curve].map((d,i)=>['grade_hues','grade_amounts','hsl','tone_curve'][i]+' '+d).join('. '),
       'Coordinates are 0..1 from top left within the cropped photograph, excluding export margins. Angles clockwise. Protect highlights. Local controls go inside settings.',
-      'studio (object, set amount above zero to enable, place ellipse on subject, angle rotates the oval; key_angle and rim_angle rotate their lighting directions clockwise relative to the preset side) '+JSON.stringify(schema(c.studio)),
+      'studio (object, set amount above zero to enable, place ellipse on subject, angle rotates the oval; key_angle and rim_angle rotate their lighting directions clockwise relative to the preset side; key_softness and rim_softness 0 hard, 50 preset, 100 soft) '+JSON.stringify(schema(c.studio)),
       'add_masks (array, 8 total including existing). Each has type radial or linear, with corresponding fields '+JSON.stringify({radial:schema(c.add_masks.radial),linear:schema(c.add_masks.linear),either:schema(c.add_masks.local)}),
       'add_brush (array, 12 total layers including existing). Use descriptive short names and sparse normalized point paths. Radius r is relative to the short side. Example '+JSON.stringify([{name:'Ridge',ev:.3,range:'midtones',strokes:[{r:.04,feather:85,flow:45,points:[[.2,.45],[.45,.3]]}]}])+' Each layer '+JSON.stringify(schema(c.add_brush.layer))+' each stroke '+JSON.stringify(schema(c.add_brush.stroke))
     ].join('\n');

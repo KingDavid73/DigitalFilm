@@ -14,7 +14,7 @@ The native connection is a preview. It uses [Sign in with ChatGPT](https://devel
 
 ### Aim Studio lighting
 
-Studio's angle parameter rotates the subject oval. The key_angle and rim_angle parameters independently turn the key and rim light clockwise in image pixels relative to the style's Left or Right starting direction, within −180° to +180°. Both default to zero. In the editor drag the K or R handle or use the rotation sliders. Fill remains tied to the key's shadow side. These tools shape existing brightness without a physical depth model.
+Studio's angle parameter rotates the subject oval. The key_angle and rim_angle parameters independently turn the key and rim light clockwise in image pixels relative to the style's Left or Right starting direction, within −180° to +180°. Both default to zero. In the editor drag the K or R handle or use the rotation sliders. Fill remains tied to the key's shadow side. The optional key_softness and rim_softness parameters range from 0 to 100 and default to 50 to preserve each style. Lower values concentrate the transition; greater values broaden the key gradient or wrap rim light farther inward. These are independent of intensity and direction. These tools shape existing brightness without a physical depth model.
 
 ### Mark a target area
 
