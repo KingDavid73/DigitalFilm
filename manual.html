@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.19.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.20.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.19.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.20.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -478,7 +478,7 @@ th,td{padding:4px 7px}
 <p>Try a 35 mm border on Portra 400, a 12% burn from the left, and an Amber leak from the right at 40% Amount and 25% Width. <b>6× diff</b> hides the border and shows where the leak and cutoff change the picture.</p>
 <h3>Check the finished file</h3>
 <p>Use <b>Fit</b> to see the edges and <b>100%</b> for the picture itself. At <b>Full size</b>, the border adds pixels outside the crop. For a custom long edge or a platform preset, both photo and film fit inside that size. Check the <a href="#proof">export preview</a> before saving.</p>
-<p>To share the effect, choose <a href="#sets">Apply to…</a> and select <b>Film borders, leaks &amp; roll ends</b>. This copies the frame number too. Change it on individual photos to make a sequence.</p>
+<p>To share the effect, choose <a href="#sets">Apply to…</a> and select <b>Film borders, leaks &amp; roll ends</b>. This copies the frame number too. Use <a href="#sets">Export set…</a> to number the finished photos in order.</p>
 </section>
 <section id="infrared" data-group="Film &amp; print">
 <div class="cap">13 &nbsp;/&nbsp; Film &amp; print</div><h2>590 nm infrared</h2>
@@ -596,6 +596,9 @@ th,td{padding:4px 7px}
 <div class="tip">The arrow next to <b>Apply to…</b> reverses the last group change or paste. It respects later edits on changed frames and clears that export group. Save a session before a large transfer.</div>
 <h3>Export the group</h3>
 <p>After a successful paste or group application, select a member of the latest group and choose <b>Export set…</b>. The group needs at least two frames. Picking alone does not create an export group. Verify the list, deselect any unwanted photos and choose <b>Export N photos</b>.</p>
+<h3>Number a roll</h3>
+<p>When a 35 mm or 120 border has <b>Edge markings</b> on, <b>Number frames in order</b> starts checked. <b>Start at</b> follows the first selected marked photo until you type a different number. For example, start at 14 and the next marked photos get 15 and 16. Check the numbers beside the filenames. Unchecked photos and photos without visible markings take no number. After 99 the next frame is 1.</p>
+<p>Turn off automatic numbering before starting to use each photo’s own FX number. The setting only affects this export. When you resume in the same window, saved and failed frames keep their numbers so a retry uses the same number.</p>
 <p>Each frame keeps its current crop and edits. Format, size and finishing choices are shared. <b>Stop after this photo</b> pauses the queue. Use <b>Export N photos</b> again in the same dialog for the pending items. <b>Done</b> closes the progress view. Reopening preselects the whole group.</p>
 </section>
 <section id="export" data-group="Working in sets">
@@ -774,7 +777,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.19.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.20.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

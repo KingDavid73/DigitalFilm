@@ -958,6 +958,13 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <div class="row spread"><h2 id="setTitle">Export set</h2><span id="setFormat" class="muted"></span></div>
     <p class="muted">Choose photos from the last paste. Export uses each photo’s current edits and crop.</p>
     <div class="destination"></div>
+    <div id="setRoll" hidden>
+      <div class="row spread">
+        <label class="row"><input id="setNumberFrames" type="checkbox" checked>Number frames in order</label>
+        <label class="row">Start at <input id="setFirstFrame" aria-label="Starting frame number" aria-describedby="setRollHint" type="number" required min="1" max="99" step="1" value="1"></label>
+      </div>
+      <div id="setRollHint" class="muted" role="status"></div>
+    </div>
     <label class="row"><input id="setAll" type="checkbox">Select all</label>
   </div>
   <div id="setList"></div>

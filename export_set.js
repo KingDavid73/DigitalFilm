@@ -56,12 +56,31 @@ const destination = (() => {
   return {show,save};
 })();
 
+function printsFrame({settings}) {
+  return (settings.film_border === '35mm' || settings.film_border === '120') &&
+    settings.border_labels !== false;
+}
+
+// A started frame holds its place for retries, even if another photo was
+// saved after it. Unstarted photos can be reselected without leaving gaps.
+function planRollFrames(jobs, enabled, first) {
+  let taken = jobs.filter(job => job.assignedFrame != null).length;
+  return jobs.map(job => {
+    if (!printsFrame(job) || (!job.done && !job.check.checked)) return null;
+    if (job.assignedFrame != null) return job.assignedFrame;
+    if (!enabled) return job.settings.frame_number;
+    return (first - 1 + taken++) % 99 + 1;
+  });
+}
+
 // Export the most recent paste group. Use the single-photo path serially
 // so large sets need only one decoded RAW and one renderer at a time.
 const setExport = (() => {
   const dialog = $('setDialog'), start = $('setStart'), close = $('setClose');
   const list = $('setList'), all = $('setAll'), status = $('setStatus');
+  const roll = $('setRoll'), sequence = $('setNumberFrames'), first = $('setFirstFrame');
   let jobs = [], running = false, stopping = false;
+  let editedStart = false;
 
   function sync() {
     const ids = editTransfer.lastGroup();
@@ -72,13 +91,30 @@ const setExport = (() => {
   function selection() {
     const waiting = pending();
     const n = waiting.filter(job=>job.check.checked).length;
+    const marked = waiting.find(job => job.check.checked && printsFrame(job));
+    const locked = jobs.some(job => job.assignedFrame != null);
+    if (!locked && !editedStart && marked) first.value = marked.settings.frame_number;
+    sequence.disabled = locked;
+    first.disabled = locked || !sequence.checked || !marked;
+    const valid = first.disabled || first.validity.valid;
+    const numbers = planRollFrames(jobs, sequence.checked, first.valueAsNumber);
+    jobs.forEach((job,i) => {
+      job.frame = valid ? numbers[i] : null;
+      job.badge.hidden = job.frame == null;
+      job.badge.textContent = job.frame == null ? '' : 'Frame '+job.frame;
+    });
+    $('setRollHint').textContent = !valid ? 'Enter a whole number from 1 to 99.' :
+      !sequence.checked ? 'Use the frame number saved on each photo.' :
+      'Only marked borders count. Numbering restarts at 1 after 99.';
     all.disabled = !waiting.length;
     all.checked = n > 0 && n === waiting.length;
     all.indeterminate = n > 0 && n < waiting.length;
     start.hidden = !waiting.length;
-    start.disabled = !n;
+    start.disabled = !n || !valid;
     start.textContent = 'Export '+n+(n===1?' photo':' photos');
   }
+  sequence.onchange = selection;
+  first.oninput = () => { editedStart = true; selection(); };
   all.onchange = () => {
     for (const job of pending()) job.check.checked = all.checked;
     selection();
@@ -102,12 +138,17 @@ const setExport = (() => {
       check.type = 'checkbox';
       check.checked = true;
       name.textContent = f.name + (f.id===editTransfer.reference() ? ' · Source' : '');
-      label.append(check,name);
+      const badge = document.createElement('span');
+      badge.className = 'setFrame';
+      label.append(check,name,badge);
       row.append(label,note);
       list.append(row);
       const settings = {...options(id,state,f.raw),before:false,view:'fit'};
-      jobs.push({row,check,note,settings,done:false});
+      jobs.push({row,check,badge,note,settings,done:false});
     }
+    roll.hidden = !jobs.some(printsFrame);
+    sequence.checked = true;
+    editedStart = false;
     close.textContent = 'Cancel';
     selection();
     dialog.showModal();
@@ -122,7 +163,7 @@ const setExport = (() => {
   };
   dialog.oncancel = e => { if (running) { e.preventDefault(); close.click(); } };
   start.onclick = async () => {
-    if (busy) return;
+    if (busy || !first.reportValidity()) return;
     const batch = pending().filter(job=>job.check.checked);
     if (!batch.length) return;
     busy = running = true;
@@ -132,6 +173,7 @@ const setExport = (() => {
     start.hidden = true;
     close.textContent = 'Stop after this photo';
     all.disabled = true;
+    sequence.disabled = first.disabled = true;
     for (const job of jobs) job.check.disabled = true;
     let saved = 0, failed = 0;
     try {
@@ -143,13 +185,15 @@ const setExport = (() => {
         note.textContent = 'Rendering…';
         row.scrollIntoView({block:'nearest'});
         try {
-          const result = await destination.save(settings);
+          const output = job.frame == null ? settings : {...settings,frame_number:job.frame};
+          const result = await destination.save(output);
           if (!result) {
             note.textContent = 'Pending';
             break;
           }
           saved++;
           job.done = true;
+          job.assignedFrame = job.frame;
           check.checked = false;
           note.textContent = result.width+' × '+result.height+' · Saved';
           const path = document.createElement('span');
@@ -165,6 +209,7 @@ const setExport = (() => {
             row.append(folder);
           }
         } catch (error) {
+          job.assignedFrame = job.frame;
           failed++;
           note.className = 'failed';
           note.textContent = error.message;
