@@ -7,13 +7,14 @@ import numpy as np
 from PIL import ExifTags, Image, ImageCms, ImageOps
 import rawpy
 
-from browse_preview import _adobe_to_srgb
+from browse_preview import _adobe_to_srgb, _camera_image
 from imaging import SRGB
+from raw_formats import RAW_FORMATS
 
 
 MAX_REFERENCE_BYTES = 512 * 1024**2
 _FORMATS = {'.jpeg': 'JPEG', '.jpg': 'JPEG', '.png': 'PNG', '.webp': 'WEBP',
-            '.tif': 'TIFF', '.tiff': 'TIFF', '.raf': 'RAF'}
+            '.tif': 'TIFF', '.tiff': 'TIFF', **dict.fromkeys(RAW_FORMATS, 'RAW')}
 _EDGE = 960
 _DECODE = threading.Lock()
 _BAD_IMAGE = (OSError, ValueError, SyntaxError, TypeError, KeyError, IndexError,
@@ -72,9 +73,18 @@ def _raf_preview(data):
                 return _normalized(photo)
         except _BAD_IMAGE:
             pass
-    # Prefer the in-camera look for a reference. When it is unavailable,
-    # decode only the half-size camera-WB rendering, never an editor frame.
+    return _raw_preview(data, embedded=False)
+
+
+def _raw_preview(data, *, embedded=True):
+    # References stay in memory, with a fresh pixel-only JPEG for every path.
     with rawpy.imread(io.BytesIO(data)) as raw:
+        if embedded:
+            try:
+                with _camera_image(raw) as preview:
+                    return _normalized(preview)
+            except _BAD_IMAGE:
+                pass
         _bounded((raw.sizes.width, raw.sizes.height))
         rgb = raw.postprocess(half_size=True, use_camera_wb=True, output_color=rawpy.ColorSpace.sRGB)
         return _normalized(Image.fromarray(rgb))
@@ -86,12 +96,12 @@ def reference_preview(content: bytes, suffix: str) -> bytes:
         raise ValueError('Choose a reference up to 512 MiB.')
     kind = _FORMATS.get(suffix.lower()) if isinstance(suffix, str) else None
     if not kind:
-        raise ValueError('Choose a JPEG, PNG, WebP, TIFF or Fujifilm RAF reference.')
+        raise ValueError('Choose a JPEG, PNG, WebP, TIFF or supported RAW reference.')
     # Keep the peak cost of many concurrently selected references bounded.
     try:
         with _DECODE:
-            if kind == 'RAF':
-                return _raf_preview(content)
+            if kind == 'RAW':
+                return _raf_preview(content) if suffix.lower() == '.raf' else _raw_preview(content)
             with Image.open(io.BytesIO(content), formats=[kind]) as photo:
                 if photo.format != kind:
                     raise ValueError('Mismatched reference format.')

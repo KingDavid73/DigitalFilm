@@ -1,4 +1,5 @@
 """Read a display JPEG on demand, without opening an editor frame or writing a cache."""
+from contextlib import contextmanager
 import io
 from pathlib import Path
 import struct
@@ -8,14 +9,16 @@ import numpy as np
 from PIL import ExifTags, Image, ImageCms, ImageOps
 import rawpy
 
-from imaging import FORMATS, SRGB
+from imaging import SRGB
+from raw_formats import FORMATS, RAW_FORMATS
 
 _SCREEN = 5120
 _THUMB = 208
 _MAX_JPEG = 32 * 1024**2
 _HEAVY_DECODE = threading.Lock()
 _BAD_PREVIEW = (OSError, ValueError, SyntaxError, TypeError, KeyError, IndexError,
-                struct.error, Image.DecompressionBombError, ImageCms.PyCMSError)
+                struct.error, Image.DecompressionBombError, ImageCms.PyCMSError,
+                rawpy.LibRawError, OverflowError)
 
 
 def _adobe_to_srgb(image):
@@ -83,7 +86,37 @@ def _exif_thumb(data):
             return _display(small, True, metadata=photo)
 
 
+@contextmanager
+def _camera_image(raw):
+    """Read the camera rendering only. LibRaw can supply a JPEG or RGB bitmap."""
+    preview = raw.extract_thumb()
+    if preview.format == rawpy.ThumbFormat.JPEG:
+        if not 4 <= len(preview.data) <= _MAX_JPEG:
+            raise ValueError('Invalid camera JPEG size.')
+        image = Image.open(io.BytesIO(preview.data), formats=['JPEG'])
+    elif preview.format == rawpy.ThumbFormat.BITMAP:
+        image = Image.fromarray(preview.data)
+    else:
+        raise ValueError('Unsupported camera preview.')
+    with image:
+        if image.width * image.height > 100_000_000:
+            raise ValueError('Unsupported camera preview dimensions.')
+        # Many embedded JPEGs omit orientation or say 1. Use the RAW rotation
+        # once, unless the camera already stored a portrait-oriented preview.
+        exif = image.getexif()
+        sizes = raw.sizes
+        orientation = {3: 3, 5: 8, 6: 6}.get(sizes.flip)
+        rotated = (image.width - image.height) * (sizes.width - sizes.height) < 0
+        if orientation and exif.get(274, 1) == 1 and not (rotated and orientation in (6, 8)):
+            exif[274] = orientation
+        yield image
+
+
 def _embedded(path, thumb):
+    if path.suffix.lower() != '.raf':
+        # Opening the header and extracting the preview avoids unpacking the mosaic.
+        with rawpy.imread(str(path)) as raw, _camera_image(raw) as photo:
+            return _display(photo, thumb)
     with path.open('rb') as f:
         header = f.read(92)
         if len(header) != 92 or not header.startswith(b'FUJIFILMCCD-RAW'):
@@ -111,8 +144,8 @@ def preview(path: Path, thumb: bool) -> tuple[bytes, str]:
     """Return one browser-ready JPEG and its source label."""
     suffix = path.suffix.lower()
     if suffix not in FORMATS:
-        raise ValueError('Select a RAF, TIFF, JPEG or PNG.')
-    if suffix == '.raf':
+        raise ValueError('Select a supported RAW, TIFF, JPEG or PNG.')
+    if suffix in RAW_FORMATS:
         try:
             return _embedded(path, thumb), 'Camera preview'
         except _BAD_PREVIEW:

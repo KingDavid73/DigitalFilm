@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 from identity import DISPLAY_NAME
+from raw_formats import PHOTO_FILTER
 
 
 def pictures():
@@ -74,7 +75,7 @@ def choose_windows():
     dialog.lStructSize = ctypes.sizeof(dialog)
     dialog.hwndOwner = _dialog_owner()
     dialog.lpstrTitle = 'Open photos in ' + DISPLAY_NAME
-    dialog.lpstrFilter = 'Photographs\0*.raf;*.jpg;*.jpeg;*.tif;*.tiff;*.png\0All files\0*.*\0\0'
+    dialog.lpstrFilter = 'Photographs\0' + ';'.join(PHOTO_FILTER) + '\0All files\0*.*\0\0'
     dialog.nFilterIndex = 1
     dialog.lpstrFile = ctypes.cast(names, w.LPWSTR)
     dialog.nMaxFile = len(names)
@@ -233,7 +234,7 @@ def self_test(app):
     import tifffile
     from PIL import Image
     import chatgpt_auth, intent_client
-    assets = ['chatgpt_auth.py', 'intent_client.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
+    assets = ['raw_formats.py', 'chatgpt_auth.py', 'intent_client.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
               'brush.py', 'brush.js', 'brush.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
               'sessions.py', 'sessions.js', 'sessions.css', 'repairs.py', 'repairs.js', 'repairs.css', 'editor_api.js',
               'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',

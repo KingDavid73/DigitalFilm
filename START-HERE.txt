@@ -4,10 +4,14 @@ These instructions cover the optional source launchers. If you used
 Windows Setup, open Digital Film from Start instead. No Python install
 is needed for the desktop app. See README.md for export locations.
 
+    Open Canon CR3 or CR2, Nikon NEF, Sony ARW or Fujifilm RAF files.
+    DNG, ORF, RW2, PEF, NRW and SRW are experimental. If a RAW does
+    not open, try standard lossless compression. See README.md.
+
     Open folder lets you browse directly. No import or catalog is needed.
     F fills the screen. Arrow keys switch frames. Space checks original
     pixels. P toggles a temporary pick. Enter edits and B returns to the
-    browser. New visible-light RAFs from the browser start in Clean RAW.
+    browser. New visible-light RAWs from the browser start in Clean RAW.
     Camera in the editor estimates the look of the embedded preview.
     Film and 590 nm IR open the film controls.
 
@@ -20,7 +24,7 @@ is needed for the desktop app. See README.md for export locations.
 
     Light includes Studio, Dodge & Burn and Repair (J). Mark spots by
     hand. Alt-click selects a sample. Only the explicit Dust setting in
-    Apply to… transfers sensor spots to compatible RAFs.
+    Apply to… transfers sensor spots to compatible RAW files.
 
     ChatGPT > Continue with ChatGPT connects an eligible plan or credits.
     Write a brief and say what should stay the same. Develop draft sends
@@ -110,7 +114,7 @@ is needed for the desktop app. See README.md for export locations.
     the Python launcher. The regular 3.12 Windows installer works.
     https://www.python.org/downloads/release/python-31210/
 
-3   Choose Open photo or drop RAFs on the editor launcher. The editor
+3   Choose Open photo or drop RAW files on the editor launcher. The editor
     automatically checks "sample images" beside the launcher or one level
     above. It also checks the Digital Film folder on the Windows Desktop.
     Arrow keys or the filename menu switch photos.
@@ -193,7 +197,7 @@ is needed for the desktop app. See README.md for export locations.
       and the processing choice. Compare EI 800 Normal with EI 800 Push +1
       or EI 200 Normal with EI 200 Pull -1. Daylight spectral model is a
       separate experiment. Leave it off for the standard color response.
-    - Sharpening and Noise reduction start on for RAFs and off for JPEG,
+    - Sharpening and Noise reduction start on for RAWs and off for JPEG,
       PNG and TIFF. They work on the source before the film simulation.
       Check them at Full size and 100% with both grain layers off. Add
       film texture independently of camera noise.
@@ -227,8 +231,8 @@ is needed for the desktop app. See README.md for export locations.
     save to Developed beside the launcher. The app shows the path and an Open
     folder button after each export. Repeated exports get numbered filenames.
 
-6   Press Ctrl+C in the console to close the local server. Your RAFs are
+6   Press Ctrl+C in the console to close the local server. Your RAWs are
     read-only inputs. Exports are developed photographs with embedded ICC
-    profiles. RAW-specific controls and original EXIF data stay with the RAF.
+    profiles. RAW-specific controls and original EXIF data stay with the RAW file.
 
 See PROCESS.md for the IR workflow, stock models, test frames and sources.

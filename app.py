@@ -38,6 +38,7 @@ from sessions import SessionStore
 from references import MAX_REFERENCE_BYTES, reference_preview, describe_preview
 from codex_bridge import Bridge
 from identity import DISPLAY_NAME
+from raw_formats import is_raw, PHOTO_FILTER, RAW_FORMATS
 from intent_client import ChatEditor
 from repairs import parse_repairs, repair_pixels, sensor_info, map_dust
 
@@ -77,7 +78,7 @@ def choose(folder=False, export=False):
         names = filedialog.askopenfilenames(
             parent=window, title="Open photos in " + DISPLAY_NAME,
             initialdir=str(next((p for p in sample_folders() if p.is_dir()), ROOT.parent)),
-            filetypes=[('Photographs', '*.raf *.RAF *.tif *.tiff *.png *.jpg *.jpeg'),
+            filetypes=[('Photographs', PHOTO_FILTER + tuple(x.upper() for x in PHOTO_FILTER)),
                        ('All files', '*.*')])
         print(json.dumps(list(names)))
     window.destroy()
@@ -294,7 +295,7 @@ class Library:
         self.camera_look = self.rotated = self.repaired = None
         self.sessions = SessionStore(self, (preference or preference_path()).with_name('sessions'))
         self.lock = threading.Lock()
-        # Only the active folder's names and opaque IDs live here. No RAF
+        # Only the active folder's names and opaque IDs live here. No RAW
         # headers, editor settings or thumbnail databases at directory scan.
         self.browse_items = {}
         self.browse_name = ''
@@ -312,7 +313,7 @@ class Library:
         if not self.items:
             for folder in sample_folders():
                 try:
-                    paths = sorted(folder.iterdir(), key=lambda f: (f.suffix.lower() != '.raf', f.name.lower()))
+                    paths = sorted(folder.iterdir(), key=lambda f: (not is_raw(f), f.name.lower()))
                 except OSError:
                     continue
                 self.add(paths)
@@ -330,7 +331,7 @@ class Library:
                         and p.suffix.lower() in FORMATS and not p.is_symlink() and p.is_file()),
                        key=order)
         if not paths:
-            raise ValueError('No photos found here. Choose a folder containing RAF, JPEG, TIFF or PNG files.')
+            raise ValueError('No photos found here. Choose a folder containing RAW, JPEG, TIFF or PNG files.')
         known = {}
         for key, path in self.items.items():
             known.setdefault(path, key)  # Prefer the master over a virtual copy.
@@ -340,7 +341,7 @@ class Library:
 
     def browser(self):
         return dict(name=self.browse_name, files=[
-            dict(id=k, name=p.name, raw=p.suffix.lower() == '.raf')
+            dict(id=k, name=p.name, raw=is_raw(p))
             for k, p in self.browse_items.items()])
 
     def browse_path(self, key):
@@ -381,8 +382,12 @@ class Library:
         path = self.items[key]
         copy = self.sessions.copies.get(key, 0)
         name = f'{path.name} · Copy {copy}' if copy else path.name
-        return dict(id=key, name=name, raw=path.suffix.lower() == '.raf',
-                    irDefault=self.ir_defaults[key], **({'copy': copy} if copy else {}))
+        item = dict(id=key, name=name, raw=is_raw(path), irDefault=self.ir_defaults[key])
+        if item['raw'] and path.suffix.lower() != '.raf':
+            item['visibleOnly'] = True
+        if copy:
+            item['copy'] = copy
+        return item
 
     def inspect(self, data):
         # Use the same oriented sensor pixels as the editor. Bypass the film,
@@ -427,7 +432,7 @@ class Library:
         result = dict(version=VERSION, displayName=DISPLAY_NAME, destination=self.destination.info(), files=[self.describe(k) for k in self.items],
                       current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
         if initial:
-            result.update(browser=self.browser(), presets=PRESETS, startBrowsing=self.start_browsing,
+            result.update(rawFormats=sorted(RAW_FORMATS), browser=self.browser(), presets=PRESETS, startBrowsing=self.start_browsing,
                           browseError=self.browse_error)
         return result
 
@@ -458,7 +463,7 @@ class Library:
             raise ValueError('Only active sensor dust spots can be applied to other photos.')
         sensor = sensor_info(self.browse_path(source))
         if not sensor:
-            raise ValueError('Choose a source RAF with sensor information.')
+            raise ValueError('Choose a source RAW file with sensor information.')
         results = {}
         for key in dict.fromkeys(ids):
             if key not in self.items or key == source:
@@ -605,7 +610,7 @@ class Library:
                 lighting = lens = None
             if base == 'camera' and not before:
                 if not frame.is_raw:
-                    raise ValueError('Camera look needs a RAF with a camera preview.')
+                    raise ValueError('Camera look needs a RAW file with an embedded camera preview.')
                 if self.camera_look is None:
                     from camera_look import fit_camera
                     clean = frame.photo(Adjustments(strength=0, grain=0), before=True,
@@ -848,7 +853,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Use Open photo for files over 600 MB.')
         if (Path(filename).suffix.lower() not in FORMATS or re.search(r'[\\/:*?"<>|\x00-\x1f]', filename)
                 or Path(filename).is_reserved()):
-            raise ValueError('Drop a RAF, TIFF, JPEG or PNG file with a Windows-compatible name.')
+            raise ValueError('Drop a RAW, TIFF, JPEG or PNG file with a Windows-compatible name.')
         target = Path(tempfile.mkdtemp(dir=self.server.photos.scratch)) / filename
         with target.open('xb') as file:
             while length:
@@ -957,7 +962,7 @@ class Handler(BaseHTTPRequestHandler):
         elif action == 'open':
             paths = self.server.chooser()
             if paths and not photos.add(paths):
-                raise ValueError('Select a RAF, TIFF, JPEG or PNG.')
+                raise ValueError('Select a RAW, TIFF, JPEG or PNG.')
             self.send(photos.state())
         elif action == 'select' and data.get('id') in photos.items:
             photos.current = data['id']

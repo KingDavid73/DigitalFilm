@@ -10,6 +10,8 @@ import numpy as np
 from PIL import Image
 import rawpy
 
+from raw_formats import is_raw
+
 
 @dataclass(frozen=True)
 class Repair:
@@ -67,7 +69,65 @@ def _body_id(exif):
     return hashlib.sha256(serial).hexdigest() if serial else None
 
 
+_BAD_METADATA = (rawpy.LibRawError, OSError, ValueError, TypeError, AttributeError, SyntaxError,
+                 IndexError, KeyError, OverflowError, struct.error, Image.DecompressionBombError)
+
+
+def _identity_tags(exif):
+    model = str(exif.get(272) or exif.get(50708) or '').strip('\0 ')
+    # Some Sony files use MODEL-NAME in the outer IFD but have the real
+    # identifier in their embedded JPEG.
+    if model.upper() in ('MODEL-NAME', 'UNKNOWN', 'N/A'):
+        model = ''
+    make = str(exif.get(271) or '').strip('\0 ').split()
+    if model and make and not model.upper().startswith(make[0].upper()):
+        model = make[0] + ' ' + model
+    detail = exif.get_ifd(34665) if 34665 in exif else exif
+    serial = str(detail.get(42033) or '').strip('\0 ')
+    body = None
+    if model and serial.strip('0 -') and serial.lower() not in ('unknown', 'none', 'n/a'):
+        body = _body_id(detail)
+    # Use the extended ISO tag when the older 16-bit field has overflowed.
+    for tag in (34855, 34867, 34866):
+        value = detail.get(tag, 0)
+        if isinstance(value, (tuple, list)) and value:
+            value = value[0]
+        if isinstance(value, int) and 0 < value <= 10000000 and value != 65535:
+            return model, value, body
+    return model, 0, body
+
+
+def _raw_identity(raw, path):
+    # TIFF-based RAWs often have a richer EXIF directory than the camera JPEG.
+    # Read only tags. Neither missing EXIF nor a bitmap preview should block RAW.
+    model, iso, body = '', 0, None
+    try:
+        with path.open('rb') as file:
+            if file.read(4) in (b'II*\0', b'MM\0*'):
+                file.seek(0)
+                exif = Image.Exif()
+                exif.load_from_fp(file)
+                model, iso, body = _identity_tags(exif)
+    except _BAD_METADATA:
+        pass
+    if not model or not iso:
+        try:
+            thumb = raw.extract_thumb()
+            if thumb.format == rawpy.ThumbFormat.JPEG:
+                with Image.open(io.BytesIO(thumb.data), formats=['JPEG']) as preview:
+                    name, sensitivity, serial = _identity_tags(preview.getexif())
+                if not model:
+                    model, body = name, serial
+                iso = iso or sensitivity
+        except _BAD_METADATA:
+            pass
+    return model or path.suffix[1:].upper() + ' RAW', iso, body
+
+
 def raf_identity(raw, path):
+    path = Path(path)
+    if path.suffix.lower() != '.raf':
+        return _raw_identity(raw, path)
     camera, iso, body = 'Fujifilm RAF', 0, None
     try:
         thumb = raw.extract_thumb()
@@ -87,17 +147,22 @@ def raf_identity(raw, path):
     return camera, iso, body
 
 
-def active_sensor(sizes, camera, body, w, h):
+def active_sensor(sizes, camera, body, w, h, *, raf=True):
     """Keep the decoded active area and the lightweight sync check identical."""
     left, top = sizes.crop_left_margin, sizes.crop_top_margin
     cw, ch = sizes.crop_width, sizes.crop_height
+    # LibRaw inset crops are in sensor coordinates. Its developed pixels
+    # already exclude the outer margins. Keep the established RAF framing.
+    if not raf:
+        left -= sizes.left_margin
+        top -= sizes.top_margin
     # Some X-E1 RAFs report a 4894-pixel active crop in LibRaw.
     # Include an extra photosite on either side for Fuji's 3:2 frame.
-    if (camera.upper() == 'X-E1' and (cw, ch) == (4894, 3264)
+    if (raf and camera.upper() == 'X-E1' and (cw, ch) == (4894, 3264)
             and left >= 1 and left + cw < w):
         left -= 1
         cw += 2
-    if 'GFX 50R' in camera.upper() and w >= 8256 and h >= 6192:
+    if raf and 'GFX 50R' in camera.upper() and w >= 8256 and h >= 6192:
         if (cw, ch) != (8256, 6192):
             cw, ch = 8256, 6192
             left, top = (w - cw) // 2, (h - ch) // 2
@@ -110,16 +175,19 @@ def active_sensor(sizes, camera, body, w, h):
 
 def sensor_info(path):
     path = Path(path)
-    if path.suffix.lower() != '.raf':
-        raise ValueError('Sensor dust transfer needs original RAFs.')
+    if not is_raw(path):
+        raise ValueError('Sensor dust transfer needs original RAW files.')
+    raf = path.suffix.lower() == '.raf'
     try:
         with rawpy.RawPy() as raw:
             raw.open_file(str(path))  # Header and embedded JPEG only. Do not unpack the mosaic.
             camera, _, body = raf_identity(raw, path)
+            if not raf and not body:
+                raise ValueError('Cannot verify the camera body for sensor dust transfer.')
             sizes = raw.sizes
-            return active_sensor(sizes, camera, body, sizes.width, sizes.height)
+            return active_sensor(sizes, camera, body, sizes.width, sizes.height, raf=raf)
     except rawpy.LibRawError as exc:
-        raise ValueError('Could not read the RAF sensor information.') from exc
+        raise ValueError('Could not read the RAW sensor information.') from exc
 
 
 def map_dust(spots, source, target):
@@ -129,7 +197,7 @@ def map_dust(spots, source, target):
             or any(source.get(k) is None or source[k] != target.get(k) for k in keys)
             or source.get('body') != target.get('body')
             or source.get('flip') not in turns or target.get('flip') not in turns):
-        raise ValueError('Transfer dust only between RAFs from the same camera and sensor area.')
+        raise ValueError('Transfer dust only between RAW files from the same camera and sensor area.')
     # Identical absolute active areas. Undo the source rotation and apply the
     # target rotation. Fractional radius on the short edge is invariant.
     rotation = (turns[target['flip']] - turns[source['flip']]) % 4

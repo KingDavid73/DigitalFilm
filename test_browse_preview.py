@@ -3,11 +3,13 @@ import io
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import numpy as np
 from PIL import Image, ImageOps
+import rawpy
 
 from browse_preview import preview
 from imaging import encode, save_photo
@@ -86,6 +88,43 @@ class PreviewTests(unittest.TestCase):
                 self.assertEqual(label, 'RAW conversion')
                 self.assertEqual(decoded(data).size, (500, 250))
                 raw.postprocess.assert_called_with(use_camera_wb=True, half_size=True)
+
+    def test_raw_jpeg_orientation_is_applied_once(self):
+        for suffix, size, exif_orientation in [
+                ('.Cr3', (800, 400), None), ('.NEF', (800, 400), 1),
+                ('.arw', (800, 400), 6), ('.DNG', (400, 800), 1)]:
+            with self.subTest(suffix=suffix), patch('browse_preview.rawpy.imread') as load:
+                raw = load.return_value.__enter__.return_value
+                raw.sizes = SimpleNamespace(width=6000, height=3000, flip=6)
+                exif = Image.Exif()
+                if exif_orientation:
+                    exif[274] = exif_orientation
+                raw.extract_thumb.return_value = rawpy.Thumbnail(
+                    rawpy.ThumbFormat.JPEG, jpeg(size, 'blue', exif))
+                path = self.raf.with_suffix(suffix)
+                data, label = preview(path, False)
+                self.assertEqual(label, 'Camera preview')
+                self.assertEqual(decoded(data).size, (400, 800))
+                self.assertEqual(decoded(preview(path, True)[0]).size, (104, 208))
+                raw.postprocess.assert_not_called()
+
+    def test_raw_bitmap_and_missing_thumbnail(self):
+        with patch('browse_preview.rawpy.imread') as load:
+            raw = load.return_value.__enter__.return_value
+            raw.sizes = SimpleNamespace(width=2000, height=1000, flip=5)
+            bitmap = np.zeros((100, 200, 3), dtype='uint8')
+            bitmap[:, :100, 0] = 255
+            raw.extract_thumb.return_value = rawpy.Thumbnail(rawpy.ThumbFormat.BITMAP, bitmap)
+            path = self.raf.with_suffix('.NEF')
+            image = decoded(preview(path, False)[0])
+            self.assertEqual(image.size, (100, 200))
+            self.assertGreater(image.getpixel((50, 170))[0], 240)
+            raw.extract_thumb.side_effect = rawpy.LibRawNoThumbnailError()
+            raw.postprocess.return_value = bitmap
+            data, label = preview(path, False)
+            self.assertEqual(label, 'RAW conversion')
+            self.assertEqual(decoded(data).size, (200, 100))
+            raw.postprocess.assert_called_once_with(use_camera_wb=True, half_size=True)
 
     def test_rendered_files_including_prophoto(self):
         rgb = np.full((128, 256, 3), (.4, .17, .06), dtype='f')

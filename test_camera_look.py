@@ -4,9 +4,11 @@ from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
+import rawpy
 
 from camera_look import fit_camera
 from imaging import Frame, encode
@@ -68,6 +70,19 @@ class CameraLookTests(unittest.TestCase):
         self.path.write_bytes(b'FUJIFILMCCD-RAW' + bytes(256))
         with self.assertRaisesRegex(ValueError, 'embedded JPEG'):
             fit_camera(self.path, self.clean)
+
+    def test_non_fuji_camera_look_requires_a_true_preview(self):
+        path = self.path.with_suffix('.ARW')
+        with patch('browse_preview.rawpy.imread') as load:
+            raw = load.return_value.__enter__.return_value
+            raw.sizes.width, raw.sizes.height, raw.sizes.flip = 400, 300, 0
+            raw.extract_thumb.return_value = rawpy.Thumbnail(rawpy.ThumbFormat.BITMAP, self.clean)
+            look = fit_camera(path, self.clean)
+            self.assertTrue(np.isfinite(look.apply(self.linear)).all())
+            raw.extract_thumb.side_effect = rawpy.LibRawNoThumbnailError()
+            with self.assertRaisesRegex(ValueError, 'Clean RAW'):
+                fit_camera(path, self.clean)
+            raw.postprocess.assert_not_called()
 
 
 if __name__ == '__main__':

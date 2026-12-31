@@ -1,4 +1,4 @@
-"""RAF input, preview and color-managed photo export for Digital Film."""
+"""RAW input, preview and color-managed photo export for Digital Film."""
 import io
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +15,7 @@ import tifffile
 
 from portra import CLOUD_RATIOS, FILM_WIDTH_UM, render
 from repairs import active_sensor, raf_identity
+from raw_formats import FORMATS, RAW_FORMATS
 from scan_grain import apply_scan_grain
 from infrared import IRCalibration
 from gradation import grade_tones
@@ -25,7 +26,6 @@ from corrections import (BRADFORD, LUMA, WhiteBalance, contrast, correct_detail,
                          detail_radii, detail_signal, noise_profile, saturate, vibrance)
 from stocks import STOCKS, PORTRA
 
-FORMATS = {'.raf', '.png', '.jpg', '.jpeg', '.tiff', '.tif'}
 SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
 SRGB_TO_2020 = np.array([[.627404, .329283, .043313],
                          [.069097, .919540, .011363],
@@ -96,7 +96,19 @@ def encode(rgb, tiff):
     return np.rint(y * 255).astype('uint8')
 
 
-def decode_raf(path, infrared=False, *, sensor=None):
+def _usable_wb(values):
+    if values is None or len(values) < 3:
+        return None
+    gains = np.asarray(values[:3], dtype=float)
+    if np.all(np.isfinite(gains)) and np.all(gains > 0):
+        return gains
+    return None
+
+
+def decode_raw(path, infrared=False, *, sensor=None):
+    raf = path.suffix.lower() == '.raf'
+    if infrared and not raf:
+        raise ValueError('590 nm processing needs an original infrared RAF.')
     with rawpy.imread(str(path)) as raw:
         camera, iso, body = raf_identity(raw, path)
         sizes = raw.sizes
@@ -114,17 +126,29 @@ def decode_raf(path, infrared=False, *, sensor=None):
             balance = WhiteBalance(6500, BRADFORD)
             scale = 1.
         else:
-            wb = raw.camera_whitebalance[:3]
-            if min(wb) <= 0:
-                wb = raw.daylight_whitebalance[:3]
+            if raf:
+                # Preserve the GFX and X-Trans baseline, including the gain arithmetic.
+                wb = raw.camera_whitebalance[:3]
+                if min(wb) <= 0:
+                    wb = raw.daylight_whitebalance[:3]
+            else:
+                wb = _usable_wb(raw.camera_whitebalance)
+                if wb is None:
+                    wb = _usable_wb(raw.daylight_whitebalance)
+                    if wb is None:
+                        wb = np.ones(3)
+                    common['user_wb'] = [*wb, wb[1]]
             balance = WhiteBalance.from_camera(raw.rgb_xyz_matrix.copy(), wb)
             # Blend normalizes WB to the largest multiplier. Restore green-channel
             # headroom later in float, after decoding, so highlights can exceed 1.
             scale = max(wb) / max(wb[1], 1e-6)
-            pixels = raw.postprocess(**common, use_camera_wb=True, output_color=rawpy.ColorSpace.Rec2020,
+            pixels = raw.postprocess(**common, use_camera_wb='user_wb' not in common,
+                                     output_color=rawpy.ColorSpace.Rec2020,
                                      highlight_mode=rawpy.HighlightMode.Blend)
         h, w = pixels.shape[:2]
-        area = active_sensor(sizes, camera, body, w, h)
+        if pixels.ndim != 3 or pixels.shape[2] != 3 or not w or not h:
+            raise ValueError('This RAW mode did not produce a three-channel image.')
+        area = active_sensor(sizes, camera, body, w, h, raf=raf)
         if sensor is not None:
             sensor.update(area)
         left, top = area['left'] - sizes.left_margin, area['top'] - sizes.top_margin
@@ -144,7 +168,7 @@ def decode_rendered(path):
                 profile = ImageCms.getProfileName(io.BytesIO(icc)).strip().lower() if icc else 'srgb'
                 romm = 'romm rgb' in profile or 'prophoto' in profile
                 if not romm and 'srgb' not in profile:
-                    raise ValueError('Use an sRGB or ProPhoto RGB TIFF, or open the original RAF.')
+                    raise ValueError('Use an sRGB or ProPhoto RGB TIFF, or open the original RAW file.')
                 if page.photometric != 2 or page.planarconfig != 1 or page.tags.valueof(274, default=1) != 1:
                     raise ValueError('Use a flat, upright RGB TIFF with interleaved samples.')
                 pixels = page.asarray()[..., :3]
@@ -206,16 +230,23 @@ class Frame:
 
     @classmethod
     def open(cls, path, infrared=False):
-        is_raw = path.suffix.lower() == '.raf'
+        is_raw = path.suffix.lower() in RAW_FORMATS
         sensor = {} if is_raw else None
         if path.suffix.lower() not in FORMATS:
-            raise ValueError('Open a RAF, TIFF, JPEG or PNG photograph.')
-        if infrared and not is_raw:
+            raise ValueError('Open a RAW, TIFF, JPEG or PNG photograph.')
+        if infrared and path.suffix.lower() != '.raf':
             raise ValueError('590 nm processing needs an original infrared RAF.')
-        if infrared:
-            pixels, scale, camera, iso, balance, seed = decode_raf(path, True, sensor=sensor)
-        elif is_raw:
-            pixels, scale, camera, iso, balance = decode_raf(path, sensor=sensor)
+        if is_raw:
+            try:
+                decoded = decode_raw(path, infrared, sensor=sensor)
+            except (rawpy.LibRawError, rawpy.NotSupportedError) as exc:
+                ext = path.suffix[1:].upper()
+                hint = (' Try lossless compressed NEF instead of HE or HE*.' if ext == 'NEF'
+                        else ' Try a standard full-size RAW or a 16-bit RGB TIFF.')
+                raise ValueError(f'Cannot decode this {ext}. The file may be damaged or this camera or RAW mode is unsupported.' + hint) from exc
+            pixels, scale, camera, iso, balance = decoded[:5]
+            if infrared:
+                seed = decoded[5]
         else:
             pixels, scale, camera, iso = decode_rendered(path)
             balance = WhiteBalance(6500, BRADFORD)
@@ -272,7 +303,7 @@ class Frame:
         pitch = FILM_WIDTH_UM['645'] / max(width, height)
         stock = STOCKS[settings.stock]
         if stock.infrared != (self.ir is not None):
-            raise ValueError('Reopen the RAF in the matching processing mode.')
+            raise ValueError('Reopen the RAW file in the matching processing mode.')
         cloud = stock.cloud
         if settings.emulsion != 'classic' and settings.grain:
             cloud *= max(CLOUD_RATIOS)
@@ -453,7 +484,7 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
     if strength == 0:
         slug = description = 'IR590-Clean' if stock.infrared else 'Clean'
         if camera:
-            slug, description = 'Camera', 'Camera look estimated from RAF preview'
+            slug, description = 'Camera', 'Camera look estimated from RAW preview'
     elif strength != 1:
         slug += f'-{strength * 100:.0f}pct'
         description += f' / {strength:.0%}'

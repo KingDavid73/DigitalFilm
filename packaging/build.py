@@ -35,7 +35,7 @@ WHEELS = {
     'scipy-1.16.3-cp312-cp312-win_amd64.whl': '56edc65510d1331dae01ef9b658d428e33ed48b4f77b1d51caf479a0253f96dc',
     'tifffile-2025.10.16-py3-none-any.whl': '41463d979c1c262b0a5cdef2a7f95f0388a072ad82d899458b154a48609d759c',
 }
-APP = ['intent_client.py', 'chatgpt_auth.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
+APP = ['raw_formats.py', 'intent_client.py', 'chatgpt_auth.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
        'app.py', 'browse_preview.py', 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
        'camera_look.py', 'corrections.py', 'desktop.py', 'development.py', 'export_sizes.py', 'gradation.py',
        'imaging.py', 'index.html', 'local_light.py', 'lens_tools.py', 'lens_tools.css', 'lens_tools.js',

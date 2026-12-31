@@ -74,7 +74,7 @@ const editTransfer = (() => {
     ['masks', 'Local masks', ['masks']],
     ['studio', 'Studio lighting', ['studio']],
     ['brush', 'Dodge & burn layers', ['brush']],
-    ['dust', 'Replace sensor dust (matching RAFs)', []]
+    ['dust', 'Replace sensor dust (matching RAWs)', []]
   ];
   const local = new Set(['vignette','cleanup','post','framing','masks','studio','brush','dust']);
   const fields = new Map();
@@ -207,7 +207,7 @@ const editTransfer = (() => {
     const file = photoBrowser.opened().find(f=>f.id===photo);
     const keys = globalGroups(copied.edit);
     if (!compatible(file,copied.edit,keys)) {
-      notify('Incompatible starting look. Use the same visible or IR mode. Clean RAW and Camera require a RAF.',true);
+      notify('Incompatible starting look. Use the same visible or IR mode. Clean RAW and Camera require a RAW file.',true);
       return;
     }
     commit(copied,[file],keys);
@@ -289,7 +289,7 @@ const editTransfer = (() => {
     const hint = excluded ? excluded+' incompatible hidden. Check the starting look or IR mode.' :
       'Shift-click to select a range.';
     $('transferInfo').textContent = hint + (targets.some(f=>f.raw && !opened.has(f.id)) ?
-      ' Unopened RAFs are checked for IR when applied.' : '');
+      ' Unopened RAWs are checked for IR when applied.' : '');
   }
   function setGroups(mode) {
     for (const [key,input] of fields) input.checked = mode==='all' || (mode==='global' && !local.has(key));

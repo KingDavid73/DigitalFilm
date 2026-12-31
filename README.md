@@ -1,16 +1,36 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.12.0/Digital-Film-Setup-0.12.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.12.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.13.0/Digital-Film-Setup-0.13.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.13.0)
 
-A local RAW editor for Windows x64. Open a Fujifilm RAF, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
+A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.12.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.13.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.13.0
+
+### Try a RAW file from another camera
+
+Open a folder or choose **Open photo**. Start with **Clean RAW**, try **Camera** to estimate the embedded look, or choose **Film**. The same controls, masks, optional ChatGPT workflow, copy and paste, and JPEG or TIFF export are available across camera brands.
+
+| File | Compatibility in this release |
+| --- | --- |
+| Fujifilm RAF | Existing workflow. GFX 50R and converted X-E1 are the reference cameras. |
+| Canon CR3 | Sample checks on EOS R5, R6 Mark II and R7. Older CR2 files are also accepted. |
+| Nikon NEF | Sample checks on Z6 II, Z7 II and Z8. Choose standard or lossless compressed RAW. HE and HE★ files on some bodies are unsupported. |
+| Sony ARW | Sample checks on A7 III, A7 IV, A7R V and a6700. |
+| DNG, ORF, RW2, PEF, NRW, SRW | Experimental. Decoding depends on camera, compression and file variant. |
+
+These are sample-level checks, with one file per listed Canon, Nikon and Sony body from [Photography Blog](https://www.photographyblog.com/). A successful camera preview alone does not test the RAW image. Firmware, reduced sizes, burst formats, pixel shift and unusual compression can change compatibility. See the [LibRaw list](https://www.libraw.org/supported-cameras) for decoder details. The installer uses rawpy 0.26.1 with LibRaw 0.22.0.
+
+**If something looks wrong**, try a standard full-size RAW and compare it with the camera JPEG. Include the model, file extension, RAW size, recording mode and what happened in your feedback. A sample is optional. Share only images and metadata you are comfortable sharing. A compatible 16-bit RGB TIFF can serve as a fallback.
+
+**Camera** requires a readable embedded rendering. The browser falls back to a reduced RAW conversion when possible. Sensor dust transfer on new formats requires a verifiable camera body match. The specialized 590 nm workflow stays with RAF files.
 
 ## What's new in 0.12.0
 
@@ -47,7 +67,7 @@ Press **J** or choose **Light → Repair**. Click a blemish or drag over a small
 
 **Dust** marks a sensor spot by hand. **Dust view** increases local contrast to help you see it. **6× diff** isolates the changes. These views never export. Repairs are anchored to the uncropped original, before straightening, film and grain.
 
-To reuse marked dust, open **Apply to…** and explicitly select **Replace sensor dust (matching RAFs)**. This replaces only the dust spots on matching targets, carries over active marks, maps orientation and chooses a fresh sample per photo. The app checks the camera model, sensor geometry and body identifiers when present. When both identifiers are missing, verify that the photos came from the same body. Quick paste never transfers repairs. Heal and Clone always stay with their photo.
+To reuse marked dust, open **Apply to…** and explicitly select **Replace sensor dust (matching RAWs)**. This replaces only the dust spots on matching targets, carries over active marks, maps orientation and chooses a fresh sample per photo. The app checks the camera model, sensor geometry and body identifiers when present. For RAFs with both identifiers missing, verify that the photos came from the same body. Other formats need matching body identifiers. Quick paste never transfers repairs. Heal and Clone always stay with their photo.
 
 ### Shape the light
 
@@ -159,7 +179,7 @@ Use arrow keys to nudge the crop by one pixel or Shift+arrows for ten. **R** swi
 
 ### Browse before editing
 
-Click **Open folder** or drop a folder on the Windows shortcut. Digital Film lists the photos directly inside that folder in filename order. **RAW only** starts on if the folder contains RAFs. Uncheck it to include JPEG, TIFF and PNG. The filmstrip reads visible thumbnails, and the viewer keeps a few adjacent previews in memory. No import, catalog, sidecars or thumbnail database are needed.
+Click **Open folder** or drop a folder on the Windows shortcut. Digital Film lists the photos directly inside that folder in filename order. **RAW only** starts on if the folder contains RAW files. Uncheck it to include JPEG, TIFF and PNG. The filmstrip reads visible thumbnails, and the viewer keeps a few adjacent previews in memory. No import, catalog, sidecars or thumbnail database are needed.
 
 | Action | Shortcut |
 | --- | --- |
@@ -170,14 +190,14 @@ Click **Open folder** or drop a folder on the Windows shortcut. Digital Film lis
 | Edit the current photo | Enter |
 | Return to the browser from editing | B |
 
-**Camera** in the browser shows the JPEG stored in the RAF when available. **RAW** decodes the original with basic corrections. **100%** always reads original pixels, even from Camera view. The first RAW decode can take a few seconds. Save the session before closing to keep opened edits and their picks. Picks on photos you have only browsed are temporary. Your files stay in place. Use Export to save a result.
+**Camera** in the browser shows the preview stored in the RAW file when available. **RAW** decodes the original with basic corrections. **100%** always reads original pixels, even from Camera view. The first RAW decode can take a few seconds. Save the session before closing to keep opened edits and their picks. Picks on photos you have only browsed are temporary. Your files stay in place. Use Export to save a result.
 
 ### Choose a starting look
 
-New visible-light RAFs opened from the browser start on **Clean RAW**. **Open photo** still starts in **Film**. The X-E1 still defaults to **590 nm IR**. Switch at the top of the sidebar without losing your light or color adjustments.
+New visible-light RAWs opened from the browser start on **Clean RAW**. Directly opened non-Fuji RAW files also start there. Directly opened visible-light RAFs keep the **Film** starting point. The X-E1 still defaults to **590 nm IR**. Switch at the top of the sidebar without losing your light or color adjustments.
 
 - **Clean RAW** uses the camera white balance and the editor's baseline processing. Auto exposure, sharpening and noise reduction can each be switched off.
-- **Camera** estimates color and tone from the embedded JPEG and applies that look to the full-resolution RAW. It can pick up the character of the in-camera simulation and custom recipe. It cannot reproduce every local correction, and it needs a usable camera preview.
+- **Camera** estimates color and tone from the embedded rendering and applies that look to the full-resolution RAW. It can pick up the character of the in-camera simulation and custom recipe. It cannot reproduce every local correction, and it needs a usable camera preview.
 - **Film** offers 19 standard profiles. **590 nm IR** adds seven looks for a converted camera. All 26 stocks offer film scale, three-speed grain and scan grain. All 21 color stocks support crossover and interlayer effects. The development menu and optional daylight spectral response are Portra 400 experiments.
 
 ### Level a photo and adjust the light

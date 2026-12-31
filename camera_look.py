@@ -1,4 +1,4 @@
-"""Estimate one global color transform from a RAF's embedded camera rendering."""
+"""Estimate one global color transform from a RAW file's embedded camera rendering."""
 from dataclasses import dataclass
 import io
 from pathlib import Path
@@ -25,7 +25,7 @@ def _paired_images(path, clean):
                 source = ImageCms.ImageCmsProfile(io.BytesIO(icc))
                 target = ImageCms.profileToProfile(target, source, SRGB, outputMode='RGB')
     except _BAD_PREVIEW as exc:
-        raise ValueError('Camera look needs an embedded JPEG preview in the RAF.') from exc
+        raise ValueError('Camera look needs an embedded JPEG or bitmap preview. Choose Clean RAW instead.') from exc
     # Camera aspect-ratio settings may crop the sensor. Pair the central
     # region only for fitting, leaving all original pixels in the final image.
     raw = ImageOps.fit(Image.fromarray(clean), target.size, method=Image.Resampling.LANCZOS)

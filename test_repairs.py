@@ -1,10 +1,16 @@
 """Source-pixel retouching, manual dust removal and sensor transfer."""
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
+from PIL import Image
+import rawpy
 
-from repairs import active_sensor, map_dust, parse_repairs, repair_pixels, sensor_info
+from repairs import active_sensor, map_dust, parse_repairs, raf_identity, repair_pixels, sensor_info
 
 
 class RepairTests(unittest.TestCase):
@@ -89,3 +95,49 @@ class RepairTests(unittest.TestCase):
             sensor_info('photo.jpg')
         with self.assertRaises(ValueError):
             map_dust([spot], None, camera)
+
+    def test_raw_sensor_offsets_and_dust_identity(self):
+        sizes = SimpleNamespace(crop_left_margin=168, crop_top_margin=108, crop_width=6000,
+                                crop_height=4000, top_margin=96, left_margin=154, width=6022,
+                                height=4024, raw_height=4192, raw_width=6312, flip=5)
+        with TemporaryDirectory() as temp, patch('repairs.rawpy.RawPy') as decoder:
+            path = Path(temp) / 'portrait.NEF'
+            raw = decoder.return_value.__enter__.return_value
+            raw.sizes = sizes
+            exif = Image.Exif()
+            exif[272] = 'Camera A'
+            for serial in ('', '000000', '123456'):
+                exif[34665] = {34855: 65535, 34867: 102400, 42033: serial}
+                path.write_bytes(exif.tobytes()[6:])
+                if serial != '123456':
+                    with self.assertRaisesRegex(ValueError, 'camera body'):
+                        sensor_info(path)
+                    continue
+                camera, iso, body = raf_identity(raw, path)
+                self.assertEqual((camera, iso), ('Camera A', 102400))
+                self.assertEqual(len(body), 64)
+                area = sensor_info(path)
+                self.assertEqual((area['left'], area['top'], area['width'], area['height']),
+                                 (168, 108, 6000, 4000))
+                self.assertEqual(area, active_sensor(sizes, camera, body, 6022, 4024, raf=False))
+                sizes.crop_width = 8000
+                full = sensor_info(path)
+                self.assertEqual((full['left'], full['top'], full['width'], full['height']),
+                                 (154, 96, 6022, 4024))
+            raw.extract_thumb.assert_not_called()
+            raw.unpack.assert_not_called()
+
+    def test_raw_missing_or_placeholder_metadata(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / 'frame.arw'
+            exif = Image.Exif()
+            exif[272] = 'MODEL-NAME'
+            path.write_bytes(exif.tobytes()[6:])
+            jpg = io.BytesIO()
+            exif[271], exif[272], exif[34665] = 'Sony', 'ILCE-7M4', {34855: 500}
+            Image.new('RGB', (8, 8)).save(jpg, format='JPEG', exif=exif)
+            thumb = SimpleNamespace(format=rawpy.ThumbFormat.JPEG, data=jpg.getvalue())
+            raw = SimpleNamespace(extract_thumb=lambda: thumb)
+            self.assertEqual(raf_identity(raw, path), ('Sony ILCE-7M4', 500, None))
+            thumb.format = rawpy.ThumbFormat.BITMAP
+            self.assertEqual(raf_identity(raw, path), ('ARW RAW', 0, None))

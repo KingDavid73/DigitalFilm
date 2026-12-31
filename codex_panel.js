@@ -59,8 +59,8 @@
           </fieldset>
           <div class="row spread" id="cxRefHead">
             <strong>Reference photos <span id="cxRefCount" class="muted"></span></strong>
-            <button id="cxAdd" title="Add JPEG, PNG, WebP, TIFF or RAF files up to 512 MiB each">+ Add photos</button>
-            <input id="cxFiles" type="file" multiple accept=".jpg,.jpeg,.webp,.png,.tif,.tiff,.raf" hidden>
+            <button id="cxAdd" title="Add JPEG, PNG, WebP, TIFF or RAW files up to 512 MiB each">+ Add photos</button>
+            <input id="cxFiles" type="file" multiple accept=".jpg,.jpeg,.webp,.png,.tif,.tiff" hidden>
           </div>
           <p id="cxRefHint" class="muted">Drop up to four images here. Choose what to borrow from each one.</p>
           <div id="cxRefs"></div>

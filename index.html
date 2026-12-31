@@ -441,7 +441,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           <button class="primary" id="emptyFolder"><svg><use href="#folder"/></svg>Open folder</button>
           <button id="emptyOpen">Open photo</button>
         </div>
-        <p class="muted">Fujifilm RAF, TIFF, JPEG or PNG</p>
+        <p class="muted">Camera RAW, TIFF, JPEG or PNG</p>
       </div>
       <img id="frame" draggable="false" alt="Developed preview" hidden>
       <div id="subjectOverlay" hidden></div>
@@ -948,7 +948,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <span class="mono muted" id="browseSource"></span>
     <div class="row" id="browseModes">
       <div class="segment" role="group" aria-label="Browser rendering">
-        <button id="browseCamera" aria-pressed="true" title="Use the preview stored in the RAF">Camera</button>
+        <button id="browseCamera" aria-pressed="true" title="Use the preview stored in the RAW file">Camera</button>
         <button id="browseDevelop" aria-pressed="false" title="Decode the RAW with no film effect">RAW</button>
       </div>
       <button id="browseZoom" aria-pressed="false" title="Inspect original pixels (Space)">100%</button>
@@ -1023,7 +1023,7 @@ const adjustments = new Map();
 const originalDimensions = new Map();
 const stocks = new Map();
 let photo = null;
-let rawFile = false, xe1 = false, asShot = null;
+let rawFile = false, visibleOnly = false, xe1 = false, asShot = null;
 let fileIds = [];
 let edit = newEdit();
 let overview = 'fast', view = overview, before = false, x = .5, y = .5;
@@ -1569,11 +1569,12 @@ function syncMode() {
   pressed('cleanRaw', edit.base === 'clean');
   $('baseInfo').hidden = film;
   $('baseInfo').textContent = edit.base === 'camera' ?
-    'Camera look · Color and tone estimated from this RAF’s embedded preview.' :
+    'Camera look · Color and tone estimated from the embedded camera preview.' :
     'Clean RAW · Camera white balance and basic corrections, without film or grain.';
   $('stock').hidden = $('filmControls').hidden = $('scan').hidden = $('crossoverControl').hidden = !film;
   $('before').title = edit.base === 'clean' ? 'View the starting RAW conversion' :
     'Keep light and color edits and bypass the selected look';
+  $('infrared').hidden = visibleOnly;
   pressed('infrared', edit.infrared);
   $('ir').hidden = !edit.infrared;
   $('irNote').textContent = edit.infrared ? 'Balancing the infrared channels…' : '';
@@ -1588,7 +1589,7 @@ function syncMode() {
   syncEdit();
 }
 function switchMode(infrared, base='film') {
-  if (!rawFile || (edit.infrared === infrared && edit.base === base)) return;
+  if (!rawFile || (infrared && visibleOnly) || (edit.infrared === infrared && edit.base === base)) return;
   edit.base = base;
   edit.infrared = infrared;
   $('notice').hidden = true;
@@ -1917,6 +1918,7 @@ async function loadPhoto(route, data, file, group = []) {
       skipped.push(...batch.skipped);
     }
     const state = await request(route, data, file);
+    if (state.rawFormats) $('cxFiles').accept = ['.jpg','.jpeg','.webp','.png','.tif','.tiff',...state.rawFormats].join(',');
     if (state.presets) {
       presets = state.presets;
       $('platforms').replaceChildren(...Object.entries(presets).map(([key,value]) => new Option(value.label,key)));
@@ -1956,11 +1958,12 @@ async function loadPhoto(route, data, file, group = []) {
     asShot = null;
     const fileState = state.files.find(item => item.id === photo);
     rawFile = fileState?.raw === true;
+    visibleOnly = fileState?.visibleOnly === true;
     xe1 = rawFile && fileState.irDefault === true;
     const useIR = xe1 && stocks.has('ir590aero');
     edit = adjustments.get(photo) || newEdit(useIR, edit.standard.stock);
-    if (route === 'browse-edit' && rawFile && !useIR && !adjustments.has(photo)) edit.base = 'clean';
-    if (!rawFile || !stocks.has('ir590aero')) edit.infrared = false;
+    if ((route === 'browse-edit' || visibleOnly) && rawFile && !useIR && !adjustments.has(photo)) edit.base = 'clean';
+    if (!rawFile || visibleOnly || !stocks.has('ir590aero')) edit.infrared = false;
     photoHistory.open();
     syncMode();
     frame.hidden = $('histogram').hidden = $('originalFlag').hidden = true;

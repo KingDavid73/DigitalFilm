@@ -47,7 +47,7 @@ Restart Codex and start a fresh local chat. You can do this setup before sharing
 
 The connection is off by default. The local client can request previews of the selected edit, including detail crops, up to four reduced reference images, your notes, adjustment values, output settings and image measurements. The client may send that material to its model. Only share photos you are comfortable sending. The tools omit source files, filenames and paths. Visible details and text in the pictures, layer names and your typed notes may still be identifying.
 
-JPEG, PNG, WebP, TIFF and Fujifilm RAF references are limited to 512 MiB each. The editor normalizes them to display JPEGs up to 960 pixels on the long edge and strips input metadata. RAF references use the embedded camera look where available. Reference images and full draft history stay out of saved sessions. Briefs and a single pinned draft can be saved as described above.
+JPEG, PNG, WebP, TIFF and supported RAW references are limited to 512 MiB each. The editor normalizes them to display JPEGs up to 960 pixels on the long edge and strips input metadata. RAW references use the embedded camera look where available. Reference images and full draft history stay out of saved sessions. Briefs and a single pinned draft can be saved as described above.
 
 One editor window can share at a time. **Stop sharing**, closing the panel, applying a draft or leaving the photo ends access. **Clear** also forgets the brief, references and drafts. Stopping prevents future requests. It cannot recall material already shared with a model. The local connection uses a short-lived discovery file for the active Windows user. Only enable sharing around trusted local software.
 

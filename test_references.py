@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 from PIL import Image, features
+import rawpy
 import tifffile
 
 from imaging import ROMM, SRGB, encode
@@ -60,6 +61,23 @@ class ReferenceTests(unittest.TestCase):
             self.assertIsInstance(reader.call_args.args[0], io.BytesIO)
             self.assertTrue(raw.postprocess.call_args.kwargs['half_size'])
             self.assertEqual(describe_preview(jpeg)['size'], [960, 576])
+
+    def test_non_fuji_reference_prefers_an_oriented_metadata_free_camera_preview(self):
+        with patch('references.rawpy.imread') as reader:
+            raw = reader.return_value.__enter__.return_value
+            raw.sizes.width, raw.sizes.height, raw.sizes.flip = 2000, 1000, 6
+            data = saved(Image.new('RGB', (1200, 600), 'blue'), comment=b'private')
+            raw.extract_thumb.return_value = rawpy.Thumbnail(rawpy.ThumbFormat.JPEG, data)
+            jpeg = reference_preview(b'camera input', '.CR3')
+            self.assertIsInstance(reader.call_args.args[0], io.BytesIO)
+            self.assertNotIn(b'private', jpeg)
+            self.assertEqual(describe_preview(jpeg)['size'], [480, 960])
+            raw.postprocess.assert_not_called()
+            raw.extract_thumb.side_effect = rawpy.LibRawNoThumbnailError()
+            raw.postprocess.return_value = np.zeros((1000, 500, 3), dtype='uint8')
+            jpeg = reference_preview(b'camera input', '.NEF')
+            self.assertTrue(raw.postprocess.call_args.kwargs['half_size'])
+            self.assertEqual(describe_preview(jpeg)['size'], [480, 960])
 
     def test_prophoto_tiff_and_adobe_jpeg_conversion(self):
         pixels = np.full((80, 240, 3), (.43, .17, .05), dtype='f')
