@@ -1,5 +1,19 @@
 # Digital Film · RAW editor
 
+## Color in 0.8.0
+
+### Selective color and three-way grading
+
+After the print curve, the mixer and grading wheels share an OKLab conversion of the extended linear sRGB image. Signed cube roots preserve out-of-gamut values. Eight hue ranges blend smoothly into their neighbors, including across the red boundary. The picker, range preview and HSL controls all use the pre-grade color so a hue shift cannot move a pixel into another adjustment during the same pass. The mixer fades out near gray to avoid amplifying chroma noise.
+
+The three wheels add color according to the original perceptual lightness. Balance shifts the tonal boundaries and Overlap changes their softness. The tint tapers to zero at black and white. Global vibrance, saturation and optional monochrome print toning follow. Neutral mixer and wheel settings skip the conversion entirely.
+
+### Highlight color retention
+
+Before scan grain, the renderer measures the brightest linear channel in the selected export space. The shoulder starts at 0.62 for clean rendering, 0.58 for a negative and 0.68 for a reversal stock, interpolated at partial film strength. These are creative settings. Compression scales all channel differences together and adds a neutral offset as the peak approaches white. The effect fades out near neutral and 0% bypasses it entirely.
+
+The clipping overlay measures channels above 1.0 after scan grain and before encoding. It estimates clipping for the current preview area and resolution. Final resizing, grain sampling and file encoding can change the count. This tool works with color still present in the rendering pipeline and cannot reconstruct a clipped sensor record.
+
 ## Darkroom in 0.6.0
 
 The new controls are creative models. Their values describe this renderer, without implying measurements of paper, filters, lens coatings or a particular emulsion. A neutral edit bypasses them and preserves the earlier stock response.

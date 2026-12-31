@@ -395,6 +395,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="subject.css">
 <link rel="stylesheet" href="transfer.css">
 <link rel="stylesheet" href="darkroom.css">
+<link rel="stylesheet" href="color_tools.css">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -547,7 +548,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             <button id="light" aria-pressed="true" aria-controls="lightPanel">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Light
             </button>
-            <button id="color" aria-pressed="false" aria-controls="colorPanel" title="Adjust white balance, vibrance, saturation and color crossover">
+            <button id="color" aria-pressed="false" aria-controls="colorPanel" title="White balance, highlight color retention, grading and HSL">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6"/><circle cx="8" cy="15.5" r="6"/><circle cx="16" cy="15.5" r="6"/></svg>Color
             </button>
             <button id="ir" aria-pressed="false" aria-controls="irPanel" title="Adjust infrared separation, exposure and color balance" hidden>
@@ -664,6 +665,13 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           </div>
         </div>
         <div id="colorPanel" hidden>
+          <div id="colorTabs" role="group" aria-label="Color tools">
+            <button data-tool="basic" aria-pressed="true" aria-controls="basicColors">Basic</button>
+            <button data-tool="retention" aria-pressed="false" aria-controls="retentionColors">Highlights</button>
+            <button data-tool="grade" aria-pressed="false" aria-controls="gradeColors">Grade</button>
+            <button data-tool="mixer" aria-pressed="false" aria-controls="mixerColors">HSL</button>
+          </div>
+          <div id="basicColors">
           <div class="row spread" id="whiteBalance">
             <span id="balanceLabel">White balance</span>
             <button id="wbReset" class="plain" title="Restore temperature and tint">As shot</button>
@@ -678,6 +686,55 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             </div>
           </fieldset>
           <p id="crossoverHint" hidden></p>
+          </div>
+          <div id="colorAdjust" hidden>
+            <div id="colorActions" class="row spread">
+              <label class="row" title="Toggle only this group"><input id="colorEnabled" type="checkbox" checked><span id="colorGroup"></span></label>
+              <button id="colorDiff" aria-pressed="false" title="Show the absolute change from this group alone at 6×">6× diff</button>
+              <button id="colorReset" class="plain" title="Restore this group’s original values">Reset group</button>
+            </div>
+            <div id="retentionColors" hidden>
+              <div id="retentionSlider"></div>
+              <div id="retentionLevels" class="segment" role="group" aria-label="Highlight color retention">
+                <button data-value="0">Off</button>
+                <button data-value="50">50%</button>
+                <button data-value="100">100%</button>
+              </div>
+              <p>Ease bright colors toward white while keeping hues distinct. Already clipped capture detail cannot be restored.</p>
+              <div id="clipReadout">
+                <div class="row spread"><strong id="clipSpace"></strong><button id="showHighs" aria-pressed="false">Show clipping</button></div>
+                <div id="highCounts" aria-live="polite"></div>
+                <p>Estimated before export. Colored pixels show which channels exceed white in the selected format.</p>
+              </div>
+            </div>
+            <div id="gradeColors" hidden>
+              <div id="gradeWheels" role="group" aria-label="Choose a tone range or drag its color"></div>
+              <div class="row spread" id="wheelHeading"><strong id="zoneName"></strong><button class="plain" id="resetWheel">Reset wheel</button></div>
+              <div id="wheelSliders"></div>
+              <div id="gradeControls"></div>
+              <p>Drag out from the center to add color. Balance favors shadows on the left and highlights on the right.</p>
+            </div>
+            <div id="mixerColors" hidden>
+              <div id="mixerBands" role="group" aria-label="Choose a color range"></div>
+              <div class="row spread" id="bandHeading"><strong id="bandName"></strong>
+                <button id="showBand" aria-pressed="false" title="White marks full influence, black means unaffected">Show range</button>
+                <button class="plain" id="resetBand">Reset range</button>
+              </div>
+              <div id="mixerSliders"></div>
+              <div class="row spread" id="pickerTools">
+                <button id="pickBand" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4-4a3 3 0 0 1 4 4l-4 4m-7-6 9 9m-3-2L7 21l-5 1 1-5L13 7"/></svg>
+                  <span>Pick color</span>
+                </button>
+                <select id="pickProperty" aria-label="Drag on the photo to adjust">
+                  <option value="0">Hue</option>
+                  <option value="1" selected>Saturation</option>
+                  <option value="2">Luminance</option>
+                </select>
+              </div>
+              <p id="pickNote" role="status"></p>
+            </div>
+          </div>
         </div>
         <div id="irPanel" hidden>
           <div id="irTools" class="row spread">
@@ -903,6 +960,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   <div id="contactSheet"></div>
 </dialog>
 <script src="darkroom.js"></script>
+<script src="color_tools.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -931,7 +989,7 @@ const defaults = {
 };
 // The camera's white balance and an infrared rendering's final color are independent.
 function newEdit(infrared = false, standardStock = 'portra400', irStock = 'ir590aero') {
-  return {...defaults, infrared,
+  return {...defaults, ...structuredClone(colorDefaults), infrared,
     standard:{stock:standardStock, temperature:null, tint:0},
     ir:{stock:irStock, temperature:null, tint:0, ir_filter:'16'}};
 }
@@ -1046,6 +1104,7 @@ function options(id=photo, state=edit, raw=rawFile) {
   const {grainEnabled, infrared, standard, ir, ...settings} = state;
   Object.assign(settings, infrared ? ir : standard);
   darkroom.normalize(settings);
+  colorTools.normalize(settings);
   if (!infrared) settings.ir_x = settings.ir_y = null;
   if (!grainEnabled) settings.grain = 0;
   if (state.base !== 'film') Object.assign(settings,{grain:0, strength:0, scan_enabled:false});
@@ -1069,6 +1128,7 @@ function ev(value) {
 }
 function displayPreview(image, url, headers, settings) {
   darkroom.plot(headers.get('X-Print-Curve'));
+  colorTools.display(headers,settings);
   photoArea = (headers.get('X-Photo-Rect') || ('0 0 '+image.naturalWidth+' '+image.naturalHeight)).split(' ').map(Number);
   const kelvin = Number(headers.get('X-As-Shot'));
   const baselineK = edit.infrared ? asShot : kelvin >= 2000 && kelvin <= 12000 ? kelvin : null;
@@ -1099,7 +1159,11 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W'}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', ...colorLabels}[settings.difference];
+  } else if (settings.show_highs || settings.show_band!==undefined) {
+    $('originalFlag').hidden = false;
+    $('originalFlag').textContent = settings.show_highs ? 'Highlight clipping · '+(settings.format==='tiff'?'ProPhoto RGB':'sRGB') :
+      'HSL range · '+bandNames[settings.show_band];
   }
   $('camera').textContent = headers.get('X-Camera') || '';
   $('size').textContent = dimensions(headers.get('X-Size') || '');
@@ -1125,6 +1189,7 @@ async function render() {
   const version = renderVersion;
   const settings = options();
   darkroom.preview(settings);
+  colorTools.preview(settings);
   let url;
   clearTimeout(progressTimer);
   progressTimer = setTimeout(() => showProgress(frame.hidden ? 'Developing photo…' : 'Updating preview…'), 220);
@@ -1158,7 +1223,7 @@ function schedule(delay = 110) {
 }
 
 const refreshSliders = [];
-function slider(parent, key, name, min, max, step, initial, unit, digits, help = '') {
+function slider(parent, key, name, min, max, step, initial, unit, digits, help = '', binding = null) {
   const container = document.createElement('div');
   container.className = 'slider';
   const id = key + 'Slider';
@@ -1215,6 +1280,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
   const multiplier = key === 'grain' || key === 'strength' ? 100 : 1;
   const whiteBalance = key === 'temperature' || key === 'tint';
   function read() {
+    if (binding) return binding.get();
     if (key === 'temperature') return currentProfile().temperature ?? (edit.infrared ? 6500 : asShot);
     if (key === 'tint') return currentProfile().tint;
     return key === 'quality' ? quality : edit[key] * multiplier;
@@ -1266,7 +1332,8 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
   }
   function apply(value) {
     if (value !== null) range.value = value;
-    if (key === 'quality') quality = range.valueAsNumber;
+    if (binding) binding.set(range.valueAsNumber);
+    else if (key === 'quality') quality = range.valueAsNumber;
     else {
       const target = whiteBalance ? currentProfile() : edit;
       target[key] = value === null ? null : range.valueAsNumber / multiplier;
@@ -1290,7 +1357,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
   range.oninput = () => apply(range.valueAsNumber);
   number.onchange = () => Number.isFinite(number.valueAsNumber) ? apply(number.valueAsNumber) : update();
   number.onkeydown = e => { if (e.key === 'Enter') number.blur(); };
-  range.ondblclick = () => apply(initial);
+  range.ondblclick = () => apply(binding?.reset?.() ?? initial);
   refreshSliders.push(update);
   update();
   return update;
@@ -1500,6 +1567,7 @@ function syncStock() {
   if (!stock) return;
   profile.stock = stock.id;
   darkroom.stockChanged();
+  colorTools.stockChanged();
   $('stockName').value = stock.id;
   $('stockName').title = stock.hint ? stock.name + ' — ' + stock.hint : stock.name;
   $('box').textContent = stock.box;
@@ -1622,6 +1690,7 @@ async function showComparison() {
   const thumbnails = cache.tiles;
   const signature = JSON.stringify([settings.id, settings.auto, settings.exposure, settings.preset, settings.angle, settings.crop,
     ...Object.keys(roomDefaults).map(key=>settings[key]),
+    ...Object.keys(colorDefaults).map(key=>settings[key]), settings.format,
     settings.contrast, settings.texture, settings.clarity, settings.gradation, settings.microcontrast,
     settings.vignette, settings.subject_enabled && [settings.subject_x,settings.subject_y,
       settings.radius_x,settings.radius_y,settings.feather,settings.subject_ev,settings.background_ev],
@@ -1721,6 +1790,7 @@ comparison.onclick = event => {
 
 function showPanel(mode) {
   darkroom.endProof();
+  colorTools.panel(mode);
   if (mode !== 'ir') cancelPicker();
   if (mode !== 'light') subject.close();
   for (const button of $('adjustModes').children) {
@@ -1733,7 +1803,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('roomTabs'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
+for (const group of [$('colorTabs'), $('roomTabs'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -1896,7 +1966,7 @@ function setView(mode, original = before) {
   view = mode;
   if (mode !== 'detail') overview = mode;
   before = original;
-  if (before) darkroom.endProof();
+  if (before) { darkroom.endProof(); colorTools.endProof(); }
   syncEmulsion();
   pressed('fast',view === 'fast');
   pressed('fit',view === 'fit');
@@ -1957,6 +2027,7 @@ $('irPicker').onclick = () => {
 const fractional = v => Math.max(0, Math.min(1, v));
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || busy || photo === null || document.querySelector('dialog[open]')) return;
+  if (event.key === 'Escape') colorTools.endProof();
   if (pickingNeutral && event.key === 'Escape') return cancelPicker();
   if (pickingNeutral && event.target === $('irPicker')) {
     const offset = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[event.key];
@@ -1982,6 +2053,7 @@ document.addEventListener('keydown', event => {
 let drag = null;
 frame.onpointerdown = e => {
   if (busy || e.button !== 0) return;
+  if (colorTools.startPick(e)) return;
   frame.setPointerCapture(e.pointerId);
   drag = {left:e.clientX,top:e.clientY};
 };
@@ -2036,6 +2108,7 @@ function chooseFormat(next) {
     $('presetNote').hidden = true;
     schedule(0);
   }
+  if (format !== next && (edit.highlight_color || colorTools.checking())) schedule(0);
   format = next;
   pressed('tiff',format === 'tiff');
   pressed('jpeg',format === 'jpeg');
@@ -2078,6 +2151,7 @@ $('save').onclick = async () => {
   }
 };
 const darkroom = initDarkroom();
+const colorTools = initColorTools();
 </script>
 <script src="browser.js"></script>
 <script src="straighten.js"></script>

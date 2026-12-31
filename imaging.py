@@ -72,6 +72,15 @@ def romm_profile():
 ROMM = romm_profile()
 
 
+@dataclass
+class ColorPreview:
+    """Optional, temporary data for one displayed preview, excluding margins."""
+    sample: bool = False
+    check_highs: bool = False
+    samples: np.ndarray | None = None
+    clipped: np.ndarray | None = None
+
+
 def encode(rgb, tiff):
     if tiff:
         x = np.clip(rgb @ SRGB_TO_ROMM.T, 0, 1)
@@ -258,7 +267,8 @@ class Frame:
         return self.cache
 
     def photo(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
-              preview_limit=1600, camera_look=None, lighting=None):
+              preview_limit=1600, camera_look=None, lighting=None, *,
+              proof_tiff=False, color_preview=None):
         """Render with overlap so filters see real neighbors at band and crop edges."""
         size = size_for(self.pixels.shape, edge)
         export_edge = max(size)
@@ -321,6 +331,20 @@ class Frame:
             left -= left % 16
             right += (width - right) % 16
         out = np.empty((h, w, 3), np.uint16 if tiff else np.uint8)
+        # A temporary pre-grade buffer serves only the HSL eyedropper and
+        # range mask. Use the same preview coordinates before padding.
+        samples = clipped = None
+        if preview and color_preview:
+            if color_preview.sample:
+                samples = color_preview.samples = np.empty((h, w, 3), dtype='f')
+            if color_preview.check_highs:
+                clipped = color_preview.clipped = np.empty((h, w, 3), dtype=bool)
+        grading = ((settings.grade_strength and any(settings.grade_amounts))
+                   or any(any(row) for row in settings.hsl))
+        if grading:
+            from color_grade import apply_color
+        if settings.highlight_color:
+            from highlight_color import retain_highlights
         rows = max(128, min(1024, 1_600_000 // w))
 
         def draw_band(y):
@@ -355,16 +379,25 @@ class Frame:
                 visible = grade_tones(visible, settings.gradation)
             visible = contrast(visible, settings.contrast, signal)
             visible = apply_print(visible, settings)
+            if samples is not None:
+                samples[y-y0:end-y0] = visible
+            if grading:
+                visible = apply_color(visible, settings)
             if settings.vibrance and settings.saturation > -100:
                 visible = vibrance(visible, settings.vibrance)
             visible = saturate(visible, settings.saturation)
             if not before:
                 visible = tone_print(visible, settings)
+            if settings.highlight_color:
+                visible = retain_highlights(visible, settings, SRGB_TO_ROMM if tiff or proof_tiff else None)
             if settings.scan_enabled and settings.scan_amount and not before:
                 mono = (settings.saturation <= -100 or
                         (settings.strength >= 1. and stock.sensitivity.shape[0] == 1))
                 apply_scan_grain(visible, (x0, y), self.seed, settings, export_edge,
                                  export_edge / max(size), mono)
+            if clipped is not None:
+                destination = visible @ SRGB_TO_ROMM.T if proof_tiff or tiff else visible
+                clipped[y-y0:end-y0] = destination > 1.
             out[y-y0:end-y0] = encode(visible, tiff)
 
         # NumPy and SciPy release the GIL in these kernels. Render the first
@@ -428,6 +461,14 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
             description += f' / color crossover {color.crossover:g}%'
         if color.vibrance and color.saturation > -100:
             description += f' / vibrance {color.vibrance:+g}%'
+        if color.highlight_color:
+            description += f' / highlight color {color.highlight_color}%'
+        if color.grade_strength and any(color.grade_amounts):
+            description += (f' / grade {color.grade_hues} {color.grade_amounts}'
+                            f' balance {color.grade_balance} overlap {color.grade_overlap}'
+                            f' strength {color.grade_strength}%')
+        if any(any(row) for row in color.hsl):
+            description += f' / HSL {color.hsl}'
         if strength and color.halation != 'stock':
             description += ' / halation ' + color.halation
             if color.halation == 'custom':

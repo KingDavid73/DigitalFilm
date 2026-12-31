@@ -22,7 +22,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
 import numpy as np
 
-from imaging import FORMATS, Frame, jpeg, save_photo, size_for
+from imaging import ColorPreview, FORMATS, Frame, jpeg, save_photo, size_for
 from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
@@ -132,8 +132,36 @@ def darkroom_settings(data):
                 tone_amount=number(data, 'tone_amount', 60, 0, 100, True))
 
 
+def color_settings(data):
+    """Validate compact wheel and mixer arrays before decoding a photo."""
+    def vector(key, values, limits):
+        if not isinstance(values, (list, tuple)) or len(values) != 3:
+            raise ValueError(f'{key} needs three values.')
+        return tuple(number({key: v}, key, None, low, high, True)
+                     for v, (low, high) in zip(values, limits))
+
+    hsl = data.get('hsl', Adjustments.hsl)
+    if not isinstance(hsl, (list, tuple)) or len(hsl) != 8:
+        raise ValueError('HSL needs eight color ranges.')
+    return dict(
+        highlight_color=number(data, 'highlight_color', 0, 0, 100, True),
+        grade_hues=vector('grade_hues', data.get('grade_hues', Adjustments.grade_hues), [(0, 359)] * 3),
+        grade_amounts=vector('grade_amounts', data.get('grade_amounts', Adjustments.grade_amounts),
+                             [(0, 100)] * 3),
+        grade_balance=number(data, 'grade_balance', 0, -100, 100, True),
+        grade_overlap=number(data, 'grade_overlap', 50, 0, 100, True),
+        grade_strength=number(data, 'grade_strength', 100, 0, 100, True),
+        hsl=tuple(vector('HSL', row, [(-60, 60), (-100, 100), (-100, 100)]) for row in hsl))
+
+
 def without_group(settings, group):
     """Use the same stock and seed, replacing only the selected effect."""
+    if group == 'retention':
+        return replace(settings, highlight_color=0)
+    if group == 'grade':
+        return replace(settings, grade_strength=0)
+    if group == 'mixer':
+        return replace(settings, hsl=Adjustments.hsl)
     if group == 'glow':
         return replace(settings, halation='stock', bloom=0, diffusion=0)
     if group == 'print':
@@ -235,6 +263,7 @@ class Library:
         self.scratch = scratch
         self.drop_folder = drop_folder or (ROOT / 'Developed')
         self.exports = {}
+        self.color_sample = None
         self.loaded = None
         self.frame = None
         self.camera_look = self.rotated = None
@@ -400,6 +429,17 @@ class Library:
             self.rotated = (geometry, oriented)
         return self.rotated[1]
 
+    def pick_color(self, data):
+        """Read only the matching frame's pre-grade samples, even during rapid navigation."""
+        from color_grade import pick_band
+        if not self.color_sample or data.get('token') != self.color_sample[0]:
+            raise ValueError('Preview changed. Pick the color again.')
+        pixels = self.color_sample[1]
+        h, w = pixels.shape[:2]
+        x = min(w - 1, int(w * number(data, 'x', None, 0, 1)))
+        y = min(h - 1, int(h * number(data, 'y', None, 0, 1)))
+        return dict(band=pick_band(pixels[max(0, y-2):y+3, max(0, x-2):x+3]))
+
     def process(self, data, export):
         base = data.get('base', 'film')
         if base not in ('clean', 'camera', 'film'):
@@ -434,7 +474,7 @@ class Library:
         if not isinstance(development, str) or development not in DEVELOPMENT:
             raise ValueError('Select an available Portra development setting.')
         settings = Adjustments(
-            **darkroom_settings(data),
+            **darkroom_settings(data), **color_settings(data),
             development=development,
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),
@@ -542,16 +582,42 @@ class Library:
                       number(data, 'detailHeight', 640, 1, 1200, True))
         limit = {'thumb': 320, 'fast': 800}.get(data.get('view'), 1600)
         preview = dict(preview=True, detail=detail, before=before, preview_limit=limit,
-                       camera_look=look, lighting=lighting)
-        photo = frame.photo(settings, edge, **preview)
-        group = data.get('difference')
-        if group is not None and not before and data.get('view') != 'thumb':
+                       camera_look=look, lighting=lighting, proof_tiff=data.get('format') == 'tiff')
+        thumb = data.get('view') == 'thumb'
+        inspect = not before and not thumb
+        group = data.get('difference') if inspect else None
+        mask = (number(data, 'show_band', None, 0, 7, True)
+                if inspect and 'show_band' in data else None)
+        picking = inspect and data.get('pick_color') is True
+        proof = ColorPreview(picking or mask is not None, inspect and data.get('check_highs') is True)
+        photo = frame.photo(settings, edge, color_preview=proof, **preview)
+        headers = {}
+        if not thumb:
+            self.color_sample = None
+        if picking:
+            token = secrets.token_hex(12)
+            self.color_sample = token, proof.samples
+            headers['X-Color-Sample'] = token
+        if proof.clipped is not None:
+            counts = np.count_nonzero(proof.clipped, axis=(0, 1))
+            total = int(np.count_nonzero(proof.clipped.any(axis=2)))
+            headers['X-Highs'] = json.dumps([*map(int, counts), total, int(photo.shape[0]*photo.shape[1])])
+        if group is not None:
             # Subtract before JPEG compression, at identical crop and grain
             # coordinates. Only this explicit preview needs the second render.
             reference = frame.photo(without_group(settings, group), edge, **preview)
             delta = np.subtract(photo, reference, dtype=np.int16)
             np.abs(delta, out=delta)
             photo = np.minimum(delta * 6, 255).astype(np.uint8)
+        elif mask is not None:
+            from color_grade import band_mask
+            # Unaffected colors go dark. White means full influence.
+            weights = band_mask(proof.samples, mask)
+            photo = np.repeat(np.rint(255 * weights).astype(np.uint8)[..., None], 3, axis=2)
+        elif proof.clipped is not None and data.get('show_highs') is True:
+            active = proof.clipped.any(axis=2)
+            photo = np.repeat((photo.mean(axis=2) * .35).astype(np.uint8)[..., None], 3, axis=2)
+            photo[active] = proof.clipped[active] * 255
         ph, pw = photo.shape[:2]
         if target and not detail and data.get('view') != 'thumb':
             photo = target.preview(photo)
@@ -559,6 +625,7 @@ class Library:
         output = io.BytesIO()
         jpeg(photo, output, 99 if detail else 95)
         return output.getvalue(), {
+            **headers,
             'X-IR-Note': frame.ir.balance(frame.pixels, settings.ir_point)[1] if ir else '',
             'X-Camera': re.sub('[^ -~]', '', frame.camera),
             'X-As-Shot': str(frame.balance.kelvin), 'X-Raw': str(int(frame.is_raw)),
@@ -597,7 +664,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.allowed() and self.path == self.server.prefix:
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
-                'darkroom.css', 'darkroom.js',
+                'darkroom.css', 'darkroom.js', 'color_tools.js', 'color_tools.css',
                 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
                 'straighten.css', 'straighten.js', 'subject.js', 'subject.css'):
             asset = ROOT / self.path[len(self.server.prefix):]
@@ -696,6 +763,8 @@ class Handler(BaseHTTPRequestHandler):
         elif action == 'select' and data.get('id') in photos.items:
             photos.current = data['id']
             self.send(photos.state())
+        elif action == 'pick-color':
+            self.send(photos.pick_color(data))
         elif action == 'preview':
             image, headers = photos.process(data, False)
             self.send(image, 'image/jpeg', headers)

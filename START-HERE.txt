@@ -20,6 +20,11 @@ is needed for the desktop app. See README.md for export locations.
     off and on to compare. Click 6× diff to see where it changed the
     photo. Click again for the normal preview. Only your edits export.
 
+    Color > Highlights keeps bright colors distinct. Try 50% and
+    toggle 6× diff to see where it helps. Retention defaults to Off.
+    Use Grade to tint shadows, midtones and highlights. In HSL, choose
+    Pick color and drag vertically on the photo to adjust that range.
+
     Contrast is under Exposure in Light. Use Texture for finer detail
     and Clarity for larger shapes. Open Lens rendering for Gradation,
     Microcontrast and the Summicron and Planar starting points.

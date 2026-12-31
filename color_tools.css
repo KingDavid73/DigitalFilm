@@ -1,0 +1,53 @@
+#colorPanel button { font-size: 12px; }
+#colorTabs { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 8px; gap: 6px; }
+#colorTabs button { position: relative; flex: 1; padding: 4px 3px 7px; border-radius: 0; border: 0; border-bottom: 2px solid transparent; color: var(--muted); background: none; }
+#colorTabs button[aria-pressed=true] { color: var(--amber); border-bottom-color: var(--amber); }
+#colorTabs button:hover { color: var(--text); }
+#colorTabs .hasEdits::after, #mixerBands .hasEdits::after { content: ''; position: absolute; top: 2px; right: 0; background: var(--amber); width: 4px; height: 4px; border-radius: 50%; }
+#adjustModes #color.hasEdits { box-shadow: inset 0 -2px var(--amber); }
+#colorAdjust .row { gap: 5px; }
+#colorAdjust button, #pickProperty { font-size: 12px; padding: 4px 7px; }
+#colorAdjust button.plain { padding-inline: 0; }
+#colorAdjust :is(#colorDiff,#showBand,#pickBand,#showHighs)[aria-pressed=true] { background: #342d22; color: var(--amber); border-color: var(--amber); }
+#colorActions { margin-block: 3px 8px; }
+#colorActions label { cursor: pointer; }
+#colorAdjust.bypassed > div:not(#colorActions) { opacity: .68; }
+#colorAdjust p { color: var(--muted); font-size: 12px; margin: 8px 0; }
+#colorAdjust strong { font-size: 12px; font-weight: 600; }
+#colorAdjust .slider { display: grid; grid-template-columns: 76px minmax(0,1fr) auto; align-items: center; gap: 6px; margin: 4px 0 0; }
+#colorAdjust .slider>.row { display: contents; }
+#colorAdjust .slider .value { order: 1; gap: 3px; }
+#colorAdjust .slider input[type=number] { width: 48px; padding-inline: 4px; }
+#colorAdjust .slider input[type=range] { background-size: 100% 3px; margin: 0; }
+#retentionLevels { margin-top: 7px; }
+#clipReadout,#gradeControls,#pickerTools { border-top: 1px solid var(--line); margin-top: 9px; padding-top: 6px; }
+#highCounts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; padding: 8px 10px; background: var(--bg); border-radius: 4px; font: 12px var(--mono); }
+#highCounts:empty { display: none; }
+#highCounts span:nth-child(1) { color: #ff9686; }
+#highCounts span:nth-child(2) { color: #88d9a0; }
+#highCounts span:nth-child(3) { color: #8abffc; }
+#gradeWheels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+#gradeWheels button { flex-direction: column; background: transparent; border: 1px solid transparent; padding: 7px 3px 4px; color: var(--muted); gap: 5px; }
+#gradeWheels button[aria-pressed=true] { background: #282824; border-color: #65553a; color: var(--amber); }
+#gradeWheels .disc { width: min(92%,84px); aspect-ratio: 1; display: block; border-radius: 50%; position: relative; cursor: crosshair; touch-action: none; user-select:none;
+  background: radial-gradient(circle closest-side,#7f807c 0%,#7e7f7e88 48%,transparent 100%),
+    conic-gradient(from 90deg,#ff4848,#ffed42,#4be44b,#4ddadd,#3e50ff,#e356ef,#ff4848); }
+#gradeWheels .disc::before { content: ''; position: absolute; inset: 25%; border-radius: 50%; border: 1px solid #0003; }
+#gradeWheels i { position:absolute; width:10px; height:10px; transform: translate(-50%,-50%); border: 2px solid white; box-shadow: 0 0 0 1px #111a, inset 0 0 0 1px #111a; border-radius: 50%; }
+#wheelHeading,#bandHeading { margin: 6px 0 0; }
+#wheelHueSlider { --bar:linear-gradient(to right,#ff4848,#ffed42,#4be44b,#4ddadd,#3e50ff,#e356ef,#ff4848); }
+#wheelAmountSlider,#mixerSatSlider { --bar:linear-gradient(to right,#777,var(--tint)); }
+#mixerLightSlider { --bar:linear-gradient(to right,#333,#eee); }
+#mixerBands { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+#mixerBands button { position:relative; flex-direction:column; background:var(--bg); gap:4px; padding:6px 0; font-size:11px; border:1px solid transparent; }
+#mixerBands button::before { content:''; width:65%; height:5px; border-radius:2px; background:var(--swatch); }
+#mixerBands button[aria-pressed=true] { border-color:var(--swatch); background:#2d2e2a; }
+#mixerBands .hasEdits::after { right:2px; }
+#pickerTools button { min-width: 40%; }
+#pickProperty { flex:1; min-width:0; }
+#frame.pickingBand, #frame.detail.pickingBand:active { cursor:crosshair; touch-action:none; }
+@media (max-height: 810px) {
+  #colorAdjust .slider { margin-top: 1px; }
+  #gradeWheels .disc { width: 60px; }
+  #gradeControls { margin-top: 6px; padding-top: 3px; }
+}

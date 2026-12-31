@@ -87,6 +87,13 @@ class Adjustments:
     halo_tint: int = 85
     bloom: int = 0
     diffusion: int = 0
+    highlight_color: int = 0
+    grade_hues: tuple[int, ...] = (220, 35, 45)
+    grade_amounts: tuple[int, ...] = (0, 0, 0)
+    grade_balance: int = 0
+    grade_overlap: int = 50
+    grade_strength: int = 100
+    hsl: tuple[tuple[int, ...], ...] = ((0, 0, 0),) * 8
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
