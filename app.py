@@ -20,12 +20,16 @@ import webbrowser
 os.environ.setdefault('OMP_NUM_THREADS', '6')
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
+import numpy as np
+
 from imaging import FORMATS, Frame, jpeg, save_photo, size_for
 from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
 from local_light import LocalLight
 from straighten import crop_box, crop_size, parse_crop, rotate
+from monochrome import FILTERS, PRINT_TONES
+from print_curve import preview_curve
 from portra import Adjustments, FILM_WIDTH_UM
 from stocks import STOCKS
 
@@ -102,6 +106,41 @@ def optional_switch(data, key):
     if value is not None and type(value) is not bool:
         raise ValueError(f'{key} must be on or off.')
     return value
+
+
+def darkroom_settings(data):
+    """Validate the same darkroom controls for previews, stock comparisons and exports."""
+    result = {}
+    for key, choices in (('halation', ('stock', 'off', 'custom')),
+                         ('mono_filter', FILTERS), ('print_tone', PRINT_TONES)):
+        value = data.get(key, choices[0])
+        if value not in choices:
+            raise ValueError(f'Choose an available {key.replace("_", " ")} option.')
+        result[key] = value
+    for key in ('black_point', 'white_point', 'print_toe', 'print_contrast', 'print_shoulder'):
+        result[key] = number(data, key, 0, -100, 100, True)
+    for key in ('print_fade', 'bloom', 'diffusion'):
+        result[key] = number(data, key, 0, 0, 100, True)
+    return dict(result,
+                halo_amount=number(data, 'halo_amount', 70, 0, 200, True),
+                halo_radius=number(data, 'halo_radius', 55, 10, 150, True),
+                halo_threshold=number(data, 'halo_threshold', 1.5, 0, 4),
+                halo_tint=number(data, 'halo_tint', 85, 0, 100, True),
+                filter_strength=number(data, 'filter_strength', 100, 0, 100, True),
+                filter_compensate=optional_switch(data, 'filter_compensate') is not False,
+                tone_amount=number(data, 'tone_amount', 60, 0, 100, True))
+
+
+def without_group(settings, group):
+    """Use the same stock and seed, replacing only the selected effect."""
+    if group == 'glow':
+        return replace(settings, halation='stock', bloom=0, diffusion=0)
+    if group == 'print':
+        return replace(settings, black_point=0, white_point=0, print_toe=0,
+                       print_contrast=0, print_shoulder=0, print_fade=0)
+    if group == 'mono':
+        return replace(settings, mono_filter='none', print_tone='neutral')
+    raise ValueError('Choose a darkroom group to compare.')
 
 
 def xe1_default(path):
@@ -324,6 +363,7 @@ class Library:
         if not isinstance(development, str) or development not in DEVELOPMENT:
             raise ValueError('Select an available Portra development setting.')
         settings = Adjustments(
+            **darkroom_settings(data),
             development=development,
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),
@@ -421,8 +461,17 @@ class Library:
                       number(data, 'detailWidth', 960, 1, 1600, True),
                       number(data, 'detailHeight', 640, 1, 1200, True))
         limit = {'thumb': 320, 'fast': 800}.get(data.get('view'), 1600)
-        photo = frame.photo(settings, edge, preview=True, detail=detail, before=before,
-                            preview_limit=limit, camera_look=look, lighting=lighting)
+        preview = dict(preview=True, detail=detail, before=before, preview_limit=limit,
+                       camera_look=look, lighting=lighting)
+        photo = frame.photo(settings, edge, **preview)
+        group = data.get('difference')
+        if group is not None and not before and data.get('view') != 'thumb':
+            # Subtract before JPEG compression, at identical crop and grain
+            # coordinates. Only this explicit preview needs the second render.
+            reference = frame.photo(without_group(settings, group), edge, **preview)
+            delta = np.subtract(photo, reference, dtype=np.int16)
+            np.abs(delta, out=delta)
+            photo = np.minimum(delta * 6, 255).astype(np.uint8)
         ph, pw = photo.shape[:2]
         if target and not detail and data.get('view') != 'thumb':
             photo = target.preview(photo)
@@ -436,6 +485,7 @@ class Library:
             'X-Size': f'{original[0]} x {original[1]}', 'X-ISO': str(frame.iso),
             'X-Content': f'{content[0]} x {content[1]}',
             'X-Photo-Rect': f'{px} {py} {pw} {ph}',
+            'X-Print-Curve': preview_curve(settings),
             'X-Output': f'{width} x {height}', 'X-Exposure': f'{frame.meter:.3f}'}
 
 
@@ -467,6 +517,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.allowed() and self.path == self.server.prefix:
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
+                'darkroom.css', 'darkroom.js',
                 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
                 'straighten.css', 'straighten.js', 'subject.js', 'subject.css'):
             asset = ROOT / self.path[len(self.server.prefix):]

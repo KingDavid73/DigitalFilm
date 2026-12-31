@@ -228,7 +228,7 @@ def self_test(app):
     import rawpy
     import tifffile
     from PIL import Image
-    assets = ['index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
+    assets = ['darkroom.js', 'darkroom.css', 'index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
               'subject.js', 'subject.css', 'transfer.js', 'export_set.js', 'transfer.css', 'camera_look.py', 'straighten.py']
     if not rawpy.libraw_version or not all((app.ROOT / name).is_file() for name in assets):
         raise RuntimeError('Missing LibRaw or editor interface.')
@@ -243,6 +243,8 @@ def self_test(app):
                                      'vignette': .5, 'subject_enabled': True, 'subject_ev': .25,
                                      'contrast': 15, 'texture': 10, 'clarity': -8,
                                      'gradation': 32, 'microcontrast': 24,
+                                     'halation': 'custom', 'bloom': 20, 'diffusion': 12,
+                                     'print_shoulder': 45, 'print_fade': 10,
                                      'crop': dict(x=.125, y=0., w=.75, h=1., ratio='3:4'),
                                      'spectral': True}, True)
             dest = Path(result['path'])

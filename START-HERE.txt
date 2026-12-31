@@ -16,6 +16,10 @@ is needed for the desktop app. See README.md for export locations.
     Folder. Quick paste preserves crop, angle, vignette and subject light.
     Use Export set… to save the last group. Edits last for this session.
 
+    Darkroom contains Glow, Print and B&W. Switch the group checkbox
+    off and on to compare. Click 6× diff to see where it changed the
+    photo. Click again for the normal preview. Only your edits export.
+
     Contrast is under Exposure in Light. Use Texture for finer detail
     and Clarity for larger shapes. Open Lens rendering for Gradation,
     Microcontrast and the Summicron and Planar starting points.

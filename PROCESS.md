@@ -1,5 +1,27 @@
 # Digital Film · RAW editor
 
+## Darkroom in 0.6.0
+
+The new controls are creative models. Their values describe this renderer, without implying measurements of paper, filters, lens coatings or a particular emulsion. A neutral edit bypasses them and preserves the earlier stock response.
+
+### Reflected and scattered light
+
+The film path works on linear exposure records after sensor and infrared reconstruction but before density, print rendering and grain. The Stock option retains the stock's original two-radius halation and strength scaling. Off removes that reflection. Custom replaces it. A soft threshold starts at 0.18 times two raised to the selected EV. Light spreads at 32% and 100% of the specified outer radius, weighted 65% and 35%. Only positive spill into darker neighbors is added. Warmth progressively reduces green and blue spill. Silver records stay neutral. The Custom amount stays independent of the additional Stock boost at high film strength.
+
+Bloom spreads a neutral veil from highlights above 0.54 linear exposure with a nominal 96 µm radius. Diffusion mixes up to 30% of a 28 µm blur into each record, including midtones. All three paths read the same unmodified source so one effect cannot trigger another. Radii follow film scale and the rendered long edge. Small radii use a Gaussian. Larger custom kernels use three centered box passes of matched variance. The overlap around each crop and render band includes the widest active kernel and subsequent development filters.
+
+### Print response
+
+After the camera, film or infrared look and tone controls, two monotone rational quadratic segments meet at 18% gray with a shared midtone slope. They operate on square-root luminance. The black and white controls set the endpoints, while toe and shoulder shape the slopes. A cached curve extends through two stops above display white, with a linear continuation in square-root space. A common gain preserves channel ratios. Fade adds a neutral floor below middle gray. Vibrance and saturation follow. The graph samples this same function at 65 neutral values. It cannot show gamut clipping or recover sensor values lost earlier in the pipeline.
+
+### Monochrome
+
+Yellow, orange, red, green and blue filters multiply the selected silver stock's sensitivity weights by approximate linear Rec.2020 transmissions raised to the chosen strength. Optional compensation rescales those weights to keep the stock's response to a neutral patch constant. The model cannot distinguish spectra with the same RGB values. Only Tri-X, HP5 Plus and Delta 3200 accept these filters. Warm and selenium tones apply a luminance-balanced cast before scan grain. On a neutral print the masks are Y(1−Y)² and Y(1−Y)⁴ respectively. The latter concentrates the change in the denser shadows.
+
+### Checking changes
+
+The preview compares two renders at the same size, coordinates and random seed. The reference restores one group's default settings while retaining all other adjustments. Glow returns to Stock with zero bloom and diffusion. Print returns to the identity curve. B&W drops the filter and print tint. The diagnostic computes six times the absolute sRGB code difference per channel, clamped to 255 before JPEG encoding. It shows magnitude, including downstream changes such as exposure-dependent grain. It does not indicate the direction of a change. The separate hold-to-solo buttons keep one glow component and suppress the other two. These preview commands are excluded from the edit snapshot, transfer and export.
+
 ## Tonal and spatial controls in 0.5.0
 
 **Gradation** operates on square-root luminance after the film or camera response, before global contrast and color adjustments. Two smooth segments meet at 18% linear gray. Each segment maps a fractional lightness t to t − k sin(2πt)/(2π), where k is 0.0045 times the signed slider value. The minimum slope on a neutral ramp is 0.55. Increasing the slider allocates more separation around the middle of each segment, at the expense of separation at the ends. The same gain applies to all channels, with a taper near gamut limits. A curve can make captured differences easier to see. It cannot restore clipped values or add captured dynamic range.

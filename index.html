@@ -394,6 +394,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="straighten.css">
 <link rel="stylesheet" href="subject.css">
 <link rel="stylesheet" href="transfer.css">
+<link rel="stylesheet" href="darkroom.css">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -559,8 +560,76 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
                 <circle cx="5" cy="19" r="1.5"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="1.5"/>
               </svg>Grain
             </button>
+            <button id="darkroom" aria-pressed="false" aria-controls="darkroomPanel"
+                    title="Halation, bloom, diffusion, print curves and black-and-white filters">Darkroom</button>
           </div>
           <button class="plain" id="reset" title="Reset this photo’s adjustments and retain its film stock"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset all</button>
+        </div>
+        <div id="darkroomPanel" hidden>
+          <div id="roomTabs" role="group" aria-label="Darkroom tools">
+            <button id="glowTab" data-group="glow" aria-pressed="true" aria-controls="glowTools">Glow</button>
+            <button data-group="print" aria-pressed="false" aria-controls="printTools">Print</button>
+            <button id="monoTab" data-group="mono" aria-pressed="false" aria-controls="monoTools">B&amp;W</button>
+          </div>
+          <div id="roomBar" class="row spread">
+            <label class="row" title="Bypass this group without losing its settings">
+              <input type="checkbox" id="roomEnable" checked><span id="roomLabel">Glow</span>
+            </label>
+            <button id="roomDiff" aria-pressed="false" title="Show 6× the absolute change from this group’s defaults. Black means unchanged. Preview only.">6× diff</button>
+            <button class="plain" id="roomReset" title="Reset only this group">Reset group</button>
+          </div>
+          <p id="roomStrength" hidden>Raise Film strength to see this effect.</p>
+          <fieldset id="roomControls">
+            <div id="glowTools">
+              <div id="glowLooks" class="roomLooks" role="group" aria-label="Glow presets"></div>
+              <div class="roomHeading">Halation</div>
+              <div id="halationMode" class="segment" role="group" aria-label="Halation"></div>
+              <div id="haloControls" hidden>
+                <div id="customHalo"></div>
+                <div id="haloColor"></div>
+              </div>
+              <div id="opticalSliders"></div>
+              <div id="glowSolo" hidden title="Hold to preview just one glow effect. Exports always include all active effects.">
+                Hold solo
+                <button data-layer="halation" aria-pressed="false">Halo</button>
+                <button data-layer="bloom" aria-pressed="false">Bloom</button>
+                <button data-layer="diffusion" aria-pressed="false">Diffusion</button>
+              </div>
+              <p>Stock keeps the film’s own halo. Custom replaces it. Bloom spreads bright light. Diffusion softens contrast across the frame.</p>
+            </div>
+            <div id="printTools" hidden>
+              <div id="printLooks" class="roomLooks" role="group" aria-label="Print presets"></div>
+              <svg id="printGraph" viewBox="0 0 256 64" preserveAspectRatio="none" role="img" aria-label="Print response of the current preview, from black to white">
+                <path d="M64 0v64 M128 0v64 M192 0v64 M0 16h256 M0 32h256 M0 48h256"/>
+                <path d="M0 64L256 0" stroke="#85877f" stroke-dasharray="4 4"/>
+                <polyline id="responseCurve" points="0,64 256,0"/>
+              </svg>
+              <div id="printSliders"></div>
+              <p>Toe shapes deep shadows. Shoulder rolls off highlights. Fade lifts the darkest blacks. Middle gray stays fixed.</p>
+            </div>
+            <div id="monoTools" hidden>
+              <div id="chooseSilver">
+                <p>Switch to a black-and-white stock for lens filters and silver print tones.</p>
+                <div id="silverChoices">
+                  <button data-stock="trix400">Tri-X 400</button>
+                  <button data-stock="hp5plus">HP5 Plus</button>
+                  <button data-stock="delta3200">Delta 3200</button>
+                </div>
+              </div>
+              <div id="silverControls" hidden>
+                <div class="roomHeading">Lens filter</div>
+                <div id="filterChoices" role="group" aria-label="Black and white lens filter"></div>
+                <div id="filterSettings" hidden>
+                  <div id="filterSlider"></div>
+                  <label class="row"><input type="checkbox" id="filterCompensate" checked>Compensate for filter exposure</label>
+                </div>
+                <div class="roomHeading">Print tone</div>
+                <div id="silverTones" class="segment" role="group" aria-label="Print tone"></div>
+                <div id="toneSlider" hidden></div>
+                <p>Red deepens blue skies. Green lightens foliage. Compensation holds a neutral patch steady.</p>
+              </div>
+            </div>
+          </fieldset>
         </div>
         <div id="lightPanel">
           <div id="generalLight">
@@ -821,6 +890,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
   </div>
   <div id="contactSheet"></div>
 </dialog>
+<script src="darkroom.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -836,6 +906,7 @@ if (location.hash === '#desktop') {
 }
 const frame = $('frame');
 const defaults = {
+  ...roomDefaults,
   base:'film', angle:0, crop:null,
   vignette:0, subject_enabled:false, subject_x:.5, subject_y:.5,
   radius_x:.25, radius_y:.35, feather:65, subject_ev:.30, background_ev:-.25,
@@ -960,6 +1031,7 @@ function options(id=photo, state=edit, raw=rawFile) {
   const density = window.devicePixelRatio || 1;
   const {grainEnabled, infrared, standard, ir, ...settings} = state;
   Object.assign(settings, infrared ? ir : standard);
+  darkroom.normalize(settings);
   if (!infrared) settings.ir_x = settings.ir_y = null;
   if (!grainEnabled) settings.grain = 0;
   if (state.base !== 'film') Object.assign(settings,{grain:0, strength:0, scan_enabled:false});
@@ -982,6 +1054,7 @@ function ev(value) {
   return (value > 0 ? '+' : '') + value.toFixed(2) + ' EV';
 }
 function displayPreview(image, url, headers, settings) {
+  darkroom.plot(headers.get('X-Print-Curve'));
   photoArea = (headers.get('X-Photo-Rect') || ('0 0 '+image.naturalWidth+' '+image.naturalHeight)).split(' ').map(Number);
   const kelvin = Number(headers.get('X-As-Shot'));
   const baselineK = edit.infrared ? asShot : kelvin >= 2000 && kelvin <= 12000 ? kelvin : null;
@@ -1010,6 +1083,10 @@ function displayPreview(image, url, headers, settings) {
   lastURL = url;
   $('originalFlag').hidden = !settings.before && (edit.base !== 'film' || settings.strength > 0 && settings.grain > 0 || hasScanGrain(settings));
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
+  if (settings.difference) {
+    $('originalFlag').hidden = false;
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W'}[settings.difference];
+  }
   $('camera').textContent = headers.get('X-Camera') || '';
   $('size').textContent = dimensions(headers.get('X-Size') || '');
   if (headers.has('X-Size')) originalDimensions.set(settings.id, headers.get('X-Size').split(' x ').map(Number));
@@ -1033,6 +1110,7 @@ async function render() {
   renderActive = true;
   const version = renderVersion;
   const settings = options();
+  darkroom.preview(settings);
   let url;
   clearTimeout(progressTimer);
   progressTimer = setTimeout(() => showProgress(frame.hidden ? 'Developing photo…' : 'Updating preview…'), 220);
@@ -1180,6 +1258,9 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
       target[key] = value === null ? null : range.valueAsNumber / multiplier;
       if (whiteBalance) syncWhiteBalance();
       if (parent === $('lensSliders')) syncLens();
+      const inDarkroom = parent.closest('#darkroomPanel');
+      if (inDarkroom) darkroom.changed();
+      if (key === 'strength') darkroom.sync();
       if (key === 'grain') $('grainEnabled').checked = edit.grainEnabled = edit.grain > 0;
       if (key === 'grain' || key === 'strength') syncEmulsion();
       if (key.startsWith('scan_')) {
@@ -1187,7 +1268,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
         syncScanGrain();
       }
       if (key === 'feather') subject.sync();
-      if (before && (edit.base === 'clean' || key === 'grain' || key === 'strength' || key === 'crossover' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
+      if (before && (inDarkroom || edit.base === 'clean' || key === 'grain' || key === 'strength' || key === 'crossover' || key.startsWith('ir_') || key.startsWith('scan_'))) setView(view, false);
       else schedule();
     }
     update();
@@ -1404,6 +1485,7 @@ function syncStock() {
   const stock = stocks.get(profile.stock) || availableStocks()[0];
   if (!stock) return;
   profile.stock = stock.id;
+  darkroom.stockChanged();
   $('stockName').value = stock.id;
   $('stockName').title = stock.hint ? stock.name + ' — ' + stock.hint : stock.name;
   $('box').textContent = stock.box;
@@ -1525,6 +1607,7 @@ async function showComparison() {
   const cache = edit.infrared ? infraredCache : standardCache;
   const thumbnails = cache.tiles;
   const signature = JSON.stringify([settings.id, settings.auto, settings.exposure, settings.preset, settings.angle, settings.crop,
+    ...Object.keys(roomDefaults).map(key=>settings[key]),
     settings.contrast, settings.texture, settings.clarity, settings.gradation, settings.microcontrast,
     settings.vignette, settings.subject_enabled && [settings.subject_x,settings.subject_y,
       settings.radius_x,settings.radius_y,settings.feather,settings.subject_ev,settings.background_ev],
@@ -1623,6 +1706,7 @@ comparison.onclick = event => {
 };
 
 function showPanel(mode) {
+  darkroom.endProof();
   if (mode !== 'ir') cancelPicker();
   if (mode !== 'light') subject.close();
   for (const button of $('adjustModes').children) {
@@ -1635,7 +1719,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
+for (const group of [$('roomTabs'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -1797,6 +1881,7 @@ function setView(mode, original = before) {
   view = mode;
   if (mode !== 'detail') overview = mode;
   before = original;
+  if (before) darkroom.endProof();
   syncEmulsion();
   pressed('fast',view === 'fast');
   pressed('fit',view === 'fit');
@@ -1976,6 +2061,7 @@ $('save').onclick = async () => {
     if (queued) render();
   }
 };
+const darkroom = initDarkroom();
 </script>
 <script src="browser.js"></script>
 <script src="straighten.js"></script>

@@ -1,0 +1,45 @@
+#adjustModes svg, #reset svg { display: none; }
+#adjustHead { gap: 7px; }
+#adjustModes button { padding-inline: 3px; }
+#adjustModes #darkroom { flex: 1.65; position: relative; }
+#darkroom.active::after { content: ''; position: absolute; bottom: 1px; width: 18px; height: 2px; background: var(--amber); border-radius: 2px; }
+#darkroomPanel { --rule: 1px solid var(--line); }
+#darkroomPanel button { padding: 5px 7px; font-size: 12px; }
+#darkroomPanel .segment button { padding-inline: 3px; }
+#roomTabs { border-bottom: var(--rule); display: flex; gap: 8px; }
+#roomTabs button { padding: 4px 0 7px; flex: 1; color: var(--muted); border: none; border-bottom: 2px solid transparent; background: transparent; border-radius: 0; }
+#roomTabs button[aria-pressed=true] { color: var(--amber); border-color: var(--amber); }
+#darkroomPanel label.row { gap: 7px; cursor: pointer; }
+#roomBar { margin: 5px 0; font-weight: 500; }
+#roomBar .plain { padding-inline: 0; }
+#roomBar { gap: 4px; }
+#roomDiff { padding: 3px 6px; }
+#roomDiff[aria-pressed=true] { color: var(--amber); border-color: var(--amber); }
+#darkroomPanel p { font-size: 12px; margin: 8px 0; color: var(--muted); }
+#darkroomPanel .slider { display: grid; grid-template-columns: 76px minmax(0,1fr) auto; align-items: center; column-gap: 6px; margin: 4px 0 0; }
+#darkroomPanel .slider > .row { display: contents; }
+#darkroomPanel .slider .value { order: 1; gap: 3px; }
+#darkroomPanel .slider input[type=number] { width: 48px; padding-inline: 3px; }
+#roomControls.bypassed { opacity: .62; }
+#halo_tintSlider { --bar: linear-gradient(90deg,#adada5,#f2b671,#df5242); }
+#darkroomPanel :is(#haloControls,#filterSettings) { margin: 7px 0; padding-bottom: 8px; border-bottom: var(--rule); }
+#darkroomPanel :is(.roomLooks,#glowSolo,#silverChoices) { display: flex; gap: 5px; margin-bottom: 8px; align-items: center; }
+#darkroomPanel :is(.roomLooks,#glowSolo,#silverChoices) button { flex: 1; }
+#darkroomPanel #glowLooks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+#darkroomPanel #glowLooks button { padding: 4px; }
+#darkroomPanel #glowSolo { font-size: 11px; gap: 4px; margin-top: 9px; color: var(--muted); }
+#glowSolo button { touch-action: none; user-select: none; }
+#darkroomPanel :is(.roomLooks,#glowSolo,#filterChoices) button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); background: #342d22; }
+#darkroomPanel .roomHeading { margin: 9px 0 5px; font-weight: 500; }
+#filterChoices { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
+#filterChoices button::before { content: ''; width: 8px; height: 8px; background: var(--filter); border-radius: 50%; border: 1px solid #ffffff4d; }
+#filterSettings label { font-size: 12px; margin: 6px 0; }
+#printGraph { width: 100%; height: 62px; display: block; background: var(--bg); color: var(--line); border-radius: 5px; stroke-width: 1; }
+#responseCurve { stroke: var(--amber); stroke-width: 1.8; }
+@media(max-height:800px) {
+  #printGraph { height: 44px; }
+  #darkroomPanel .slider { margin-top: 1px; }
+}
+@media(max-width:355px) {
+  #adjustModes button, #darkroomPanel #glowSolo button, #reset { font-size: 11px; padding-inline: 2px; }
+}

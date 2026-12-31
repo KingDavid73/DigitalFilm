@@ -17,6 +17,9 @@ from portra import CLOUD_RATIOS, FILM_WIDTH_UM, render
 from scan_grain import apply_scan_grain
 from infrared import IRCalibration
 from gradation import grade_tones
+from monochrome import MONO_STOCKS, tone_print
+from optics import extra_padding
+from print_curve import apply_print
 from corrections import (BRADFORD, LUMA, WhiteBalance, contrast, correct_detail,
                          detail_radii, detail_signal, noise_profile, saturate, vibrance)
 from stocks import STOCKS, PORTRA
@@ -280,6 +283,8 @@ class Frame:
             cloud *= max(CLOUD_RATIOS)
         film_pitch = settings.film_pitch(pitch) if settings.strength and not before else pitch
         pad = int(np.ceil(3.5 * (stock.halo + max(stock.spread, stock.blur) + cloud) / film_pitch)) + 3
+        if settings.strength and not before:
+            pad += extra_padding(settings, stock, film_pitch)
         wb = self.balance.transform(settings.temperature, settings.tint)
         if self.ir:
             gains, _ = self.ir.balance(self.pixels, settings.ir_point)
@@ -349,9 +354,12 @@ class Frame:
             if settings.gradation:
                 visible = grade_tones(visible, settings.gradation)
             visible = contrast(visible, settings.contrast, signal)
+            visible = apply_print(visible, settings)
             if settings.vibrance and settings.saturation > -100:
                 visible = vibrance(visible, settings.vibrance)
             visible = saturate(visible, settings.saturation)
+            if not before:
+                visible = tone_print(visible, settings)
             if settings.scan_enabled and settings.scan_amount and not before:
                 mono = (settings.saturation <= -100 or
                         (settings.strength >= 1. and stock.sensitivity.shape[0] == 1))
@@ -419,7 +427,24 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
             description += f' / color crossover {color.crossover:g}%'
         if color.vibrance and color.saturation > -100:
             description += f' / vibrance {color.vibrance:+g}%'
-        for control in ('contrast', 'texture', 'clarity', 'microcontrast', 'gradation'):
+        if strength and color.halation != 'stock':
+            description += ' / halation ' + color.halation
+            if color.halation == 'custom':
+                description += (f' {color.halo_amount}% {color.halo_radius}um'
+                                f' +{color.halo_threshold:g}EV tint {color.halo_tint}%')
+        if strength and color.stock in MONO_STOCKS:
+            if color.mono_filter != 'none' and color.filter_strength:
+                description += f' / {color.mono_filter} filter {color.filter_strength}%'
+                if color.filter_compensate:
+                    description += ' compensated'
+            if color.print_tone != 'neutral' and color.tone_amount:
+                description += f' / {color.print_tone} tone {color.tone_amount}%'
+        controls = ('contrast', 'texture', 'clarity', 'microcontrast', 'gradation',
+                    'black_point', 'white_point', 'print_toe', 'print_contrast',
+                    'print_shoulder', 'print_fade')
+        if strength:
+            controls += ('bloom', 'diffusion')
+        for control in controls:
             value = getattr(color, control)
             if value:
                 description += f' / {control} {value:+g}'

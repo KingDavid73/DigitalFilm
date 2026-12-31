@@ -1,0 +1,195 @@
+// The stored edit keeps dormant choices. A preview or export gets a snapshot
+// with bypassed groups restored to their defaults, leaving the edit untouched.
+const roomGroups = {
+  glow: {halation:'stock', halo_amount:70, halo_radius:55, halo_threshold:1.5, halo_tint:85, bloom:0, diffusion:0},
+  print: {black_point:0, white_point:0, print_toe:0, print_contrast:0, print_shoulder:0, print_fade:0},
+  mono: {mono_filter:'none', filter_strength:100, filter_compensate:true, print_tone:'neutral', tone_amount:60}
+};
+const roomDefaults = Object.assign({glow_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
+const silverStocks = ['trix400', 'hp5plus', 'delta3200'];
+const silverFilm = s => s.base==='film' && !s.infrared && silverStocks.includes(s.standard.stock);
+
+function initDarkroom() {
+  const tabs = $('roomTabs');
+  const refresh = [];
+  let active = 'glow', solo = null, difference = false;
+  function endProof() {
+    release();
+    if (difference) {
+      difference = false;
+      pressed('roomDiff',false);
+      schedule(0);
+    }
+  }
+  $('roomDiff').onclick = () => {
+    release();
+    difference = !difference;
+    pressed('roomDiff',difference);
+    setView(view,false);
+  };
+  function show(name) {
+    endProof();
+    active = name;
+    for (const button of tabs.children) {
+      const selected = button.dataset.group === active;
+      button.setAttribute('aria-pressed',selected);
+      $(button.getAttribute('aria-controls')).hidden = !selected;
+    }
+    sync();
+  }
+  for (const tab of tabs.children) tab.onclick = () => show(tab.dataset.group);
+
+  function update(changes) {
+    Object.assign(edit,{[active+'_on']:true},changes);
+    refresh.forEach(f => f());
+    sync();
+    setView(view,false);
+  }
+  $('roomEnable').onchange = () => update({[active+'_on']:$('roomEnable').checked});
+  $('roomReset').onclick = () => { endProof(); update(roomGroups[active]); };
+  $('filterCompensate').onchange = () => update({filter_compensate:$('filterCompensate').checked});
+  for (const button of $('silverChoices').children) button.onclick = () => chooseStock(button.dataset.stock);
+
+  const warmHalo = {halation:'custom', halo_amount:135, halo_radius:90, halo_threshold:1, halo_tint:100};
+  const looks = {
+    glow: {
+      Halation:warmHalo, Bloom:{bloom:50}, Diffusion:{diffusion:50},
+      Gentle:{halation:'custom', bloom:25, diffusion:15},
+      Neon:{...warmHalo, bloom:38, diffusion:8},
+      Mist:{bloom:50, diffusion:50}
+    },
+    print: {
+      Soft:{white_point:-12, print_toe:30, print_contrast:-15, print_shoulder:60, print_fade:8},
+      Punch:{black_point:18, white_point:12, print_toe:14, print_contrast:38, print_shoulder:25},
+      Matte:{black_point:5, white_point:-12, print_toe:18, print_contrast:18, print_shoulder:35, print_fade:42}
+    }
+  };
+  const buttons = [];
+  function choice(parent, label, values, swatch) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.onclick = () => update(values);
+    if (swatch) button.style.setProperty('--filter',swatch);
+    buttons.push({button,values});
+    parent.append(button);
+  }
+  for (const [group, presets] of Object.entries(looks)) {
+    for (const [name,values] of Object.entries(presets))
+      choice($(group+'Looks'),name,{...roomGroups[group],...values});
+  }
+  for (const mode of ['Stock','Off','Custom'])
+    choice($('halationMode'),mode,{halation:mode.toLowerCase()});
+  for (const [name,swatch] of Object.entries({None:'transparent',Yellow:'#fcce56',Orange:'#f4913e',
+                                             Red:'#ec5c4a',Green:'#89c77e',Blue:'#69abe7'}))
+    choice($('filterChoices'),name,{mono_filter:name.toLowerCase()},swatch);
+  for (const tone of ['Neutral','Warm','Selenium'])
+    choice($('silverTones'),tone,{print_tone:tone.toLowerCase()});
+
+  function add(parent,key,label,help,min=0,max=100,unit='%',step=1) {
+    refresh.push(slider($(parent),key,label,min,max,step,roomDefaults[key],unit,step<1?1:0,help));
+  }
+  add('customHalo','halo_amount','Amount','Strength of the reflected halo',0,200);
+  add('customHalo','halo_radius','Radius','Width of the outer halo on the virtual film',10,150,'µm');
+  add('customHalo','halo_threshold','Threshold','Only spread light this many stops above middle gray',0,4,'EV',.1);
+  add('haloColor','halo_tint','Warmth','Neutral reflection at 0%, deep red at 100%');
+  add('opticalSliders','bloom','Bloom','Spread neutral light around bright sources');
+  add('opticalSliders','diffusion','Diffusion','Soften local contrast throughout the image');
+  for (const [key,label,help] of [
+    ['black_point','Black point','Open the shadows to the left or deepen the black cutoff to the right'],
+    ['white_point','White point','Leave highlight headroom to the left or brighten whites to the right'],
+    ['print_toe','Toe','Move right to soften separation near black'],
+    ['print_contrast','Midtones','Adjust the slope around middle gray'],
+    ['print_shoulder','Shoulder','Move right for a softer highlight rolloff']
+  ]) add('printSliders',key,label,help,-100,100,'');
+  add('printSliders','print_fade','Fade','Lift the paper black without moving middle gray');
+  add('filterSlider','filter_strength','Filter','Amount of optical density applied before development');
+  add('toneSlider','tone_amount','Tone','Amount of tint on the finished print');
+
+  // Solo changes the main preview only. Never write the isolated settings
+  // into a copied edit, a batch, a stock comparison, or the export.
+  function release() {
+    if (!solo) return;
+    solo.setAttribute('aria-pressed','false');
+    solo = null;
+    schedule(0);
+  }
+  for (const b of $('glowSolo').querySelectorAll('button')) {
+    function hold() {
+      if (solo) return;
+      endProof();
+      solo = b;
+      b.setAttribute('aria-pressed','true');
+      setView(view,false);
+    }
+    b.onpointerdown = e => {
+      if (e.button!==0 || solo) return;
+      b.setPointerCapture(e.pointerId);
+      hold();
+    };
+    b.onlostpointercapture = b.onpointercancel = b.onpointerup = b.onblur = release;
+    b.onkeydown = e => {
+      if (e.key===' ' || e.key==='Enter') { e.preventDefault(); if (!e.repeat) hold(); }
+    };
+    b.onkeyup = release;
+  }
+  window.addEventListener('blur',release);
+  function preview(settings) {
+    if (difference && !settings.before) settings.difference = active;
+    if (!solo) return;
+    const layer = solo.dataset.layer;
+    if (layer!=='halation') settings.halation = 'off';
+    if (layer!=='bloom') settings.bloom = 0;
+    if (layer!=='diffusion') settings.diffusion = 0;
+  }
+
+  function sync() {
+    const film = edit.base==='film', silver = silverFilm(edit);
+    const mono = stocks.get(currentProfile().stock)?.monochrome;
+    $('glowTab').hidden = !film;
+    $('monoTab').hidden = !film || edit.infrared;
+    if (!film && active!=='print') return show('print');
+    if (edit.infrared && active==='mono') return show('glow');
+    const needsStock = active==='mono' && !silver;
+    const low = active!=='print' && !edit.strength;
+    $('chooseSilver').hidden = !needsStock;
+    $('silverControls').hidden = needsStock;
+    $('roomBar').hidden = needsStock;
+    $('roomStrength').hidden = !low || needsStock;
+    $('roomControls').disabled = low && !needsStock;
+    $('roomEnable').checked = edit[active+'_on'];
+    $('roomLabel').textContent = {glow:'Glow',print:'Print curve',mono:'B&W'}[active];
+    $('roomDiff').disabled = low || needsStock || !edit[active+'_on'];
+    if ($('roomDiff').disabled) endProof();
+    $('roomControls').classList.toggle('bypassed',!edit[active+'_on'] && !needsStock);
+    $('haloControls').hidden = edit.halation!=='custom';
+    $('haloColor').hidden = mono;
+    $('filterSettings').hidden = edit.mono_filter==='none';
+    $('filterCompensate').checked = edit.filter_compensate;
+    $('toneSlider').hidden = edit.print_tone==='neutral';
+    $('glowSolo').hidden = !edit.glow_on || !(edit.bloom || edit.diffusion);
+    for (const {button,values} of buttons)
+      button.setAttribute('aria-pressed',Object.entries(values).every(([k,v])=>edit[k]===v));
+    const glow = film && edit.strength && edit.glow_on && (edit.halation!=='stock'||edit.bloom||edit.diffusion);
+    const print = edit.print_on && Object.keys(roomGroups.print).some(k=>edit[k]);
+    const bw = silver && edit.strength && edit.mono_on &&
+      ((edit.mono_filter!=='none' && edit.filter_strength) || (edit.print_tone!=='neutral' && edit.tone_amount));
+    $('darkroom').classList.toggle('active',Boolean(glow || print || bw));
+  }
+  function normalize(settings) {
+    for (const [key,defaults] of Object.entries(roomGroups)) {
+      if (!settings[key+'_on']) Object.assign(settings,defaults);
+      delete settings[key+'_on'];
+    }
+  }
+  function plot(data) {
+    const points = data ? data.split(' ').map((y,i)=>(i*4)+','+(64-.064*y)) : ['0,64','256,0'];
+    $('responseCurve').setAttribute('points',points.join(' '));
+  }
+  function stockChanged() {
+    endProof();
+    if (silverFilm(edit) && active==='glow') show('mono');
+    else sync();
+  }
+  return {sync,normalize,preview,plot,stockChanged,endProof,
+          changed() { edit[active+'_on'] = true; sync(); }};
+}

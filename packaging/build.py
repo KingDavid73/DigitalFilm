@@ -35,6 +35,7 @@ APP = ['app.py', 'browse_preview.py', 'browser.css', 'browser.js', 'transfer.css
        'camera_look.py', 'corrections.py', 'desktop.py', 'development.py', 'export_sizes.py', 'gradation.py',
        'imaging.py', 'index.html', 'local_light.py', 'subject.js', 'subject.css',
        'straighten.py', 'straighten.js', 'straighten.css',
+       'monochrome.py', 'print_curve.py', 'optics.py', 'darkroom.css', 'darkroom.js',
        'infrared.py', 'ir_sheet.py', 'portra.py', 'portra_d65.npy', 'scan_grain.py', 'stocks.py']
 
 

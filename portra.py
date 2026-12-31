@@ -12,6 +12,8 @@ from scipy.special import gammaln, xlogy
 from corrections import LUMA, SRGB_LUMA, saturate
 from development import portra_variant, spectral_records
 from infrared import sensor_records
+from monochrome import filter_records
+from optics import apply_optics
 from stocks import STOCKS
 
 # A virtual scan, expressed as linear output vs. balanced negative log exposure.
@@ -67,6 +69,24 @@ class Adjustments:
     clarity: float = 0.
     microcontrast: float = 0.
     gradation: float = 0.
+    black_point: int = 0
+    white_point: int = 0
+    print_toe: int = 0
+    print_contrast: int = 0
+    print_shoulder: int = 0
+    print_fade: int = 0
+    mono_filter: str = 'none'
+    filter_strength: int = 100
+    filter_compensate: bool = True
+    print_tone: str = 'neutral'
+    tone_amount: int = 60
+    halation: str = 'stock'
+    halo_amount: int = 70
+    halo_radius: int = 55
+    halo_threshold: float = 1.5
+    halo_tint: int = 85
+    bloom: int = 0
+    diffusion: int = 0
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -98,22 +118,9 @@ def exposure_adjust(rgb, settings, meter, track=False):
     return factor
 
 
-def develop(records, pitch, stock, boost=0., interlayer=False):
+def develop(records, pitch, stock, boost=0., interlayer=False, settings=None):
     """Interpolate the stock curves and approximate the measured MTF."""
-    if stock.halo:
-        # Bright sources expose nearby red-sensitive sites through the base.
-        # Diffuse whites stay below threshold. A second, wider reflection
-        # gives isolated light sources a soft peripheral halo.
-        mono = records.shape[2] == 1
-        bright = np.maximum(records.max(axis=2) - (.36 if mono else .78), 0)
-        inner = gaussian_filter(bright, stock.halo * .32 / pitch, truncate=3.5)
-        outer = gaussian_filter(bright, stock.halo / pitch, truncate=3.5)
-        reflected = np.maximum(.65 * inner + .35 * outer - bright, 0) * (1 + 2 * boost)
-        if mono:
-            records[..., 0] += .24 * reflected
-        else:
-            records[..., 0] += .17 * reflected
-            records[..., 1] += .025 * reflected
+    apply_optics(records, pitch, stock, boost, settings)
     ref = np.asarray(stock.reference, dtype='f') if isinstance(stock.reference, tuple) else stock.reference
     log_h = np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
     density = []
@@ -439,13 +446,14 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
         records = spectral_records(rgb)
     else:
         records = rgb @ stock.sensitivity.T
+        records = filter_records(records, rgb, settings, stock)
     if settings.stock == 'revologkolor':
         kolor_exposure(records, xy, full_size or rgb.shape[1::-1], seed,
                        settings.variation, boost)
     # IR noise cleanup works on the calibrated input grid. Only apply the
     # virtual enlargement to emulsion, lens-side reflections and grain.
     pitch = settings.film_pitch(pitch)
-    layers = develop(records, pitch, stock, reflection, settings.interlayer)
+    layers = develop(records, pitch, stock, reflection, settings.interlayer, settings)
     del records
     if settings.grain:
         amount = settings.grain

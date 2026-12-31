@@ -57,6 +57,9 @@ const editTransfer = (() => {
     ['color', 'Vibrance & saturation', ['vibrance','saturation']],
     ['detail', 'Texture & clarity', ['texture','clarity']],
     ['lens', 'Lens rendering', ['gradation','microcontrast']],
+    ['glow', 'Halation, bloom & diffusion', ['glow_on',...Object.keys(roomGroups.glow)]],
+    ['print', 'Print curve', ['print_on',...Object.keys(roomGroups.print)]],
+    ['mono', 'B&W filters & toning', ['mono_on',...Object.keys(roomGroups.mono)]],
     ['exposure', 'Exposure & auto exposure', ['auto','exposure']],
     ['balance', 'White balance & tint', []],
     ['sharp', 'Sharpening & noise reduction', ['sharpen','denoise']],
@@ -81,7 +84,8 @@ const editTransfer = (() => {
   let copied = null, history = [], group = [], reference, source, live, targets = [], selected = new Set(), lastClick;
   const countText = n => n+' photo'+(n===1?'':'s');
   const current = () => ({id:photo,name:$('photoList').selectedOptions[0].text,edit:structuredClone(edit)});
-  const available = (key, s) => (key!=='grain'||s.base==='film') && (key!=='ir'||s.infrared);
+  const available = (key, s) => (!['grain','glow'].includes(key)||s.base==='film') &&
+    (key!=='mono'||silverFilm(s)) && (key!=='ir'||s.infrared);
   const globalGroups = s => new Set(groups.map(([k])=>k).filter(k=>!local.has(k)&&available(k,s)));
   const chosen = () => new Set([...fields].filter(([k,input])=>input.checked && available(k,source.edit)).map(([k])=>k));
   function sync() {

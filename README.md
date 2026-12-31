@@ -1,16 +1,26 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.5.1/Digital-Film-Setup-0.5.1-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.5.1)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.6.0/Digital-Film-Setup-0.6.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.6.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.5.1-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.6.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
+
+## What's new in 0.6.0
+
+Open **Darkroom** beside Grain. Each group has its own bypass checkbox, **Reset group**, and **6× diff**. Changes start off neutral, so loading a stock gives the same result as in 0.5.1. Use **Apply to…** to transfer any combination of these groups to other picks.
+
+- **Glow** works on every film, including 590 nm IR. Leave halation on Stock, turn it Off, or choose Custom for amount, radius, threshold and warmth. Monochrome reflections stay neutral. Bloom spreads bright light and Diffusion softens local contrast. The Halation, Bloom and Diffusion presets reproduce the individual effect settings. Gentle, Neon and Mist combine them. Hold a solo button to isolate one glow component.
+- **Print** works in all starting modes. Control black and white points, toe, midtone contrast, shoulder and fade. Try Soft, Punch or Matte. The graph shows the current print response against a diagonal reference.
+- **B&W** offers yellow, orange, red, green and blue lens filters for Tri-X 400, HP5 Plus and Delta 3200. Filter strength and exposure compensation are independent. Finish with neutral, warm or selenium toning. The filters are RGB approximations. They stay separate from the infrared modes.
+
+To compare, toggle the group checkbox or click **6× diff** to see the absolute difference from the group's defaults. Black means unchanged. Inspect at 100% for small reflections and edge detail. Click again to return to the photo. Only difference mode needs the extra preview render. Solo and difference views never affect exports. As with other finishing controls, Print stays active in Film's Before view. Use its checkbox to compare the print alone.
 
 ## What's new in 0.5.1
 
