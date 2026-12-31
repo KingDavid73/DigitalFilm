@@ -14,6 +14,7 @@ import rawpy
 import tifffile
 
 from portra import CLOUD_RATIOS, FILM_WIDTH_UM, render
+from repairs import active_sensor, raf_identity
 from scan_grain import apply_scan_grain
 from infrared import IRCalibration
 from gradation import grade_tones
@@ -95,23 +96,10 @@ def encode(rgb, tiff):
     return np.rint(y * 255).astype('uint8')
 
 
-def decode_raf(path, infrared=False):
+def decode_raf(path, infrared=False, *, sensor=None):
     with rawpy.imread(str(path)) as raw:
-        camera, iso = 'Fujifilm RAF', 0
-        try:
-            thumb = raw.extract_thumb()
-            with Image.open(io.BytesIO(thumb.data)) as preview:
-                exif = preview.getexif()
-                camera = str(exif.get(272, camera)).strip('\0 ')
-                iso = int(exif.get_ifd(34665).get(34855, 0))
-        except (rawpy.LibRawError, OSError, ValueError, TypeError, AttributeError):
-            pass
+        camera, iso, body = raf_identity(raw, path)
         sizes = raw.sizes
-        if camera == 'Fujifilm RAF':
-            with path.open('rb') as f:
-                header = f.read(48)
-            if header.startswith(b'FUJIFILMCCD-RAW'):
-                camera = header[28:48].split(b'\0')[0].decode('ascii', 'ignore').strip() or camera
         common = dict(gamma=(1, 1), output_bps=16, no_auto_bright=True, user_flip=0,
                       demosaic_algorithm=rawpy.DemosaicAlgorithm.AHD)
         if infrared:
@@ -136,20 +124,11 @@ def decode_raf(path, infrared=False):
             pixels = raw.postprocess(**common, use_camera_wb=True, output_color=rawpy.ColorSpace.Rec2020,
                                      highlight_mode=rawpy.HighlightMode.Blend)
         h, w = pixels.shape[:2]
-        left, top = sizes.crop_left_margin, sizes.crop_top_margin
-        cw, ch = sizes.crop_width, sizes.crop_height
-        # Some X-E1 RAFs report a 4894-pixel active crop in LibRaw.
-        # Include an extra photosite on either side for Fuji's 3:2 frame.
-        if (camera.upper() == 'X-E1' and (cw, ch) == (4894, 3264)
-                and left >= 1 and left + cw < w):
-            left -= 1
-            cw += 2
-        if 'GFX 50R' in camera.upper() and w >= 8256 and h >= 6192:
-            if (cw, ch) != (8256, 6192):
-                cw, ch = 8256, 6192
-                left, top = (w - cw) // 2, (h - ch) // 2
-        if cw > 0 and ch > 0 and 0 <= left <= w-cw and 0 <= top <= h-ch:
-            pixels = pixels[top:top+ch, left:left+cw]
+        area = active_sensor(sizes, camera, body, w, h)
+        if sensor is not None:
+            sensor.update(area)
+        left, top = area['left'] - sizes.left_margin, area['top'] - sizes.top_margin
+        pixels = pixels[top:top+area['height'], left:left+area['width']]
         pixels = np.rot90(pixels, {3: 2, 5: 1, 6: -1}.get(sizes.flip, 0))
     result = (pixels, scale, camera, iso, balance)
     return (*result, seed) if infrared else result
@@ -223,18 +202,20 @@ class Frame:
     balance: WhiteBalance = field(default_factory=lambda: WhiteBalance(6500, BRADFORD))
     noise: np.ndarray | None = None
     ir: IRCalibration | None = None
+    sensor: dict | None = None
 
     @classmethod
     def open(cls, path, infrared=False):
         is_raw = path.suffix.lower() == '.raf'
+        sensor = {} if is_raw else None
         if path.suffix.lower() not in FORMATS:
             raise ValueError('Open a RAF, TIFF, JPEG or PNG photograph.')
         if infrared and not is_raw:
             raise ValueError('590 nm processing needs an original infrared RAF.')
         if infrared:
-            pixels, scale, camera, iso, balance, seed = decode_raf(path, True)
+            pixels, scale, camera, iso, balance, seed = decode_raf(path, True, sensor=sensor)
         elif is_raw:
-            pixels, scale, camera, iso, balance = decode_raf(path)
+            pixels, scale, camera, iso, balance = decode_raf(path, sensor=sensor)
         else:
             pixels, scale, camera, iso = decode_rendered(path)
             balance = WhiteBalance(6500, BRADFORD)
@@ -251,7 +232,7 @@ class Frame:
             # the intent of dark scenes and to ignore tiny clipped light sources.
             white = max(float(np.percentile(y, 99)), 1e-5)
             meter = float(np.clip(np.log2(.83 / white), -.55, 1.45))
-        return cls(pixels, scale, camera, iso, seed, meter, is_raw=is_raw, balance=balance, ir=ir)
+        return cls(pixels, scale, camera, iso, seed, meter, is_raw=is_raw, balance=balance, ir=ir, sensor=sensor)
 
     def at_size(self, size, preview_limit=None):
         if self.pixels.shape[:2] == size[::-1]:
@@ -434,14 +415,27 @@ class Frame:
         return out
 
 
-def jpeg(pixels, file, quality):
+def display_rgb(pixels):
+    """Convert a finished 16-bit ROMM print to an sRGB proof in bounded strips."""
+    inverse = np.linalg.inv(SRGB_TO_ROMM.T)
+    code = np.arange(65536, dtype='f') / 65535.
+    linear = np.where(code <= 1/32, code / 16., code ** 1.8)
+    out = np.empty(pixels.shape, dtype=np.uint8)
+    for row in range(0, len(out), 128):
+        band = pixels[row:row+128]
+        out[row:row+128] = encode(linear[band] @ inverse, False)
+    return out
+
+
+def jpeg(pixels, file, quality, ppi=300):
     Image.fromarray(pixels).save(file, format='JPEG', quality=quality,
-                                 subsampling=0, icc_profile=SRGB.tobytes(), dpi=(300, 300))
+                                 subsampling=0, icc_profile=SRGB.tobytes(), dpi=(ppi, ppi))
 
 
 def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1., variation=1,
                ir_filter=None, scan=None, layered=False, film_scale='645', interlayer=False,
-               color=None, camera=False, preset='', create_directory=True):
+               color=None, camera=False, preset='', create_directory=True,
+               intent='master', ppi=300):
     """Publish complete files only. Reserve a new name even across app instances."""
     if create_directory:
         directory.mkdir(parents=True, exist_ok=True)
@@ -524,15 +518,18 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
                         f' pattern {scan.scan_seed}')
     if preset:
         slug += '-' + preset
+    if intent != 'master':
+        slug += '-' + intent
+        description += f' / {intent} output'
     temp = tempfile.NamedTemporaryFile(dir=directory, suffix=ext, delete=False)
     try:
         temp.close()
         if fmt == 'tiff':
             tifffile.imwrite(temp.name, pixels, photometric='rgb', iccprofile=ROMM,
-                             metadata=None, resolution=(300, 300), resolutionunit='INCH',
+                             metadata=None, resolution=(ppi, ppi), resolutionunit='INCH',
                              software='Digital Film', description=f'{description} / D50 ROMM RGB')
         else:
-            jpeg(pixels, temp.name, quality)
+            jpeg(pixels, temp.name, quality, ppi)
         count = 1
         while True:
             suffix = '' if count == 1 else f'-{count}'

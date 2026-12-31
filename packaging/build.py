@@ -34,6 +34,8 @@ WHEELS = {
 APP = ['app.py', 'browse_preview.py', 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
        'camera_look.py', 'corrections.py', 'desktop.py', 'development.py', 'export_sizes.py', 'gradation.py',
        'imaging.py', 'index.html', 'local_light.py', 'lens_tools.py', 'lens_tools.css', 'lens_tools.js',
+       'brush.py', 'brush.js', 'brush.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
+       'sessions.py', 'sessions.css', 'sessions.js', 'repairs.py', 'repairs.css', 'repairs.js', 'editor_api.js',
        'curve_editor.css', 'edit_history.js', 'curve_editor.js', 'subject.js', 'subject.css',
        'straighten.py', 'straighten.js', 'straighten.css',
        'color_tools.js', 'color_tools.css', 'color_grade.py', 'highlight_color.py',

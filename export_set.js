@@ -88,7 +88,7 @@ const setExport = (() => {
     if (busy || !edgeValid()) return;
     const files = new Map(photoBrowser.opened().map(f=>[f.id,f]));
     const size = $('edge').value === 'custom' ? $('custom').value+' px' : $('edge').selectedOptions[0].text;
-    $('setFormat').textContent = format.toUpperCase()+' · '+size;
+    $('setFormat').textContent = format.toUpperCase()+' · '+size+' · '+options().intent;
     status.textContent = '';
     list.replaceChildren();
     jobs = [];

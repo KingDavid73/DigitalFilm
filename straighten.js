@@ -1,6 +1,6 @@
 // Crop coordinates describe fractions of the full, straightened image. The
 // alignment preview is a single transform of the source, just like the export.
-const remapCropPoints = (() => {
+const {remapCropPoints,cropPixels} = (() => {
   const box = $('levelDialog'), area = $('levelArea'), img = $('levelPhoto'), canvas = $('levelCrop');
   const field = $('levelInput'), slider = $('levelSlider'), line = $('levelLine');
   const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
@@ -53,7 +53,7 @@ const remapCropPoints = (() => {
   // when only a copied crop is pasted onto an already-edited photo.
   function remap(target, nextAngle, nextCrop, id) {
     const warnings = [];
-    if (!target.masks.length && target.ir_x==null) return warnings;
+    if (!target.masks.length && !target.brush?.length && !target.studio?.amount && target.ir_x==null) return warnings;
     const size = originalDimensions.get(id);
     const bounds = (angle,crop) => size ? pixelBox(size,angle,crop) :
       {sw:1,sh:1,x:0,y:0,w:1,h:1,...crop};
@@ -74,7 +74,14 @@ const remapCropPoints = (() => {
     }
     // Preserve the original subject even when a handle leaves the frame.
     // Only apply the aspect ratio change after rotating in pixel space.
-    for (const m of target.masks) {
+    for (const layer of target.brush || []) {
+      for (const stroke of layer.strokes) {
+        stroke.points = stroke.points.map(([px,py])=>project(px,py));
+        stroke.r *= Math.min(old.w,old.h) / Math.min(next.w,next.h);
+      }
+    }
+    const shapes = target.studio?.amount ? [...target.masks,target.studio] : target.masks;
+    for (const m of shapes) {
       if (m.type==='linear') {
         [m.x1,m.y1] = project(m.x1,m.y1);
         [m.x2,m.y2] = project(m.x2,m.y2);
@@ -372,5 +379,5 @@ const remapCropPoints = (() => {
     const key = e.key.toLowerCase();
     if (key==='c' || key==='r') start(key==='c' ? 'crop' : 'rotate');
   });
-  return remap;
+  return {remapCropPoints:remap,cropPixels:pixelBox};
 })();

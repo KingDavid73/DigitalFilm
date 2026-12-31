@@ -1,16 +1,50 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.9.0/Digital-Film-Setup-0.9.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.9.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.10.0/Digital-Film-Setup-0.10.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.10.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.9.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.10.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
-Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
+Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.10.0
+
+### Repair a spot
+
+Press **J** or choose **Light → Repair**. Click a blemish or drag over a small mark. **Heal** blends nearby texture into the surrounding color and light. **Clone** copies the sampled pixels. Drag either pin or **Alt-click** to choose a source. Use **[** and **]** for diameter, **H** to hide pins and **Space + drag** to pan at 100%. Feather and opacity control the blend. A dragged stroke uses overlapping spots, with a limit of 256 spots per photo. Undo reverses the stroke.
+
+**Dust** marks a sensor spot by hand. **Dust view** increases local contrast to help you see it. **6× diff** isolates the changes. These views never export. Repairs are anchored to the uncropped original, before straightening, film and grain.
+
+To reuse marked dust, open **Apply to…** and explicitly select **Replace sensor dust (matching RAFs)**. This replaces only the dust spots on matching targets, carries over active marks, maps orientation and chooses a fresh sample per photo. The app checks the camera model, sensor geometry and body identifiers when present. When both identifiers are missing, verify that the photos came from the same body. Quick paste never transfers repairs. Heal and Clone always stay with their photo.
+
+### Shape the light
+
+- **Light → Studio** opens a movable, rotatable subject guide with Softbox, Split, Beauty, Low key and High key setups. Place the oval, pick the brighter side and set Intensity. Fill opens the shadow side, Rim lifts the far edge and Background adjusts the surround in stops. The model shapes existing light using a soft ellipse and the scene brightness. It cannot infer facial geometry, reconstruct clipped detail or cast new shadows. Use **Without Studio** and **6× diff** to check the result.
+- **Light → Dodge & Burn** opens up to 12 named layers, separate from the eight local masks. Paint on a positive EV layer to lighten or a negative one to darken. Repeated low-flow passes build gradually. Choose All, Shadows, Midtones or Highlights. Try a Midtones lift along a ridge and a separate soft burn on the lower foreground. **Alt** erases, **Shift-click** connects a line, **M** shows the mask. Zoom magnifies the fitting preview. Use the rendered output proof for final pixel inspection. Each photo supports 300 strokes and 6,000 path points.
+- **Apply** commits a tool's preview as one photo edit. **Cancel** keeps the prior version. Reframing repositions the lighting. Global paste leaves it in place. Select Studio or Dodge & Burn explicitly in **Apply to…** only when the compositions align.
+
+### Save work and compare versions
+
+**Ctrl+S** saves a named session. **Ctrl+Shift+S** saves a new version. **Sessions** restores open photos, settings, virtual copies, selected frame, saved picks, export group and output settings. There is no import or automatic save. **+ Virtual copy** starts from your current adjustments, shares the source and keeps an independent edit and export name. Removing a copy leaves the original photo alone.
+
+Open photos from disk when you want to save a session. Files dragged directly into the browser are temporary. Session files contain local paths and recipes. Keep the originals in place. Missing or changed photos are skipped, and partial restores require Save as. On Windows the session directory is `%LOCALAPPDATA%\Digital Film\sessions`. Back up its sibling `.session-key` along with the sessions. The remembered OneDrive or other export folder remains a separate app preference.
+
+### Preview the destination
+
+Under **Export → Output for**, **Master** preserves the usual export. Choose **Phone** or **Monitor** for screen work. Choose **Glossy print** or **Matte print** and enter the intended long edge and viewing distance in inches. Set output sharpening to Off, Low, Standard or High. The finish applies to single and batch exports after sizing. It leaves the creative sliders, crop and resolution selection intact. Print size sets the density tag to the nearest whole ppi. Print shops may override the tag.
+
+**Preview output** starts with a fast approximation. **Render proof** performs the full export calculation in memory. JPEG uses the actual encoder and quality, including platform margins. A TIFF proof converts the finished 16-bit ProPhoto values to an sRGB image for display. Click to inspect at 100% or drag to pan. Neither preview writes a file. The phone layout targets 390 CSS pixels across. The print view estimates viewing angle from a reference display and can fit or pan. It does not predict an app's recompression, your monitor calibration, ink or paper color. Check a small physical print for critical work.
+
+### Try a first pass from Codex
+
+Use **Recipe…** next to Undo. Choose **Copy brief** and **Save preview**. Share those in your chat along with the intended result and references. Paste the returned JSON into the editor, preview the proposed adjustments, toggle **Show current**, and choose **Apply** or **Apply to virtual copy**. **Soft portrait** and **Mountain light** are built-in examples. Each is a starting point with editable controls and shapes.
+
+Digital Film does not upload the photo or contact an AI service. The [first-pass guide](CODEX.md) explains the versioned editor commands, supported settings, and what a future MCP connection can use.
 
 ## What's new in 0.9.0
 
@@ -34,7 +68,7 @@ Open **Darkroom → Print → Point curve** to add or drag luminance points. Use
 
 ### Undo and redo
 
-Use **Ctrl+Z** and **Ctrl+Y** (or **Ctrl+Shift+Z**) for up to 60 steps on the current photo, including mask drags, curve edits, cropping and Reset all. The arrow next to **Apply to…** still undoes a batch transfer separately. History lives in the current session. Export your work before closing.
+Use **Ctrl+Z** and **Ctrl+Y** (or **Ctrl+Shift+Z**) for up to 60 steps on the current photo, including mask drags, curve edits, cropping and Reset all. The arrow next to **Apply to…** still undoes a batch transfer separately. Undo history lasts until you close the editor or open a saved session. Saving preserves the current adjustments.
 
 ## What's new in 0.8.0
 
@@ -76,7 +110,7 @@ Pick photos in Browse, then edit any picked frame to open the picked set togethe
 
 For one photo, use **Copy** (Ctrl+C), switch photos and **Paste** (Ctrl+V). Ctrl+Shift+C and Ctrl+Shift+V also work in the editor. Copy takes a snapshot inside Digital Film. Choose **Apply to… → From** to use a copied snapshot for a group later.
 
-Quick paste leaves crop, straightening, lens corrections and masks alone. Include them explicitly in **Apply to…** if the compositions match. Auto exposure and As shot use each recipient’s own data. IR reference points and scan grain seeds stay with each photo. Incompatible modes and unavailable photos are skipped. The undo arrow reverses the last paste or group edit, preserving photos you have adjusted since. Edits and picks live in memory. Export before closing.
+Quick paste leaves crop, straightening, lens corrections and masks alone. Include them explicitly in **Apply to…** if the compositions match. Auto exposure and As shot use each recipient’s own data. IR reference points and scan grain seeds stay with each photo. Incompatible modes and unavailable photos are skipped. The undo arrow reverses the last paste or group edit, preserving photos you have adjusted since. Save a session to keep edits and the picks among your opened photos.
 
 ### Light and lens rendering
 
@@ -109,7 +143,7 @@ Click **Open folder** or drop a folder on the Windows shortcut. Digital Film lis
 | Edit the current photo | Enter |
 | Return to the browser from editing | B |
 
-**Camera** in the browser shows the JPEG stored in the RAF when available. **RAW** decodes the original with basic corrections. **100%** always reads original pixels, even from Camera view. The first RAW decode can take a few seconds. Picks last until you change folders, reload or close the window. Edits stay with each opened photo for the session. Your files stay in place. Use Export to save a result.
+**Camera** in the browser shows the JPEG stored in the RAF when available. **RAW** decodes the original with basic corrections. **100%** always reads original pixels, even from Camera view. The first RAW decode can take a few seconds. Save the session before closing to keep opened edits and their picks. Picks on photos you have only browsed are temporary. Your files stay in place. Use Export to save a result.
 
 ### Choose a starting look
 

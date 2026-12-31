@@ -1,0 +1,32 @@
+#sessionBar {
+  display:flex; gap:5px; padding:9px 18px 0; font-size:12px;
+}
+#sessionBar button { padding:5px 7px; gap:5px; }
+#sessionBar svg { width:14px; height:14px; }
+#sessions { min-width:0; flex:1; }
+#sessionLabel { text-overflow:ellipsis; overflow:hidden; }
+#sessionSave { color:var(--amber); }
+#sessionDialog {
+  width:min(465px,95vw); max-height:94dvh; overflow:auto; background:var(--surface);
+  color:var(--text); border:1px solid #484944; border-radius:10px;
+  font-size:13px; padding:18px 20px; box-shadow:0 16px 60px #0008;
+}
+#sessionDialog::backdrop { background:#000b; }
+#sessionDialog h2 { font-size:18px; font-weight:600; letter-spacing:-.35px; }
+#sessionDialog p { margin:12px 0; overflow-wrap:anywhere; }
+#sessionDialog label { display:block; font-weight:600; margin-bottom:6px; }
+#sessionActions { min-width:0; }
+#sessionLibrary { border-top:1px solid var(--line); margin-top:18px; padding-top:15px; }
+#sessionList, #sessionName {
+  min-width:0; width:100%; padding:7px; background:var(--bg);
+  border:1px solid var(--line); border-radius:5px; color:var(--text);
+}
+#sessionList option { padding:6px 8px; text-overflow:ellipsis; overflow:hidden; }
+#sessionList option:checked { background:var(--amber); color:#241b0d; }
+#sessionDialog #sessionStatus { color:var(--amber); margin-bottom:0; }
+#sessionDialog #sessionWarning { font-size:12px; margin:0; }
+#removeCopy { float:right; }
+@media (min-width:801px) and (max-height:910px) {
+  #sessionBar { padding-top:6px; }
+  #sessionBar button { padding-block:4px; }
+}

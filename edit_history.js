@@ -35,6 +35,7 @@ const photoHistory = (() => {
   function step(from,to) {
     if (!state || !state[from].length || busy || dragId) return;
     const editingMask=!$('subjectPanel').hidden;
+    const fixing=retouch.isOpen();
     const wasIR=edit.infrared;
     restoring=true;
     try {
@@ -46,6 +47,7 @@ const photoHistory = (() => {
       syncMode();
       if (!$(panel).hidden && wasIR===edit.infrared) showPanel(panel);
       if (editingMask && panel==='light') $('subjectOpen').click();
+      if (fixing && panel==='light') retouch.open();
       setView(view,false);
     } finally {
       restoring=false;
@@ -73,5 +75,10 @@ const photoHistory = (() => {
     e.preventDefault();
     (key==='y'||e.shiftKey ? redo : undo).click();
   });
-  return {open,record,sync};
+  function resetSession() {
+    histories.clear();
+    state=activeId=dragId=null;
+    sync();
+  }
+  return {open,record,sync,resetSession};
 })();

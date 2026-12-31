@@ -506,6 +506,15 @@ const photoBrowser = (() => {
   new ResizeObserver(drawEditorStrip).observe(editorStrip);
 
   return {
+    restorePicks(ids) {
+      folder = null;
+      index = 0;
+      onlyPicks = zoom = develop = raw.checked = false;
+      picks.clear();
+      for (const id of ids) picks.add(id);
+      clearImages();
+      $('browse').hidden = !opened.length;
+    },
     syncEditorStrip,
     update,
     opened: () => opened.slice(),

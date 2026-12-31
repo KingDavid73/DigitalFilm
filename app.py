@@ -22,7 +22,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
 import numpy as np
 
-from imaging import ColorPreview, FORMATS, Frame, jpeg, save_photo, size_for
+from imaging import display_rgb, ColorPreview, FORMATS, Frame, jpeg, save_photo, size_for
 from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
@@ -33,6 +33,8 @@ from monochrome import FILTERS, PRINT_TONES
 from print_curve import preview_curve
 from portra import Adjustments, FILM_WIDTH_UM
 from stocks import STOCKS
+from sessions import SessionStore
+from repairs import parse_repairs, repair_pixels, sensor_info, map_dust
 
 ROOT = Path(__file__).resolve().parent
 VERSION = re.fullmatch(r'!define VERSION "(\d+\.\d+\.\d+)"',
@@ -270,7 +272,8 @@ class Library:
         self.color_sample = None
         self.loaded = None
         self.frame = None
-        self.camera_look = self.rotated = None
+        self.camera_look = self.rotated = self.repaired = None
+        self.sessions = SessionStore(self, (preference or preference_path()).with_name('sessions'))
         self.lock = threading.Lock()
         # Only the active folder's names and opaque IDs live here. No RAF
         # headers, editor settings or thumbnail databases at directory scan.
@@ -309,7 +312,9 @@ class Library:
                        key=order)
         if not paths:
             raise ValueError('No photos found here. Choose a folder containing RAF, JPEG, TIFF or PNG files.')
-        known = {p: k for k, p in self.items.items()}
+        known = {}
+        for key, path in self.items.items():
+            known.setdefault(path, key)  # Prefer the master over a virtual copy.
         self.browse_items = {known.get(p) or secrets.token_hex(8): p for p in paths}
         self.browse_name = root.name or str(root)
         return self.browser()
@@ -355,8 +360,10 @@ class Library:
 
     def describe(self, key):
         path = self.items[key]
-        return dict(id=key, name=path.name, raw=path.suffix.lower() == '.raf',
-                    irDefault=self.ir_defaults[key])
+        copy = self.sessions.copies.get(key, 0)
+        name = f'{path.name} · Copy {copy}' if copy else path.name
+        return dict(id=key, name=name, raw=path.suffix.lower() == '.raf',
+                    irDefault=self.ir_defaults[key], **({'copy': copy} if copy else {}))
 
     def inspect(self, data):
         # Use the same oriented sensor pixels as the editor. Bypass the film,
@@ -412,18 +419,54 @@ class Library:
         return path, self.load_frame(key, path, infrared)
 
     def load_frame(self, key, path, infrared):
-        stamp = (key, path.stat().st_mtime_ns, path.stat().st_size, infrared)
+        info = path.stat()
+        stamp = (path, info.st_mtime_ns, info.st_size, infrared)
         if stamp != self.loaded:
-            self.frame = self.camera_look = self.rotated = None
+            self.frame = self.camera_look = self.rotated = self.repaired = None
             self.loaded = None
             self.frame = Frame.open(path, infrared=infrared)
             self.loaded = stamp
         return self.frame
 
+    def transfer_dust(self, data):
+        ids, source = data.get('ids'), data.get('id')
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= 200 or
+                any(not isinstance(k, str) for k in ids) or source not in self.items):
+            raise ValueError('Choose a source and up to 200 targets.')
+        spots = data.get('repairs')
+        parse_repairs(spots)
+        if not spots or any(r.get('kind') != 'dust' or r.get('enabled') is False for r in spots):
+            raise ValueError('Only active sensor dust spots can be applied to other photos.')
+        sensor = sensor_info(self.browse_path(source))
+        if not sensor:
+            raise ValueError('Choose a source RAF with sensor information.')
+        results = {}
+        for key in dict.fromkeys(ids):
+            if key not in self.items or key == source:
+                continue
+            try:
+                target = sensor_info(self.browse_path(key))
+                results[key] = map_dust(spots, sensor, target)
+            except (ValueError, OSError):
+                continue
+        return results
+
+    def repair_frame(self, frame, spec):
+        # Work once in oriented source coordinates. Geometry and preview
+        # caches are specific to these pixels, even for the same crop.
+        if not spec:
+            return frame, []
+        if self.repaired is None or spec != self.repaired[0]:
+            self.repaired = self.rotated = None
+            pixels, sources = repair_pixels(frame.pixels, spec)
+            fixed = replace(frame, pixels=pixels, cache=None, previews={}, noise=None)
+            self.repaired = (spec, fixed, sources)
+        return self.repaired[1:]
+
     def straighten(self, frame, angle, crop=None):
         if not angle and crop is None:
             return frame
-        geometry = (angle, crop)
+        geometry = (angle, crop, frame is self.frame)
         if self.rotated is None or self.rotated[0] != geometry:
             self.rotated = None
             # Reuse the original metering and grain seed. Never rotate an
@@ -444,12 +487,13 @@ class Library:
         y = min(h - 1, int(h * number(data, 'y', None, 0, 1)))
         return dict(band=pick_band(pixels[max(0, y-2):y+3, max(0, x-2):x+3]))
 
-    def process(self, data, export):
+    def process(self, data, export, *, render_proof=False):
         base = data.get('base', 'film')
         if base not in ('clean', 'camera', 'film'):
             raise ValueError('Choose a starting look.')
         angle = number(data, 'angle', 0, -15, 15)
         crop = parse_crop(data.get('crop'))
+        repairs = parse_repairs(data.get('repairs', []))
         lighting = LocalLight.from_data(data)
         lens = LensTools.from_data(data)
         preset = data.get('preset', '')
@@ -520,7 +564,13 @@ class Library:
         edge = number(data, 'edge', 0, 0, 12000, True)
         if 0 < edge < 320:
             raise ValueError('Choose a long edge of at least 320 px or Full size.')
-        if export:
+        intent = data.get('intent', 'master')
+        if intent not in ('master', 'phone', 'monitor', 'glossy', 'matte'):
+            raise ValueError('Choose an available viewing intent.')
+        amount = number(data, 'amount', 2, 0, 3, True)
+        inches = number(data, 'long_inches', 24, 4, 100)
+        distance = number(data, 'distance_inches', 36, 6, 200)
+        if export and not render_proof:
             source = self.items.get(data.get('id'))
             if source is None:
                 raise ValueError('Reopen the photo to start a new session.')
@@ -547,29 +597,56 @@ class Library:
         if crop is not None and lighting and lighting.vignette:
             lighting = replace(lighting, lens_frame=(*crop_size(*original, angle),
                                                        *crop_box(*original, angle, crop)))
+        original_frame = frame
+        if before and base == 'clean':
+            repairs = ()
+        frame, sources = self.repair_frame(frame, repairs)
         frame = self.straighten(frame, angle, crop)
         target = plan(preset, *size_for(frame.pixels.shape, 0)) if preset else None
         if target:
             edge = target.edge
         content = size_for(frame.pixels.shape, edge)
         width, height = (target.width, target.height) if target else content
+        def output_finish(pixels):
+            if intent == 'master' or not amount:
+                return pixels
+            from output_finish import finish
+            return finish(pixels, intent, amount, inches, distance, max(width, height))
+
         if export:
             fmt = data.get('format', 'tiff')
             if fmt not in ('tiff', 'jpeg'):
                 raise ValueError('Select TIFF or JPEG.')
             quality = number(data, 'quality', 95, 75, 100, True)
             photo = frame.photo(settings, edge, tiff=fmt == 'tiff', camera_look=look, lighting=lighting, lens=lens)
+            photo = output_finish(photo)
             if target:
                 photo = target.apply(photo)
+            ppi = max(1, round(max(width, height)/inches)) if intent in ('matte', 'glossy') else 300
+            if render_proof:
+                # Never consult the destination, create files or register an export.
+                stream = io.BytesIO()
+                if fmt == 'jpeg':
+                    jpeg(photo, stream, quality, ppi)
+                    mime = 'image/jpeg'
+                else:
+                    from PIL import Image
+                    from imaging import SRGB
+                    Image.fromarray(display_rgb(photo)).save(stream, format='PNG', compress_level=1,
+                                                             icc_profile=SRGB.tobytes())
+                    mime = 'image/png'
+                return stream.getvalue(), mime, {'X-Output': f'{width} x {height}'}
             mark = ir_filter if stock == 'ir590aero' and frame.ir.xe1 else None
+            copy = self.sessions.copies.get(data['id'], 0)
+            stem = f'{path.stem}-copy-{copy}' if copy else path.stem
             try:
                 dest = save_photo(
-                    photo, out, path.stem, fmt, quality, STOCKS[stock],
+                    photo, out, stem, fmt, quality, STOCKS[stock],
                     settings.strength, settings.variation, mark,
                     create_directory=self.destination.folder is None,
                     layered=(emulsion != 'classic' and settings.strength > 0 and settings.grain > 0),
                     film_scale=settings.film_scale, interlayer=settings.interlayer,
-                    color=settings, camera=look is not None, preset=preset,
+                    color=settings, camera=look is not None, preset=preset, intent=intent, ppi=ppi,
                     scan=settings if settings.scan_enabled and settings.scan_amount else None)
             except OSError as error:
                 raise DestinationError(f'Cannot save to {out}. {error}') from error
@@ -601,9 +678,12 @@ class Library:
             index = number(data, key, None, 0, len(data.get('masks', [])) - 1, True)
             if key == 'show_mask':
                 proof.mask_index = index
+        if inspect and 'show_brush' in data:
+            # Negative indices address brush layers, positive and zero address masks.
+            proof.mask_index = -1 - number(data, 'show_brush', None, 0, len(data.get('brush', []))-1, True)
         photo = frame.photo(settings, edge, color_preview=proof, **preview)
         headers = {}
-        if not thumb:
+        if not thumb and not data.get('trial'):
             self.color_sample = None
         if picking:
             token = secrets.token_hex(12)
@@ -620,6 +700,15 @@ class Library:
             if group == 'mask':
                 ref = replace(lighting, masks=lighting.masks[:index] + lighting.masks[index+1:])
                 reference = frame.photo(settings, edge, **dict(preview, lighting=ref))
+            elif group == 'brush':
+                ref = replace(lighting, brush=()) if lighting else None
+                reference = frame.photo(settings, edge, **dict(preview, lighting=ref))
+            elif group == 'studio':
+                ref = replace(lighting, studio=None) if lighting else None
+                reference = frame.photo(settings, edge, **dict(preview, lighting=ref))
+            elif group == 'repairs':
+                baseline = self.straighten(original_frame, angle, crop)
+                reference = baseline.photo(settings, edge, **preview)
             elif group == 'lens':
                 ref = replace(lighting, vignette=0.) if lighting else None
                 reference = frame.photo(settings, edge, **dict(preview, lighting=ref, lens=None))
@@ -628,6 +717,14 @@ class Library:
             delta = np.subtract(photo, reference, dtype=np.int16)
             np.abs(delta, out=delta)
             photo = np.minimum(delta * 6, 255).astype(np.uint8)
+        elif inspect and data.get('dust_view') is True:
+            # Suppress broad gradients and fine grain in the diagnostic.
+            from scipy.ndimage import gaussian_filter
+            gray = photo.astype('f').mean(axis=2)
+            smooth = gaussian_filter(gray, 1.15)
+            dark = gaussian_filter(gray, 9.) - smooth
+            mono = np.clip(28 + dark * 15, 0, 255).astype('uint8')
+            photo = np.repeat(mono[..., None], 3, axis=2)
         elif proof.mask is not None:
             # A translucent ruby overlay keeps the underlying photo visible.
             opacity = proof.mask[..., None] * .58
@@ -643,7 +740,17 @@ class Library:
             active = flags.any(axis=2)
             photo = np.repeat((photo.mean(axis=2) * .35).astype(np.uint8)[..., None], 3, axis=2)
             photo[active] = flags[active] * 255
+        if inspect and data.get('output_preview') is True and group is None:
+            photo = output_finish(photo)
         ph, pw = photo.shape[:2]
+        if not thumb:
+            rect = (0, 0, *content)
+            if detail:
+                x0 = min(content[0]-pw, max(0, round(detail[0]*content[0] - pw/2)))
+                y0 = min(content[1]-ph, max(0, round(detail[1]*content[1] - ph/2)))
+                rect = (x0, y0, pw, ph)
+            headers['X-Detail-Rect'] = ' '.join(map(str, rect))
+            headers['X-Repair-Sources'] = json.dumps(sources, separators=(',', ':'))
         if target and not detail and data.get('view') != 'thumb':
             photo = target.preview(photo)
         px, py = (photo.shape[1]-pw)//2, (photo.shape[0]-ph)//2
@@ -689,6 +796,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.allowed() and self.path == self.server.prefix:
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
+                'brush.css', 'brush.js', 'studio.css', 'studio.js', 'viewing.js', 'viewing.css', 'editor_api.css',
+                'sessions.js', 'sessions.css', 'repairs.js', 'repairs.css', 'editor_api.js',
                 'darkroom.css', 'darkroom.js', 'color_tools.js', 'color_tools.css',
                 'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
                 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
@@ -745,8 +854,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json(self):
         length = int(self.headers.get('Content-Length', 0))
-        # Up to eight local masks, point curves and the global adjustments.
-        if not 0 <= length <= 16384:
+        limit = 20 * 1024 * 1024 if self.path == self.server.prefix + 'session-save' else 640 * 1024
+        if not 0 <= length <= limit:
             raise ValueError('Invalid request size.')
         data = json.loads(self.rfile.read(length))
         if not isinstance(data, dict):
@@ -771,7 +880,11 @@ class Handler(BaseHTTPRequestHandler):
                     photos.destination.change(chosen)
             self.send(photos.destination.info())
             return
-        if action == 'browse-folder':
+        if action.startswith(('session-', 'virtual-')):
+            self.send(photos.sessions.handle(action, data))
+        elif action == 'map-dust':
+            self.send(photos.transfer_dust(data))
+        elif action == 'browse-folder':
             folder = self.server.folder_chooser()
             self.send(photos.open_folder(folder) if folder else None)
         elif action == 'browse-inspect':
@@ -795,6 +908,8 @@ class Handler(BaseHTTPRequestHandler):
         elif action == 'preview':
             image, headers = photos.process(data, False)
             self.send(image, 'image/jpeg', headers)
+        elif action == 'proof':
+            self.send(*photos.process(data, True, render_proof=True))
         elif action == 'export':
             self.send(photos.process(data, True))
         elif action == 'folder' and data.get('id') in photos.exports:

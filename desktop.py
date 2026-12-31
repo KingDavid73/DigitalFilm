@@ -229,7 +229,9 @@ def self_test(app):
     import rawpy
     import tifffile
     from PIL import Image
-    assets = ['lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
+    assets = ['brush.py', 'brush.js', 'brush.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
+              'sessions.py', 'sessions.js', 'sessions.css', 'repairs.py', 'repairs.js', 'repairs.css', 'editor_api.js',
+              'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
               'color_tools.js', 'color_tools.css', 'darkroom.js', 'darkroom.css', 'index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
               'subject.js', 'subject.css', 'transfer.js', 'export_set.js', 'transfer.css', 'camera_look.py', 'straighten.py']
     if not rawpy.libraw_version or not all((app.ROOT / name).is_file() for name in assets):
@@ -241,6 +243,8 @@ def self_test(app):
         for fmt in ('jpeg', 'tiff'):
             result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True,
                                      'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True,
+                                     'repairs': [dict(kind='heal', x=.4, y=.55, r=.025)],
+                                     'intent': 'phone', 'amount': 2, 'studio': dict(amount=65),
                                      'vibrance': 25, 'crossover': 100, 'development': 'push',
                                      'vignette': .5, 'vignette_midpoint': 65, 'post_vignette': -.4,
                                      'defringe_purple': 40, 'glare': 15,

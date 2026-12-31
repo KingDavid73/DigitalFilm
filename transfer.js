@@ -71,9 +71,12 @@ const editTransfer = (() => {
     ['cleanup', 'Defringe & glare', ['defringe_purple','defringe_green','glare']],
     ['post', 'Post-crop vignette', ['post_vignette','post_midpoint','post_roundness','post_feather']],
     ['framing', 'Crop & straighten', ['crop','angle']],
-    ['masks', 'Local masks', ['masks']]
+    ['masks', 'Local masks', ['masks']],
+    ['studio', 'Studio lighting', ['studio']],
+    ['brush', 'Dodge & burn layers', ['brush']],
+    ['dust', 'Replace sensor dust (matching RAFs)', []]
   ];
-  const local = new Set(['vignette','cleanup','post','framing','masks']);
+  const local = new Set(['vignette','cleanup','post','framing','masks','studio','brush','dust']);
   const fields = new Map();
   for (const [key,text] of groups) {
     const label = document.createElement('label'), input = document.createElement('input');
@@ -90,6 +93,7 @@ const editTransfer = (() => {
   const countText = n => n+' photo'+(n===1?'':'s');
   const current = () => ({id:photo,name:$('photoList').selectedOptions[0].text,edit:structuredClone(edit)});
   const available = (key, s) => (!['grain','glow'].includes(key)||s.base==='film') &&
+    (key!=='dust'||s.repairs.some(r=>r.enabled!==false && r.kind==='dust')) &&
     (key!=='cleanup'||!s.infrared) && (key!=='mono'||silverFilm(s)) && (key!=='ir'||s.infrared);
   const globalGroups = s => new Set(groups.map(([k])=>k).filter(k=>!local.has(k)&&available(k,s)));
   const chosen = () => new Set([...fields].filter(([k,input])=>input.checked && available(k,source.edit)).map(([k])=>k));
@@ -141,7 +145,7 @@ const editTransfer = (() => {
     syncMode();
     setView(view,false);
   }
-  function commit(snapshot, files, keys, skipped = 0) {
+  function commit(snapshot, files, keys, skipped = 0, dust = {}) {
     const changes = [], notes = new Set();
     for (const f of files) {
       if (!compatible(f,snapshot.edit,keys)) { ++skipped; continue; }
@@ -151,6 +155,17 @@ const editTransfer = (() => {
         if (f.raw && !old.infrared) old.base = 'clean';
       }
       const result = merge(old,snapshot.edit,keys,f.id);
+      if (keys.has('dust')) {
+        const keep = old.repairs.filter(r=>r.kind!=='dust');
+        if (dust[f.id]?.length && keep.length+dust[f.id].length<=256) {
+          result.out.repairs = keep.concat(dust[f.id]);
+        } else if (keys.size===1) {
+          ++skipped;
+          continue;
+        } else {
+          notes.add('Dust skipped on unmatched or full photos.');
+        }
+      }
       changes.push({id:f.id,old,next:result.out});
       for (const text of result.notes) notes.add(text);
     }
@@ -325,7 +340,15 @@ const editTransfer = (() => {
         }
         photoBrowser.update({files:[...opened.values()]});
       }
-      commit(source,valid,keys,ids.length-valid.length);
+      const dust = {};
+      if (keys.has('dust')) {
+        const repairs = source.edit.repairs.filter(r=>r.enabled!==false && r.kind==='dust');
+        for (let i=0;i<valid.length;i+=200) {
+          $('transferStatus').textContent = 'Matching camera and sensor orientation…';
+          Object.assign(dust, await request('map-dust',{id:source.id,repairs,ids:valid.slice(i,i+200).map(f=>f.id)}));
+        }
+      }
+      commit(source,valid,keys,ids.length-valid.length,dust);
       dialog.close();
     } catch (error) {
       $('transferStatus').textContent = error.message;
@@ -370,5 +393,14 @@ const editTransfer = (() => {
     e.preventDefault();
     if (!e.repeat) key==='c' ? copy() : paste();
   });
-  return {sync,lastGroup:()=>group.slice(),reference:()=>reference};
+  function resetSession(ids=[]) {
+    history=[];
+    group=ids.slice();
+    copied=reference=source=live=null;
+    selected.clear();
+    targets=[];
+    $('pasteEdits').title='Paste global edits (Ctrl+V)';
+    sync();
+  }
+  return {sync,resetSession,lastGroup:()=>group.slice(),reference:()=>reference};
 })();

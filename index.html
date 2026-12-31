@@ -398,6 +398,12 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="lens_tools.css">
 <link rel="stylesheet" href="curve_editor.css">
 <link rel="stylesheet" href="transfer.css">
+<link rel="stylesheet" href="repairs.css">
+<link rel="stylesheet" href="sessions.css">
+<link rel="stylesheet" href="viewing.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="brush.css">
+<link rel="stylesheet" href="editor_api.css">
 <link rel="stylesheet" href="darkroom.css">
 <link rel="stylesheet" href="color_tools.css">
 </head>
@@ -438,6 +444,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
       </div>
       <img id="frame" draggable="false" alt="Developed preview" hidden>
       <div id="subjectOverlay" hidden></div>
+      <div id="repairOverlay" hidden></div>
       <div id="irTarget" hidden></div>
       <div id="irPickHint" role="status" hidden>Pick a sunlit gray or white patch. Avoid foliage for red leaves. Press Esc to cancel.</div>
       <div id="originalFlag" hidden>Before</div>
@@ -446,6 +453,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <div id="toolbar" class="row spread">
       <div id="meta" class="mono"><span id="camera"></span><span id="size"></span><span id="iso"></span></div>
       <div class="row" id="photoHistory" aria-label="Photo history" role="group">
+        <button id="recipeOpen" disabled aria-haspopup="dialog" title="Preview an editing recipe from Codex or another person">Recipe…</button>
         <button id="undoPhoto" disabled title="Undo photo edit (Ctrl+Z)" aria-label="Undo photo edit"><svg viewBox="0 0 24 24"><path d="M3 10h11a6 6 0 0 1 0 12H8M9 4l-6 6 6 6"/></svg></button>
         <button id="redoPhoto" disabled title="Redo photo edit (Ctrl+Y)" aria-label="Redo photo edit"><svg viewBox="0 0 24 24"><path d="M21 10H10a6 6 0 0 0 0 12h6M15 4l6 6-6 6"/></svg></button>
       </div>
@@ -479,6 +487,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <div id="drop">Drop to develop</div>
   </div>
   <aside>
+    <div id="sessionBar"></div>
     <div id="transferBar" hidden></div>
     <section>
       <fieldset id="sourceMode" class="segment" aria-label="RAW processing mode" hidden disabled>
@@ -637,10 +646,18 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <div id="lightPanel">
           <div id="generalLight">
           <div class="row spread" id="autoLine"><label class="row"><input id="auto" type="checkbox" checked>Auto exposure</label><span class="mono" id="meter"></span></div>
+          <div id="lightActions">
           <button id="subjectOpen" title="Edit masks · M for a linear gradient · Shift+M for a radial mask" class="row spread">
             <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="7"/><circle cx="12" cy="12" r="2"/></svg>
             Masks<span id="subjectState" class="mono muted"></span><svg><use href="#arrow"/></svg>
           </button>
+          <button id="studioOpen" aria-haspopup="dialog" title="Shape key light, fill, rim and background">Studio<span id="studioState" class="muted mono"></span></button>
+          <button id="repairOpen" title="Heal, clone or remove sensor dust" class="row spread">
+            <svg viewBox="0 0 24 24"><path d="M4 13L13 4a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7ZM7 10l7 7M10 7l7 7"/></svg>
+            Repair<span id="repairState" class="mono muted"></span><svg><use href="#arrow"/></svg>
+          </button>
+          </div>
+          <button id="brushOpen" class="row spread" aria-haspopup="dialog" title="Paint local exposure in layers">Dodge &amp; Burn<span id="brushState" class="muted mono"></span></button>
           <div id="sliders"></div>
           <div id="lensTools"></div>
           <details id="lens">
@@ -655,6 +672,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           </details>
           </div>
           <div id="subjectPanel" hidden></div>
+          <div id="repairPanel" hidden></div>
         </div>
         <div id="colorPanel" hidden>
           <div id="colorTabs" role="group" aria-label="Color tools">
@@ -816,6 +834,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <p id="presetNote" class="muted" hidden></p>
         <div id="customLine" class="row spread" hidden><label for="custom">Pixels</label><input type="number" id="custom" min="320" max="12000" step="1" required value="2400"></div>
         <div id="qualityControl" hidden></div>
+        <div id="viewing"></div>
         <div class="destination" id="exportDestination"></div>
       </fieldset>
     </section>
@@ -825,6 +844,8 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <button id="saveSet" hidden aria-haspopup="dialog" title="Review and export the last set of edited photos">Export set…</button></div>
   </aside>
 </main>
+<dialog id="brushPanel" aria-label="Dodge and Burn"></dialog>
+<dialog id="studioPanel" aria-label="Studio lighting"></dialog>
 <dialog id="folderProblem" aria-labelledby="folderProblemTitle">
   <h2 id="folderProblemTitle">Export paused</h2>
   <p id="folderReason"></p>
@@ -986,8 +1007,9 @@ const defaults = {
   ir_separation:100, ir_gain:0, ir_balance:0, ir_x:null, ir_y:null
 };
 // The camera's white balance and an infrared rendering's final color are independent.
+const studioDefaults = {style:'softbox',amount:0,side:'left',x:.5,y:.45,rx:.32,ry:.48,angle:0,fill:50,rim:15,background:-.6};
 function newEdit(infrared = false, standardStock = 'portra400', irStock = 'ir590aero') {
-  return {...defaults, masks:[], ...structuredClone(colorDefaults), infrared,
+  return {...defaults, masks:[], repairs:[], brush:[], studio:{...studioDefaults}, ...structuredClone(colorDefaults), infrared,
     standard:{stock:standardStock, temperature:null, tint:0},
     ir:{stock:irStock, temperature:null, tint:0, ir_filter:'16'}};
 }
@@ -1032,7 +1054,7 @@ async function request(route, data, file, signal) {
     problem.destinationError = error.destinationError;
     throw problem;
   }
-  return ['preview','browse-image','browse-inspect'].includes(route) ? response : response.json();
+  return ['preview','proof','browse-image','browse-inspect'].includes(route) ? response : response.json();
 }
 
 function showProgress(label) {
@@ -1060,6 +1082,9 @@ function enableControls() {
   photoHistory.sync();
   editTransfer.sync();
   setExport.sync();
+  sessions.sync();
+  if (typeof viewing!=='undefined') viewing.sync();
+  $('recipeOpen').disabled = unavailable || frame.hidden;
   photoBrowser.syncEditorStrip();
 }
 
@@ -1111,6 +1136,7 @@ function options(id=photo, state=edit, raw=rawFile) {
   settings.denoise ??= raw;
   return {
     id, ...settings, edge, preset, format, quality, before, view, x, y,
+    ...(typeof viewing!=='undefined' ? viewing.settings() : {}),
     detailWidth: Math.max(1,Math.min(1600, Math.floor($('stage').clientWidth * density))),
     detailHeight: Math.max(1,Math.min(1200, Math.floor($('stage').clientHeight * density)))
   };
@@ -1158,7 +1184,10 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', ...colorLabels}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
+  } else if (settings.dust_view) {
+    $('originalFlag').hidden = false;
+    $('originalFlag').textContent = 'Visualize dust · Preview only';
   } else if (settings.show_mask!==undefined) {
     $('originalFlag').hidden = false;
     $('originalFlag').textContent = 'Mask '+(settings.show_mask+1)+' · Overlay';
@@ -1180,6 +1209,7 @@ function displayPreview(image, url, headers, settings) {
   lastDimensions = [settings.detailWidth, settings.detailHeight];
   drawHistogram(image);
   subject.sync();
+  retouch.display(headers,settings);
   enableControls();
 }
 
@@ -1194,6 +1224,7 @@ async function render() {
   colorTools.preview(settings);
   lensTools.preview(settings);
   subject.preview(settings);
+  retouch.preview(settings);
   let url;
   clearTimeout(progressTimer);
   progressTimer = setTimeout(() => showProgress(frame.hidden ? 'Developing photo…' : 'Updating preview…'), 220);
@@ -1697,7 +1728,7 @@ async function showComparison() {
     ...Object.keys(roomDefaults).map(key=>settings[key]),
     ...Object.keys(colorDefaults).map(key=>settings[key]), settings.format,
     settings.contrast, settings.texture, settings.clarity, settings.gradation, settings.microcontrast,
-    settings.vignette, ...Object.keys(lensDefaults).map(key=>settings[key]), settings.masks,
+    settings.vignette, ...Object.keys(lensDefaults).map(key=>settings[key]), settings.masks, settings.repairs, settings.studio, settings.brush,
     settings.shadows, settings.highlights, settings.grain, settings.emulsion, settings.film_scale,
     settings.interlayer, settings.strength, settings.variation, settings.edge,
     !edit.infrared && [settings.development, settings.spectral],
@@ -1796,7 +1827,7 @@ function showPanel(mode) {
   darkroom.endProof();
   colorTools.panel(mode);
   if (mode !== 'ir') cancelPicker();
-  if (mode !== 'light') { subject.close(); lensTools.endProof(); }
+  if (mode !== 'light') { subject.close(); retouch.close(); lensTools.endProof(); }
   for (const button of $('adjustModes').children) {
     $(button.id + 'Panel').hidden = button.id !== mode;
     pressed(button.id, button.id === mode);
@@ -1843,7 +1874,11 @@ for (const key of ['sharpen', 'denoise']) {
 }
 function syncEdit() {
   subject.close();
+  retouch.close();
   subject.refresh();
+  retouch.refresh();
+  if (typeof studioLight!=='undefined') studioLight.sync();
+  if (typeof brushLight!=='undefined') brushLight.sync();
   lensTools.endProof();
   lensTools.sync();
   $('straightenLabel').textContent = edit.crop ? 'Cropped' : edit.angle ? edit.angle.toFixed(2)+'°' : 'Crop / level';
@@ -1904,6 +1939,7 @@ async function loadPhoto(route, data, file, group = []) {
     }));
     $('files').hidden = !state.files.length;
     if (photo !== null) adjustments.set(photo,edit);
+    sessions.prepare(route,state);
     if (route === 'browse-edit') {
       for (const f of added) {
         if (adjustments.has(f.id)) continue;
@@ -1929,6 +1965,7 @@ async function loadPhoto(route, data, file, group = []) {
     x = y = .5;
     setView(overview, false);
     photoBrowser.update(state);
+    sessions.loaded(route,state);
     if (skipped.length) notify('Skipped '+skipped.length+' unavailable picked photo(s).',true);
     return true;
   } catch (error) {
@@ -1974,7 +2011,7 @@ function setView(mode, original = before) {
   view = mode;
   if (mode !== 'detail') overview = mode;
   before = original;
-  if (before) { darkroom.endProof(); colorTools.endProof(); lensTools.endProof(); subject.endProof(); }
+  if (before) { darkroom.endProof(); colorTools.endProof(); lensTools.endProof(); subject.endProof(); retouch.endProof(); }
   syncEmulsion();
   pressed('fast',view === 'fast');
   pressed('fit',view === 'fit');
@@ -2173,8 +2210,14 @@ const colorTools = initColorTools();
 <script src="straighten.js"></script>
 <script src="edit_history.js"></script>
 <script src="subject.js"></script>
+<script src="repairs.js"></script>
 <script src="transfer.js"></script>
 <script src="export_set.js"></script>
+<script src="studio.js"></script>
+<script src="brush.js"></script>
+<script src="viewing.js"></script>
+<script src="sessions.js"></script>
+<script src="editor_api.js"></script>
 <script>loadPhoto('state');</script>
 </body>
 </html>

@@ -1,0 +1,83 @@
+# Digital Film first passes
+
+The goal is an editable starting point. You decide where the eye should go, which colors matter, and what should stay untouched. Digital Film renders the choices locally, with its own film, RAW and finishing pipeline.
+
+## Work with a chat
+
+1. Open an original, choose visible or 590 nm processing and set the intended export size and **Output for**. Crop first. For a series, choose one representative frame.
+2. Choose **Recipe… → Copy brief**. Paste the brief into your chat. It contains the control ranges, current settings, framing, output choices and an opaque edit revision. It omits the original file, name, path and session address.
+3. **Save preview** makes a small JPEG. Attach it along with your references. Describe what you like about each reference and anything you want to avoid. Sharing this JPEG shares what is visible in the frame. Nothing leaves the editor automatically.
+4. Paste the returned JSON into **Recipe…** and run **Preview recipe**. **Show current** toggles between the same framing with and without the proposal. The High and Low readouts measure preview pixels with any channel above white or at/below black in the selected output color space. They are guides. Check the full proof for final detail.
+5. Use **Apply to virtual copy** to preserve your starting point. Fine-tune the masks, Studio settings and brush layers. Save the session. Apply the global look to other photos separately from positional adjustments.
+
+### Example requests
+
+> Make this feel like a softly lit studio portrait. Keep the texture in the face and the lens's natural transitions. Use the existing window light from camera left. Subdue the room without making the edges of the face glow. Leave the whites neutral. This is for a phone.
+
+> Keep the blue shadows and the natural greens in the reference. Draw the eye from the bend in the stream to the sunlit ridge. Dodge only the middle values on the ridge. Keep snow and clouds textured. Give the foreground burn its own layer. The final print will be 24 inches across.
+
+If the reference and source have different light, name the quality you want to borrow. Use a portrait for lighting direction, a second photograph for color and your own preview for placement. The examples in the editor use fixed geometry. Move it to fit your frame.
+
+## Editing for the viewing size
+
+A [study of 100 photographs at different sizes](https://mmcv.csie.ncku.edu.tw/~wtchu/papers/2013MM-chu.pdf) found that the effect on aesthetic ratings varied with content. A small, bright face may still carry a picture on a phone. A narrow thread of light winding through a valley can disappear when reduced. Check whether the idea survives at the size where someone will see it.
+
+| Destination | First visual check | Adjustment to try if it fails |
+| --- | --- | --- |
+| Phone | At the small preview, can you immediately find the subject? Do the bright edges of the frame pull your eye away? | Try a tighter crop on a virtual copy, a broad soft burn around a distraction, or a small lift through the subject's middle values. Check the actual JPEG. Fine texture alone may disappear at feed scale. |
+| Monitor | At normal viewing size, does the image have depth without obvious halos? Then check a few edges, skin and out-of-focus transitions at 100%. | Tune local contrast and gradation first. Use low or standard output sharpening only after choosing a pixel size. Check grain on smooth areas. |
+| Large print | At the expected distance, do the broad light shapes lead where you want? Up close, are the brush boundaries, sensor marks, grain and edge halos visible? | Use the actual paper size and distance. Compare Low and Standard. Matte often takes more sharpening than glossy. Print a small strip at final scale with dark texture and a bright edge before ordering the full print. |
+
+Keep one master edit. Make creative variations with virtual copies. Output intent and sizing apply to the current export or whole batch, so select them again when you switch destinations. They do not force a crop, saturation boost, shadow lift or a new film simulation. A saved session includes one set of output settings. Use Save as to preserve a second set.
+
+The [screen and print finishing guidance](https://www.cambridgeincolour.com/tutorials/image-sharpening.htm) and [viewing-distance controls](https://support.captureone.com/hc/en-us/articles/360002636457-Applying-sharpening-for-printing) inform these choices. Digital Film uses its own conservative, edge-weighted sharpening after sizing. Its print radius starts from a small visual angle projected through the selected pixels per inch and viewing distance. A matte setting uses a somewhat stronger and wider correction. These are estimates. A paper-specific color proof needs a calibrated display and a printer, ink and paper profile.
+
+## Editor adapter v1
+
+This release provides an in-page JavaScript adapter and a recipe dialog. There is no always-on agent, embedded model, remote HTTP service or installed MCP server. A host with access to the running editor page can bind to `window.digitalFilm.v1`. A separate cloud chat cannot automatically reach the editor on a Windows desktop.
+
+```js
+const api = window.digitalFilm.v1
+const current = api.read()
+const recipe = {
+  version: 1,
+  revision: current.revision,
+  settings: {
+    exposure: 0.2,
+    highlight_color: 65,
+    studio: {style: "softbox", side: "left", amount: 75, x: 0.47, y: 0.38,
+             rx: 0.28, ry: 0.43, fill: 55, rim: 12, background: -0.6},
+    add_brush: [{name: "Quiet foreground", ev: -0.3, range: "midtones",
+                 strokes: [{points: [[0.12,0.86],[0.84,0.91]], r: 0.15, feather: 85, flow: 45}]}]
+  }
+}
+const proposed = await api.preview(recipe, {mode: "fast"})
+// Display proposed.jpeg and the clipping counts for review.
+// After acceptance, use the one-time token from that preview.
+await api.apply(proposed.token, {copy: true})
+```
+
+| Call | Contract |
+| --- | --- |
+| `capabilities()` | Allowed keys, ranges, steps, enums, active stock IDs, and local tool shapes. Inspect once per mode. |
+| `read()` | Current state and revision, including local masks and a summary of the brush and repair layers. No file system access. |
+| `preview(recipe, options)` | Stage a candidate on this revision. Fast, fit or detail mode. Detail takes normalized cx and cy. Returns an optional JPEG data URL, dimensions, one-time token and high/low counts in red, green, blue, any channel, total order. Use `image:false` for statistics alone. |
+| `apply(token, {copy:false})` | Apply only the staged candidate as one undoable edit, optionally on a new virtual copy. |
+| `discard()` | Invalidate the pending candidate. Only the latest preview can be committed. |
+
+The manual dialog can bind a version 1 example without a revision to the current photo. Automated callers must always provide the revision. A change of photo, active edit or output settings invalidates an older proposal. The adapter cannot run commands, read arbitrary files, export, remove photos or send data elsewhere.
+
+Values are absolute. A strength or grain value of 1 means 100%. Stock selection activates Film. Portrait settings merge with the existing Studio setup. Specify the amount explicitly. Local masks and brush layers append to the current work. Geometry is normalized from the top left of the cropped photograph, excluding margins. The stroke radius is a fraction of the shorter dimension. Brush names, points and tonal controls remain editable. Framing, spot repairs and export choices stay under manual control in v1.
+
+## Consistency checks for a future local integration
+
+Use a small typed tool set for reading, previewing and applying. Pass one recipe per proposal. Query full capabilities once, then request a small preview and selective detail crops. Send the image separately from the text receipt. Never feed a base64 string into the text prompt. Require a deliberate Apply action. A local MCP adapter can wrap these operations when installed on the same computer.
+
+For regression tests, keep a fixed set of scenes covering a backlit face, a dark landscape with bright sky, a saturated night scene and a 590 nm RAF. Record the source edit, reference roles, brief, model version, final JSON and user adjustments. Test identical replay separately from the variability of creating a new recipe. Compare clipping and exported pixels, then ask whether the intended subject, mood, light direction and protected colors survived. A valid JSON structure alone cannot answer those questions.
+
+### Design references
+
+- [OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling) and [model optimization](https://developers.openai.com/api/docs/guides/model-optimization)
+- [Max Rive on selective midtone dodging](https://maxrivephotography.com/blogs/photography-articles/6-worst-editing-mistakes-in-landscape-photography) and [Capture One on brush flow](https://support.captureone.com/hc/en-us/articles/360002617917-Modifying-the-Opacity-and-Flow-sliders-in-the-brush-settings)
+- [Portrait lighting roles](https://www.bhphotovideo.com/explora/photography/tips-and-solutions/three-point-portraiture-lighting-and-beyond) and [the role of facial geometry in learned relighting](https://research.google/blog/portrait-light-enhancing-portrait-lighting-with-machine-learning/)
+- [Capture One recipe proofs](https://support.captureone.com/hc/en-us/articles/360002646358-Proofing-recipes), [Lightroom output sharpening](https://helpx.adobe.com/lightroom-classic/desktop/export-photos/export-files-disk-or-cd.html) and [printer and paper profiles](https://helpx.adobe.com/ee/photoshop/using/proofing-colors.html)

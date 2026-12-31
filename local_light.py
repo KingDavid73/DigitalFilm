@@ -166,6 +166,73 @@ def _color(rgb, fields, weights):
 
 
 @dataclass(frozen=True)
+class Studio:
+    """Directional dodge and burn over a soft, user-positioned ellipsoid."""
+    style: str
+    amount: float
+    side: str
+    x: float
+    y: float
+    rx: float
+    ry: float
+    angle: float
+    fill: float
+    rim: float
+    background: float
+
+    @classmethod
+    def from_data(cls, d):
+        if not isinstance(d, dict) or set(d) - cls.__annotations__.keys():
+            raise ValueError('Invalid studio light settings.')
+        style, side = d.get('style', 'softbox'), d.get('side', 'left')
+        if style not in ('softbox', 'split', 'beauty', 'low-key', 'high-key') or side not in ('left','right'):
+            raise ValueError('Choose a studio setup and light direction.')
+        # Permit the same off-frame centers as ordinary masks after a recrop.
+        return cls(style, _number(d,'amount',0,0,150), side,
+                   _number(d,'x',.5,-10000,10000), _number(d,'y',.45,-10000,10000),
+                   _number(d,'rx',.32,1e-8,10000), _number(d,'ry',.48,1e-8,10000),
+                   _number(d,'angle',0,-180,180), _number(d,'fill',50,0,100),
+                   _number(d,'rim',15,0,100), _number(d,'background',-.6,-2,2))
+
+    def gain(self, rgb, x, y, width, height, infrared):
+        # Dimensionless geometry, shared by reduced previews and every tile.
+        # No learned face/depth map. The ellipse is an approximation of form.
+        dx, dy = x - self.x*width, y - self.y*height
+        a = radians(self.angle)
+        u = (cos(a)*dx + sin(a)*dy) / (self.rx*width)
+        v = (cos(a)*dy - sin(a)*dx) / (self.ry*height)
+        if self.side == 'left':
+            u = -u
+        r2 = u*u + v*v
+        subject = _smooth((1.34 - r2) / 1.08)
+        # Soft front, grazing side, overhead, narrow side or wraparound key.
+        lateral, elevation, spread, dark, bright = {
+            'softbox': (.82, .46, 1.1, -.55, .90),
+            'split': (1., .07, .32, -1.35, 1.02),
+            'beauty': (.14, .65, 1.05, -.25, .80),
+            'low-key': (.92, .48, .55, -1.48, .75),
+            'high-key': (.50, .29, 1.45, -.12, 1.0),
+        }[self.style]
+        key = _smooth(.5 + (lateral*u - elevation*v)/spread)
+        # Shadow-side fill in linear light. A broad edge lift on the opposite
+        # side favors existing midtones so a dark backdrop stays clean.
+        fill = self.fill / 100.
+        floor = (1. - fill) * (2.**dark) + fill * 1.36
+        stops = np.log2(floor + key * (2.**bright - floor))
+        gray = _luminance(rgb, (.38, .32, .30) if infrared else LUMA)
+        np.maximum(gray, 0., out=gray)
+        if self.rim:
+            edge = np.exp(-((r2 - .68)/.34)**2) * _smooth(.38 - u - .25*v)
+            stops += (self.rim/100.) * 1.8 * edge * (gray / (gray + .045))
+        delta = self.background + subject * (stops - self.background)
+        # Ease positive gain as scene luminance nears white. Keep channel
+        # ratios intact, including the reconstructed 590 nm input.
+        delta -= np.maximum(delta, 0.) * (gray/(gray + .82))
+        delta *= self.amount / 100.
+        return np.exp2(delta, out=delta)
+
+
+@dataclass(frozen=True)
 class LocalLight:
     vignette: float
     subject_enabled: bool
@@ -179,6 +246,8 @@ class LocalLight:
     # Safe canvas dimensions and the selected crop in its native pixels.
     lens_frame: tuple[int, int, int, int, int, int] | None = None
     masks: tuple[Mask, ...] = ()
+    studio: Studio | None = None
+    brush: tuple = ()
 
     @classmethod
     def from_data(cls, data):
@@ -188,7 +257,14 @@ class LocalLight:
         masks = data.get('masks', [])
         if not isinstance(masks, list) or len(masks) > 8:
             raise ValueError('Use up to eight masks per photo.')
+        studio = Studio.from_data(data.get('studio', {}))
+        brush = ()
+        if data.get('brush', []) != []:
+            from brush import parse_brush
+            brush = parse_brush(data['brush'])
         light = cls(
+            brush=brush,
+            studio=studio if studio.amount else None,
             vignette=_number(data, 'vignette', 0, -2, 3),
             subject_enabled=enabled,
             subject_x=_number(data, 'subject_x', .5, 0, 1),
@@ -199,7 +275,7 @@ class LocalLight:
             subject_ev=_number(data, 'subject_ev', 0, -2, 2),
             background_ev=_number(data, 'background_ev', 0, -2, 2),
             masks=tuple(Mask.from_data(mask) for mask in masks))
-        if masks or light.vignette or enabled and (light.subject_ev or light.background_ev):
+        if masks or brush or light.studio or light.vignette or enabled and (light.subject_ev or light.background_ev):
             return light
         return None
 
@@ -318,6 +394,12 @@ class LocalLight:
         if self.subject_enabled and (self.subject_ev or self.background_ev):
             subject = self._subject_gain(x, y, width, height)
             gain = gain * subject
+        if self.brush:
+            from brush import brush_gain
+            brush_proof = (-1 - proof[0], proof[1]) if proof and proof[0] < 0 else None
+            gain = gain * brush_gain(self.brush, rgb, x0, y0, width, height, infrared, brush_proof)
+        if self.studio:
+            gain = gain * self.studio.gain(rgb, x, y, width, height, infrared)
         if self.masks:
             gain = gain * self._mask_gain(rgb, x, y, width, height, infrared, proof, ir_color)
         rgb *= gain[..., None]

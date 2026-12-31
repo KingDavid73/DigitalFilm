@@ -1,0 +1,260 @@
+"""User-saved editing sessions. Browsing and virtual copies never write files."""
+from datetime import datetime, timezone
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+from tempfile import NamedTemporaryFile
+
+from imaging import FORMATS
+from local_light import LocalLight
+from print_curve import parse_points
+from repairs import parse_repairs
+from stocks import STOCKS
+from straighten import parse_crop
+
+
+MAX_SESSION_BYTES = 20 * 1024**2
+_ID = re.compile('[0-9a-f]{32}')
+
+
+def _encode(data):
+    return json.dumps(data, allow_nan=False, separators=(',', ':')).encode('utf-8')
+
+
+def _name(value):
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= 80 or not value.isprintable():
+        raise ValueError('Enter a session name of 1 to 80 characters.')
+    return value.strip()
+
+
+def _select(ids, mapping):
+    if not isinstance(ids, list):
+        raise ValueError('Invalid session selection.')
+    return list(dict.fromkeys(mapping[k] for k in ids if isinstance(k, str) and k in mapping))
+
+
+def _stamp(path):
+    if path.suffix.lower() not in FORMATS or not path.is_absolute() or not path.is_file():
+        raise ValueError('Photo unavailable.')
+    if path.is_symlink() or path.resolve(strict=True) != path:
+        raise ValueError('Photo location changed.')
+    stat = path.stat()
+    return [stat.st_size, stat.st_mtime_ns]
+
+
+def _validate_edit(edit):
+    """Reject malformed nested controls before they can be saved and restored."""
+    if not isinstance(edit, dict) or edit.get('base', 'film') not in ('film', 'clean', 'camera'):
+        raise ValueError('Invalid photo edit.')
+    LocalLight.from_data(edit)
+    parse_crop(edit.get('crop'))
+    parse_repairs(edit.get('repairs', []))
+    parse_points(edit.get('tone_curve', []))
+    for name in ('standard', 'ir'):
+        if name not in edit:
+            continue
+        profile = edit[name]
+        stock = profile.get('stock') if isinstance(profile, dict) else None
+        if (not isinstance(stock, str) or stock not in STOCKS
+                or bool(STOCKS[stock].infrared) != (name == 'ir')
+                or type(profile.get('tint')) not in (float, int)
+                or type(profile.get('temperature')) not in (float, int, type(None))):
+            raise ValueError('Invalid film profile.')
+
+    def triple(values):
+        return isinstance(values, list) and len(values) == 3 and all(type(v) in (int, float) for v in values)
+
+    bands = edit.get('hsl', [[0, 0, 0]] * 8)
+    if (not isinstance(bands, list) or len(bands) != 8 or not all(map(triple, bands))
+            or not all(triple(edit[k]) for k in ('grade_hues', 'grade_amounts') if k in edit)):
+        raise ValueError('Invalid color controls.')
+    compound = {'hsl', 'grade_hues', 'grade_amounts', 'masks', 'repairs', 'brush', 'studio',
+                'crop', 'tone_curve', 'standard', 'ir'}
+    for key in edit.keys() - compound:
+        if isinstance(edit[key], (dict, list)) or key.startswith('__'):
+            raise ValueError('Invalid adjustment.')
+
+
+class SessionStore:
+    """The caller holds the Library lock. All paths originate in Library.items."""
+
+    def __init__(self, library, folder):
+        self.photos = library
+        self.folder = Path(folder)
+        self.copies = {}  # Photo ID -> virtual copy number. Originals have no entry.
+
+    def handle(self, action, data):
+        if action == 'session-list':
+            return self._list()
+        if action == 'session-save':
+            return self._save(data)
+        if action == 'session-open':
+            return self._open(data.get('id'))
+        if action in ('virtual-copy', 'virtual-delete'):
+            return self._virtual(data.get('id'), action == 'virtual-delete')
+        raise ValueError('Unknown session action.')
+
+    def _virtual(self, key, delete):
+        lib = self.photos
+        if not isinstance(key, str) or key != lib.current or key not in lib.items:
+            raise ValueError('Select a photo first.')
+        path = lib.items[key]
+        siblings = [k for k, p in lib.items.items() if p == path]
+        if delete:
+            if key not in self.copies:
+                raise ValueError('Only virtual copies can be removed.')
+            lib.current = siblings[siblings.index(key) - 1]
+            del lib.items[key], lib.ir_defaults[key], self.copies[key]
+        else:
+            new = secrets.token_hex(8)
+            self.copies[new] = 1 + max(self.copies.get(k, 0) for k in siblings)
+            lib.ir_defaults[new] = lib.ir_defaults[key]
+            # Keep variants together in both the filmstrip and batch exports.
+            items = list(lib.items.items())
+            items.insert(list(lib.items).index(siblings[-1]) + 1, (new, path))
+            lib.items = dict(items)
+            lib.current = new
+        return lib.state()
+
+    def _path(self, ident):
+        if not isinstance(ident, str) or not _ID.fullmatch(ident):
+            raise ValueError('Select a saved session.')
+        return self.folder / (ident + '.json')
+
+    def _key(self, create=False):
+        # An edited or imported JSON document cannot authorize a new path.
+        file = self.folder.parent / '.session-key'
+        if create and not file.exists():
+            with open(file, 'xb', opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
+                stream.write(secrets.token_bytes(32))
+        with file.open('rb') as stream:
+            key = stream.read(33)
+        if len(key) != 32:
+            raise ValueError('Session key unavailable.')
+        return key
+
+    def _read(self, ident):
+        file = self._path(ident)
+        try:
+            if file.is_symlink() or not file.is_file():
+                raise ValueError()
+            with file.open('rb') as stream:
+                raw = stream.read(MAX_SESSION_BYTES + 1)
+            if len(raw) > MAX_SESSION_BYTES:
+                raise ValueError()
+            doc = json.loads(raw)
+            tag = doc.pop('signature')
+            expected = hmac.digest(self._key(), _encode(doc), 'sha256').hex()
+            if not hmac.compare_digest(tag, expected) or doc['id'] != ident or doc['version'] != 1:
+                raise ValueError()
+            return doc
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, RecursionError) as error:
+            raise ValueError('Session unavailable. It may be damaged or from another installation.') from error
+
+    @staticmethod
+    def _summary(doc):
+        return {k: doc[k] for k in ('id', 'revision', 'name', 'saved')} | {'count': len(doc['photos'])}
+
+    def _list(self):
+        rows = []
+        skipped = 0
+        for file in self.folder.glob('*.json'):
+            if not _ID.fullmatch(file.stem):
+                continue
+            try:
+                rows.append(self._summary(self._read(file.stem)))
+            except ValueError:
+                skipped += 1
+        return dict(sessions=sorted(rows, key=lambda r: r['saved'], reverse=True), skipped=skipped)
+
+    def _save(self, data):
+        lib = self.photos
+        ident = data.get('id')
+        name = _name(data.get('name'))
+        if ident is None:
+            if any(row['name'].casefold() == name.casefold() for row in self._list()['sessions']):
+                raise ValueError('That session already exists. Choose a different name.')
+            ident = secrets.token_hex(16)
+        else:
+            previous = self._read(ident)
+            if previous['revision'] != data.get('revision') or previous['name'] != name:
+                raise ValueError('This session was updated elsewhere. Use Save as to keep both versions.')
+
+        edits = data.get('edits')
+        output = data.get('output', {})
+        if (not lib.items or lib.current != data.get('current') or not isinstance(edits, dict)
+                or set(edits) != set(lib.items) or not isinstance(output, dict)):
+            raise ValueError('The open photos changed. Try saving again.')
+        photos, stamps = [], {}
+        scratch = Path(lib.scratch).resolve()
+        for key, path in lib.items.items():
+            if path.is_relative_to(scratch):
+                raise ValueError('Dropped photos are temporary. Reopen the originals with Open photo '
+                                 'in a fresh window to save a session.')
+            try:
+                if path not in stamps:
+                    stamps[path] = _stamp(path)
+            except (ValueError, OSError, RuntimeError) as error:
+                raise ValueError(f'Reconnect the original photo before saving: {path.name}') from error
+            _validate_edit(edits[key])
+            photos.append(dict(id=key, path=str(path), stamp=stamps[path], ir=lib.ir_defaults[key],
+                               copy=self.copies.get(key, 0), edit=edits[key]))
+        keys = {k: k for k in lib.items}
+        doc = dict(version=1, id=ident, revision=secrets.token_hex(16), name=name,
+                   saved=datetime.now(timezone.utc).isoformat(), current=lib.current, photos=photos,
+                   picks=_select(data.get('picks', []), keys), group=_select(data.get('group', []), keys),
+                   output=output)
+        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        doc['signature'] = hmac.digest(self._key(create=True), _encode(doc), 'sha256').hex()
+        encoded = _encode(doc)
+        if len(encoded) > MAX_SESSION_BYTES:
+            raise ValueError('This session is too large. Save a smaller set of photos.')
+        temp = NamedTemporaryFile(dir=self.folder, delete=False)
+        try:
+            with temp:
+                temp.write(encoded)
+                temp.flush()
+                os.fsync(temp.fileno())
+            os.replace(temp.name, self._path(ident))
+        finally:
+            Path(temp.name).unlink(missing_ok=True)
+        return self._summary(doc)
+
+    def _open(self, ident):
+        lib = self.photos
+        doc = self._read(ident)
+        items, defaults, copies, ids, edits = {}, {}, {}, {}, {}
+        missing, changed, stamps = [], [], {}
+        for item in doc['photos']:
+            path = Path(item['path'])
+            try:
+                if path not in stamps:
+                    stamps[path] = _stamp(path)
+            except (OSError, ValueError, RuntimeError):
+                stamps[path] = None
+            if stamps[path] is None:
+                missing.append(path.name)
+                continue
+            if stamps[path] != item['stamp']:
+                changed.append(path.name)
+                continue
+            key = ids[item['id']] = secrets.token_hex(8)
+            items[key], defaults[key], edits[key] = path, item['ir'], item['edit']
+            if item['copy']:
+                copies[key] = item['copy']
+        if not items:
+            raise ValueError('All photos are missing or changed. Restore the originals and try again.')
+        # Commit only after validation. No folder scan or RAW decode on restore.
+        self.copies = copies
+        lib.items, lib.ir_defaults = items, defaults
+        lib.current = ids.get(doc['current'], next(iter(items)))
+        lib.browse_items.clear()
+        lib.browse_name = lib.browse_error = ''
+        lib.start_browsing = False
+        lib.color_sample = lib.loaded = lib.frame = lib.camera_look = lib.rotated = lib.repaired = None
+        return lib.state() | dict(session=self._summary(doc), edits=edits, output=doc['output'],
+                                  picks=_select(doc['picks'], ids), group=_select(doc['group'], ids),
+                                  missing=missing, changed=changed)

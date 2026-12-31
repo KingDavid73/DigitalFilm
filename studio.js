@@ -1,0 +1,253 @@
+// The studio dialog renders a draft. Only Apply changes the current photo.
+const studioLight = (() => {
+  const panel = $('studioPanel');
+  const looks = {
+    softbox:  ['Softbox', 50,15,-.60,'A broad side light with soft shadows.'],
+    split:    ['Split',   12,10,-.65,'A strong side light with very little fill.'],
+    beauty:   ['Beauty',  80, 8,-.15,'Soft frontal light with extra fill under the face.'],
+    'low-key':['Low key',  8,53,-1.30,'A darker setting with a narrow highlight at the edge.'],
+    'high-key':['High key',85,28,.65,'A bright background and gentle, wrapping light.']
+  };
+  panel.setAttribute('aria-labelledby','studioTitle');
+  panel.innerHTML = `
+    <div id="studioHead" class="row spread">
+      <h2 id="studioTitle">Studio lighting</h2>
+      <div class="row">
+        <label class="row"><input id="studioGuide" type="checkbox" checked>Guide</label>
+        <button id="studioBypass" aria-pressed="false" title="Show the edit with Studio off (backslash)">Without Studio</button>
+        <button id="studioDiff" aria-pressed="false" title="Amplify the lighting change six times">6× diff</button>
+      </div>
+    </div>
+    <div id="studioBody">
+      <div id="studioStage">
+        <div id="studioPhoto" tabindex="0" role="group" aria-label="Subject position" aria-describedby="studioHelp" hidden>
+          <img id="studioImage" alt="Studio lighting preview" draggable="false">
+          <div id="studioOval" aria-hidden="true">
+            <i class="pin"></i><i data-axis="left"></i><i data-axis="right"></i>
+            <i data-axis="top"></i><i data-axis="bottom"></i>
+          </div>
+        </div>
+        <span id="studioProof" hidden></span>
+        <span id="studioProgress" role="status" hidden></span>
+      </div>
+      <div id="studioControls">
+        <div id="studioLooks" role="group" aria-label="Lighting styles"></div>
+        <p id="studioDescription" class="muted"></p>
+        <div class="row spread" id="studioSide">
+          <span>Key light</span>
+          <div class="segment" role="group" aria-label="Key light position">
+            <button data-side="left">Left</button><button data-side="right">Right</button>
+          </div>
+        </div>
+        <div id="studioLighting"></div>
+        <div class="row spread" id="studioPosition">
+          <strong>Subject area</strong>
+          <button id="studioCenter" class="plain">Reset position</button>
+        </div>
+        <div id="studioShape"></div>
+        <p id="studioHelp" class="muted">Drag the oval over your subject. Pull the dots to resize. Use the arrow keys to nudge, Shift for larger steps and H to hide the guide.</p>
+        <p id="studioNote" class="muted">This effect shapes the existing light inside and around the oval. It approximates studio lighting without detecting faces or depth.</p>
+      </div>
+    </div>
+    <div id="studioFoot" class="row">
+      <button id="studioRemove" class="plain">Turn off</button>
+      <button id="studioCancel">Cancel</button>
+      <button id="studioApply" class="primary">Apply</button>
+    </div>`;
+  const photoBox = $('studioPhoto'), image = $('studioImage'), guide = $('studioGuide');
+  const oval = $('studioOval'), stage = $('studioStage');
+  const clamp = (v,lo,hi) => Math.min(hi,Math.max(lo,v));
+  const round = v => Math.round(v*1000)/1000;
+  const sliders = [];
+  let draft, proof, url, drag;
+  let sequence = 0, timer, pending = false, rendering = false;
+
+  function sync() {
+    const amount = edit.studio.amount;
+    $('studioOpen').classList.toggle('active',amount>0);
+    $('studioState').textContent = amount ? Math.round(amount)+'%' : '';
+    $('studioOpen').title = amount ? looks[edit.studio.style][0]+' · '+amount+'% · Edit studio lighting' :
+      'Shape a key light, fill, rim and background';
+  }
+
+  function range(parent,key,name,min,max,step,unit,scale=1) {
+    const row = document.createElement('div');
+    row.className = 'studioSlider';
+    row.innerHTML = `<label for="studio-${key}">${name}</label><input type="range" id="studio-${key}">
+      <output class="mono" for="studio-${key}"></output>`;
+    $(parent).append(row);
+    const input = row.querySelector('input'), value = row.querySelector('output');
+    Object.assign(input,{min,max,step});
+    sliders.push(() => {
+      const v = draft[key]*scale;
+      input.value = v;
+      const position = n => clamp((n-min)/(max-min)*100,0,100)+'%';
+      input.style.setProperty('--start',position(Math.min(0,v)));
+      input.style.setProperty('--end',position(Math.max(0,v)));
+      value.textContent = (step<1 ? (v>0?'+':'')+v.toFixed(2) : Math.round(v))+unit;
+      input.setAttribute('aria-valuetext',value.textContent);
+    });
+    input.oninput = () => change({[key]:input.valueAsNumber/scale});
+    input.ondblclick = () => change({[key]:key==='amount' ? 100 : studioDefaults[key]});
+  }
+  range('studioLighting','amount','Intensity',0,150,1,'%');
+  range('studioLighting','fill','Fill',0,100,1,'%');
+  range('studioLighting','rim','Rim',0,100,1,'%');
+  range('studioLighting','background','Background',-2,2,.05,' EV');
+  range('studioShape','rx','Width',4,200,1,'%',200);
+  range('studioShape','ry','Height',4,200,1,'%',200);
+  range('studioShape','angle','Rotation',-180,180,1,'°');
+  for (const [style,[name,fill,rim,background]] of Object.entries(looks)) {
+    const button = document.createElement('button');
+    button.dataset.style = style;
+    button.innerHTML = `<span aria-hidden="true"></span>${name}`;
+    button.onclick = () => change({style,fill,rim,background,amount:draft.amount || 100});
+    $('studioLooks').append(button);
+  }
+  for (const button of panel.querySelectorAll('[data-side]')) {
+    button.onclick = () => change({side:button.dataset.side});
+  }
+  function layout() {
+    if (!panel.open || photoBox.hidden || !image.naturalWidth) return;
+    const scale = Math.min(stage.clientWidth/image.naturalWidth, stage.clientHeight/image.naturalHeight);
+    Object.assign(photoBox.style,{width:image.naturalWidth*scale+'px',height:image.naturalHeight*scale+'px'});
+    oval.hidden = !guide.checked || !!proof;
+    Object.assign(oval.style,{left:draft.x*100+'%',top:draft.y*100+'%',width:draft.rx*200+'%',
+      height:draft.ry*200+'%',transform:'translate(-50%,-50%) rotate('+draft.angle+'deg)'});
+  }
+  new ResizeObserver(layout).observe(stage);
+
+  // Keep one preview in flight. Skip obsolete results during fast drags, even
+  // if the dialog has closed and reopened on a different photo.
+  function status(text) {
+    $('studioProgress').textContent = text;
+    $('studioProgress').hidden = !text;
+  }
+  async function preview() {
+    if (!pending || rendering || !panel.open) return;
+    rendering = true;
+    pending = false;
+    const version = sequence;
+    let next;
+    try {
+      const settings = {...options(), trial:true, view:'fast', before:false, edge:0, preset:'',
+        studio:proof==='off' ? {...draft,amount:0} : draft};
+      if (proof==='diff') settings.difference = 'studio';
+      const response = await request('preview',settings);
+      if (version!==sequence) return;
+      next = URL.createObjectURL(await response.blob());
+      const decoded = new Image();
+      decoded.src = next;
+      await decoded.decode();
+      if (version!==sequence) return;
+      if (url) URL.revokeObjectURL(url);
+      url = image.src = next;
+      photoBox.hidden = false;
+      status('');
+      layout();
+      $('studioApply').disabled = false;
+    } catch (error) {
+      if (version===sequence) {
+        status(error.message);
+        $('studioApply').disabled = true;
+      }
+    } finally {
+      if (next && next!==url) URL.revokeObjectURL(next);
+      rendering = false;
+      if (pending) preview();
+    }
+  }
+  function change(values,delay=90) {
+    Object.assign(draft,values);
+    if (proof==='off' && Object.keys(values).length) proof = '';
+    for (const b of panel.querySelectorAll('[data-style],[data-side]')) {
+      b.setAttribute('aria-pressed',String(b.dataset.style===draft.style || b.dataset.side===draft.side));
+    }
+    $('studioLooks').classList.toggle('reverse',draft.side==='right');
+    $('studioDescription').textContent = looks[draft.style][4];
+    pressed('studioBypass',proof==='off');
+    pressed('studioDiff',proof==='diff');
+    $('studioProof').hidden = !proof;
+    $('studioProof').textContent = proof==='off' ? 'Without Studio' : '6× difference · Studio';
+    guide.disabled = !!proof;
+    $('studioRemove').disabled = !draft.amount;
+    sliders.forEach(update=>update());
+    layout();
+    sequence++;
+    clearTimeout(timer);
+    pending = false;
+    status('Updating…');
+    timer = setTimeout(()=>{pending=true; preview();},delay);
+  }
+  image.onload = layout;
+  guide.onchange = layout;
+  $('studioCenter').onclick = () => change({x:.5,y:.45,rx:.32,ry:.48,angle:0});
+  $('studioBypass').onclick = () => {proof = proof==='off' ? '' : 'off'; change({},0);};
+  $('studioDiff').onclick = () => {proof = proof==='diff' ? '' : 'diff'; change({},0);};
+  $('studioRemove').onclick = () => {proof = ''; change({amount:0},0);};
+  $('studioCancel').onclick = () => panel.close();
+  $('studioApply').onclick = () => {
+    edit.studio = {...draft};
+    panel.close();
+    sync();
+    setView(view,false);
+  };
+  $('studioOpen').onclick = () => {
+    if (busy || !photo) return;
+    draft = {...edit.studio, amount:edit.studio.amount || 100};
+    proof = '';
+    guide.checked = true;
+    photoBox.hidden = true;
+    $('studioApply').disabled = true;
+    panel.showModal();
+    $('studioControls').scrollTop = 0;
+    change({},0);
+  };
+  panel.onclose = () => {
+    sequence++;
+    clearTimeout(timer);
+    pending = false;
+    drag = null;
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    image.removeAttribute('src');
+  };
+  photoBox.onpointerdown = e => {
+    if (e.button!==0 || drag || proof) return;
+    e.preventDefault();
+    photoBox.focus({preventScroll:true});
+    guide.checked = true;
+    photoBox.setPointerCapture(e.pointerId);
+    const rect = photoBox.getBoundingClientRect();
+    const axis = e.target.dataset.axis;
+    const dx = e.clientX-rect.left-draft.x*rect.width, dy = e.clientY-rect.top-draft.y*rect.height;
+    const inside = oval.contains(e.target);
+    drag = {id:e.pointerId,rect,axis,dx:inside?dx:0,dy:inside?dy:0};
+    if (!inside) photoBox.onpointermove(e);
+    layout();
+  };
+  photoBox.onpointermove = e => {
+    if (e.pointerId!==drag?.id) return;
+    const {rect,axis,dx,dy} = drag, {width:w,height:h} = rect;
+    const px = e.clientX-rect.left, py = e.clientY-rect.top;
+    if (!axis) return change({x:clamp((px-dx)/w,0,1),y:clamp((py-dy)/h,0,1)});
+    const u = px-draft.x*w, v = py-draft.y*h;
+    const a = draft.angle*Math.PI/180;
+    if (axis==='left' || axis==='right') change({rx:clamp(Math.abs(u*Math.cos(a)+v*Math.sin(a))/w,.02,1)});
+    else change({ry:clamp(Math.abs(v*Math.cos(a)-u*Math.sin(a))/h,.02,1)});
+  };
+  photoBox.onlostpointercapture = () => {drag=null;};
+  panel.onkeydown = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && !e.key.startsWith('Arrow')) return;
+    if (e.key.toLowerCase()==='h') guide.click();
+    if (e.key==='\\') $('studioBypass').click();
+    if (e.key==='Enter' && !e.target.closest('button')) $('studioApply').click();
+    if (e.target!==photoBox || !e.key.startsWith('Arrow') || proof) return;
+    e.preventDefault();
+    const step = e.shiftKey ? 10 : 1;
+    const dx = (e.key==='ArrowRight')-(e.key==='ArrowLeft');
+    const dy = (e.key==='ArrowDown')-(e.key==='ArrowUp');
+    change({x:clamp(draft.x+dx*step/photoBox.clientWidth,0,1),y:clamp(draft.y+dy*step/photoBox.clientHeight,0,1)});
+  };
+  return {sync};
+})();

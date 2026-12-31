@@ -14,7 +14,17 @@ is needed for the desktop app. See README.md for export locations.
     Use Copy and Paste (Ctrl+C and Ctrl+V) between photos. Apply to…
     lets you choose settings and send them to Picks, Open photos or
     Folder. Quick paste preserves framing, lens corrections and masks.
-    Use Export set… to save the last group. Edits last for this session.
+    Use Export set… for the last group. Ctrl+S saves an editable session
+    referencing your opened originals. Use Open photo for a lasting session.
+    + Virtual copy creates another edit without duplicating the source file.
+
+    Light includes Studio, Dodge & Burn and Repair (J). Mark spots by
+    hand. Alt-click selects a sample. Only the explicit Dust setting in
+    Apply to… transfers sensor spots to compatible RAFs.
+
+    Recipe… previews editable settings from a chat or a built-in example.
+    Nothing is sent automatically. Under Export, choose Output for and
+    Preview output to judge the intended size and finishing adjustments.
 
     Darkroom contains Glow, Print and B&W. Switch the group checkbox
     off and on to compare. Click 6× diff to see where it changed the

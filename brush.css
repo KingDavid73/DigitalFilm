@@ -1,0 +1,87 @@
+#brushOpen { width: 100%; font-size: 12px; margin-top: 6px; padding: 5px 8px; }
+#brushOpen.active, #brushOpen.active #brushState { color: var(--amber); }
+#brushPanel {
+  width: 97vw; height: 95dvh; max-width: 97vw; max-height: 95dvh; padding: 0;
+  color: var(--text); background: var(--surface); border: 1px solid #494a45;
+  border-radius: 9px; box-shadow: 0 16px 60px #0009; font-size: 13px;
+}
+#brushPanel::backdrop { background: #000c; }
+#brushPanel[open] {
+  display: grid; grid-template-columns: minmax(0,1fr) 310px;
+  grid-template-rows: auto minmax(0,1fr); overflow: hidden;
+}
+#brushPanel .row { gap: 6px; }
+#brushPanel button { padding: 5px 9px; font-size: 12px; }
+#brushPanel button[aria-pressed=true] { color: var(--amber); border-color: var(--amber); }
+#brushPanel #brushHead {
+  grid-column: 1 / -1; gap: 15px; padding: 11px 16px; border-bottom: 1px solid var(--line);
+}
+#brushTitle { font-size: 17px; font-weight: 600; letter-spacing: -.25px; }
+#brushActions { margin-left: auto; }
+#brushPanel #brushApply { min-width: 74px; }
+#brushWorkspace { display: grid; grid-template-rows: minmax(0,1fr) auto; min-height: 0; }
+#brushStage {
+  position: relative; background: #101110; touch-action: none; user-select: none; overflow: hidden;
+}
+#brushStage:focus-visible { outline-offset: -2px; }
+#brushSurface { position: absolute; overflow: hidden; cursor: crosshair; }
+#brushSurface.pan { cursor: grab; }
+#brushSurface.pan:active { cursor: grabbing; }
+#brushPhoto, #brushPaint { position: absolute; width: 100%; height: 100%; pointer-events: none; }
+#brushCursor, #brushCursor i {
+  position: absolute; pointer-events: none; border: 1px solid #fff; border-radius: 50%;
+  box-shadow: 0 0 0 1px #000a;
+}
+#brushCursor { transform: translate(-50%,-50%); }
+#brushCursor.erase { border-color: #75d3ff; border-style: dashed; }
+#brushCursor i { opacity: .7; border-style: dashed; }
+#brushProgress {
+  position: absolute; top: 12px; right: 12px; max-width: 90%; background: #101110e6;
+  border-radius: 4px; padding: 6px 10px; font-size: 12px; pointer-events: none;
+}
+#brushProgress.error { color: #ff9c87; }
+#brushBar { padding: 10px 15px; justify-content: space-between; flex-wrap: wrap; }
+#brushScale { width: 41px; text-align: center; }
+#brushTools {
+  padding: 16px; overflow-y: auto; scrollbar-width: thin; min-height: 0; border-left: 1px solid var(--line);
+}
+#brushAdd { margin: 9px 0; }
+#brushAdd button { flex: 1; }
+#brushLayers { max-height: 130px; overflow-y: auto; scrollbar-width: thin; }
+#brushLayers .row { margin: 2px 1px; }
+#brushLayers button {
+  min-width: 0; flex: 1; padding: 5px 8px; text-align: left; justify-content: space-between;
+}
+#brushLayers button span:first-child { overflow: hidden; text-overflow: ellipsis; }
+#brushLayers button[aria-pressed=true] { background: #342e23; }
+#brushLayers input:not(:checked) + button { opacity: .65; }
+#brushNameLine { margin: 9px 0 13px; }
+#brushName {
+  min-width: 0; flex: 1; background: var(--bg); border: 1px solid var(--line);
+  padding: 5px; border-radius: 5px; font-size: 12px;
+}
+#brushPanel #brushNameLine button { padding-inline: 6px; }
+#brushDelete:enabled:hover { color: #ff9c87; }
+#brushRangeLine { margin: 9px 0 14px; }
+#brushRange { width: 52%; padding: 4px 6px; }
+#brushMode { margin-bottom: 12px; }
+#brushTools .slider {
+  display: grid; grid-template-columns: 65px minmax(0,1fr) auto; align-items: center; gap: 5px;
+}
+#brushTools .slider + .slider { margin-top: 7px; }
+#brushTools .slider .row.spread { display: contents; }
+#brushTools .slider .value { order: 1; gap: 3px; }
+#brushTools .slider input[type=number] { width: 54px; padding-inline: 3px; }
+#brushTools .slider input[type=range] { margin: 0; }
+#brushTools .slider label { font-size: 12px; }
+#brushHelp, #brushEmpty { font-size: 12px; line-height: 1.5; margin: 12px 0; }
+#brushBudget { padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; }
+@media (max-width:800px) {
+  #brushPanel[open] { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 52% minmax(0,1fr); }
+  #brushPanel #brushHead { padding: 8px; gap: 7px; flex-wrap: wrap; }
+  #brushPanel button { padding: 4px 6px; }
+  #brushTitle { font-size: 14px; }
+  #brushPanel #brushApply { min-width: auto; }
+  #brushBar { padding: 7px 8px; }
+  #brushTools { padding: 10px 14px; border-top: 1px solid var(--line); border-left: none; }
+}
