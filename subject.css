@@ -1,0 +1,32 @@
+#subjectOpen { margin-top: 8px; width: 100%; padding: 5px 8px; font-size: 12px; gap: 6px; }
+#subjectOpen.active, #subjectOpen.active #subjectState { color: var(--amber); }
+#subjectState { margin-left: auto; }
+#subjectPanel label { cursor: pointer; gap: 7px; }
+#subjectSliders { margin: 7px 0; }
+#subjectSliders .slider { display: grid; grid-template-columns: 82px minmax(0,1fr) auto; align-items: center; gap: 5px; }
+#subjectSliders .row.spread { display: contents; }
+#subjectSliders .value { order: 1; gap: 3px; }
+#subjectSliders input[type=number] { width: 53px; padding-inline: 4px; }
+#subjectSliders input[type=range] { margin: 0; }
+#subjectDone { color: var(--amber); padding: 3px 8px; }
+#subjectHelp { font-size: 12px; margin-top: 4px; }
+#subjectOverlay { position: absolute; overflow: hidden; touch-action: none; cursor: crosshair; }
+#subjectOval, #subjectFeather {
+  position: absolute; border-radius: 50%; border: 1px solid #fffc;
+  box-shadow: 0 0 0 1px #0007; cursor: move;
+}
+#subjectOval { transform: translate(-50%,-50%); }
+#subjectFeather { border: 1px dashed #fffc; pointer-events: none; box-shadow: none; }
+#subjectOval [data-handle] {
+  position: absolute; width: 22px; height: 22px; display: grid; place-items: center;
+  transform: translate(-50%,-50%); left: 50%; top: 50%;
+}
+#subjectOval [data-handle]::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%;
+  background: white; border: 1px solid #101010; box-shadow: 0 0 3px #0007;
+}
+#subjectOval [data-handle=center]::before { width: 12px; height: 12px; background: var(--amber); }
+#subjectOval [data-handle=top] { top: 0; cursor: ns-resize; }
+#subjectOval [data-handle=bottom] { top: 100%; cursor: ns-resize; }
+#subjectOval [data-handle=left] { left: 0; cursor: ew-resize; }
+#subjectOval [data-handle=right] { left: 100%; cursor: ew-resize; }

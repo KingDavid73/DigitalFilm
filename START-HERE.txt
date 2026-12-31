@@ -4,6 +4,20 @@ These instructions cover the optional source launchers. If you used
 Windows Setup, open Digital Film from Start instead. No Python install
 is needed for the desktop app. See README.md for export locations.
 
+    Open folder lets you browse directly. No import or catalog is needed.
+    F fills the screen. Arrow keys switch frames. Space checks original
+    pixels. P toggles a temporary pick. Enter edits and B returns to the
+    browser. New visible-light RAFs from the browser start in Clean RAW.
+    Camera in the editor estimates the look of the embedded preview.
+    Film and 590 nm IR open the film controls.
+
+    R opens Straighten. Hold Shift for fine rotation or Space to pan.
+    G toggles the grid. Draw horizon levels a tilted edge.
+    In Light, Vignette lifts or darkens corners. Subject light adds a
+    soft oval with separate exposure for the subject and background.
+    Export > Size includes sharing presets. These select sRGB JPEG and
+    add margins if needed to keep the whole frame. See README.md.
+
 1   Keep the source checkout and optional sample folder side by side.
 
     Digital Film\
@@ -54,7 +68,7 @@ is needed for the desktop app. See README.md for export locations.
     Arrow keys or the filename menu switch photos.
 
     590 nm IR opens by default for the X-E1. This is a camera preference.
-    Select Standard for unconverted X-E1 files. GFX RAFs stay in Standard.
+    Select Film or Clean RAW for an unconverted X-E1.
     For IR use the original RAF. Switching modes re-decodes the file and
     each mode remembers its own stock and white balance for each photo.
 
@@ -81,7 +95,7 @@ is needed for the desktop app. See README.md for export locations.
       exposure and Color to grade the finished look from a 6500 K reference.
       Green light largely lost at 590 nm has to be estimated for Aerochrome.
 
-4   In Standard, pick a film from the menu at the top right or click its
+4   In Film mode, pick a film from the menu at the top right or click its
     four-square button to compare all 19 stocks with the clean shot. Click
     a card to select it. The 800 px Fast preview is the default. Fit
     renders up to 1600 px. Both use the same initial full RAW decode.

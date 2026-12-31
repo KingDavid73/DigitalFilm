@@ -253,7 +253,7 @@ class Frame:
         return self.cache
 
     def photo(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
-              preview_limit=1600):
+              preview_limit=1600, camera_look=None, lighting=None):
         """Render with overlap so filters see real neighbors at band and crop edges."""
         size = size_for(self.pixels.shape, edge)
         export_edge = max(size)
@@ -316,11 +316,13 @@ class Frame:
             if wb is not None and not self.ir:
                 band = band @ wb.T
             scan = render(band, settings, self.meter, pitch, (left, top), self.seed, before, size,
-                          xe1_ir=self.ir is not None and self.ir.xe1,
+                          xe1_ir=self.ir is not None and self.ir.xe1, lighting=lighting,
                           preview_proxy=bool(limit))
             visible = scan[y-top:end-top, x0-left:x0-left+w]
             if self.ir and wb is not None:
                 visible = visible @ wb.T
+            if camera_look is not None and not before:
+                visible = camera_look.apply(visible)
             if settings.vibrance and settings.saturation > -100:
                 visible = vibrance(visible, settings.vibrance)
             visible = saturate(visible, settings.saturation)
@@ -347,7 +349,7 @@ def jpeg(pixels, file, quality):
 
 def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1., variation=1,
                ir_filter=None, scan=None, layered=False, film_scale='645', interlayer=False,
-               color=None):
+               color=None, camera=False, preset=''):
     """Publish complete files only. Reserve a new name even across app instances."""
     directory.mkdir(parents=True, exist_ok=True)
     ext = '.tif' if fmt == 'tiff' else '.jpg'
@@ -363,6 +365,8 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
         description += f' / variation {variation}'
     if strength == 0:
         slug = description = 'IR590-Clean' if stock.infrared else 'Clean'
+        if camera:
+            slug, description = 'Camera', 'Camera look estimated from RAF preview'
     elif strength != 1:
         slug += f'-{strength * 100:.0f}pct'
         description += f' / {strength:.0%}'
@@ -394,6 +398,8 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
         description += (f' / scan grain {scan.scan_amount}% size {scan.scan_size}%'
                         f' roughness {scan.scan_roughness}% color {scan.scan_color}%'
                         f' pattern {scan.scan_seed}')
+    if preset:
+        slug += '-' + preset
     temp = tempfile.NamedTemporaryFile(dir=directory, suffix=ext, delete=False)
     try:
         temp.close()

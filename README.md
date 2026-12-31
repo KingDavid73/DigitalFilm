@@ -1,18 +1,66 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.3.0/Digital-Film-Setup-0.3.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.3.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.4.0/Digital-Film-Setup-0.4.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.4.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.3.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.4.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
 
-## What's new in 0.3.0
+## What's new in 0.4.0
+
+### Browse before editing
+
+Click **Open folder** or drop a folder on the Windows shortcut. Digital Film lists the photos directly inside that folder in filename order. **RAW only** starts on if the folder contains RAFs. Uncheck it to include JPEG, TIFF and PNG. The filmstrip reads visible thumbnails, and the viewer keeps a few adjacent previews in memory. No import, catalog, sidecars or thumbnail database are needed.
+
+| Action | Shortcut |
+| --- | --- |
+| Move between photos | Left / Right, Home / End |
+| Show only the photo, then return | F |
+| Inspect original pixels, then fit | Space or click the image. Drag to pan at 100%. |
+| Mark or unmark a photo | P. Click **Picks** to review the shortlist. |
+| Edit the current photo | Enter |
+| Return to the browser from editing | B |
+
+**Camera** in the browser shows the JPEG stored in the RAF when available. **RAW** decodes the original with basic corrections. **100%** always reads original pixels, even from Camera view. The first RAW decode can take a few seconds. Picks last until you change folders, reload or close the window. Edits stay with each opened photo for the session. Your files stay in place. Use Export to save a result.
+
+### Choose a starting look
+
+New visible-light RAFs opened from the browser start on **Clean RAW**. **Open photo** still starts in **Film**. The X-E1 still defaults to **590 nm IR**. Switch at the top of the sidebar without losing your light or color adjustments.
+
+- **Clean RAW** uses the camera white balance and the editor's baseline processing. Auto exposure, sharpening and noise reduction can each be switched off.
+- **Camera** estimates color and tone from the embedded JPEG and applies that look to the full-resolution RAW. It can pick up the character of the in-camera simulation and custom recipe. It cannot reproduce every local correction, and it needs a usable camera preview.
+- **Film** offers 19 standard profiles. **590 nm IR** adds seven looks for a converted camera. All 26 stocks offer film scale, three-speed grain and scan grain. All 21 color stocks support crossover and interlayer effects. The development menu and optional daylight spectral response are Portra 400 experiments.
+
+### Level a photo and adjust the light
+
+Choose **Straighten** or press **R**. Drag left or right to rotate. Hold Shift to slow down or use the − and + buttons for 0.01° steps. Zoom up to 8× with the wheel or buttons, then hold Space and drag to pan. **G** toggles the grid. The amber horizontal guide stays visible. **Draw horizon** lets you trace a tilted edge. **Apply** trims exposed corners while keeping the original proportions. **Cancel** or Escape discards the change.
+
+Under **Light**, raise **Vignette** to lift dark lens corners or lower it to darken the edges. **Subject light** opens a single feathered oval. Drag the center to move it and the four handles to resize it. Adjust Subject and Background separately in stops. **H** hides the guide, the checkbox beside Subject light toggles the effect, and **Done** returns to Light with the adjustment in place.
+
+### Export for a destination
+
+Choose **Export → Size**. Sharing presets select sRGB JPEG and show the final pixel dimensions. Fast and Fit show any charcoal margins used to preserve the whole image. A 100% crop shows the actual image pixels. Switching from a sharing preset to TIFF restores Full size. The usual custom long edge is still available.
+
+| Preset | Output |
+| --- | --- |
+| Instagram feed | Up to 1080 px wide. A GFX 4:3 frame gives 1080 × 810 or 1080 × 1440. |
+| Instagram portrait / square | 1080 × 1350 / 1080 × 1080 |
+| Stories | 1080 × 1920 |
+| Facebook | 2048 px long edge |
+| Flickr Free / Pro | 2048 / 6144 px long edge |
+| 500px | 2048 px short edge, up to 12000 px on the long edge |
+| Pinterest | 1000 × 1500 |
+| 4K TV | Fits within 3840 × 2160 |
+
+These are convenient sharing sizes. The presets preserve aspect ratio and never enlarge the image content. [Processing notes](PROCESS.md#browsing-and-editing-in-040) cover the approximations and sizing references.
+
+## Color and development in 0.3.0
 
 The new controls start at the 0.2.0 look. Each photo keeps its own settings for the session.
 
@@ -44,7 +92,7 @@ To reproduce 0.1.0, choose Original, 645 and leave Interlayer effect off. The ne
 ## Develop a photo
 
 1. Select **Open photo** or drop photos on the Digital Film shortcut. Arrow keys switch frames. Settings follow each photo while its session is open.
-2. The GFX 50R starts in **Standard** with 19 stocks. X-E1 RAFs start in **590 nm IR** with seven looks. For an unconverted X-E1 choose Standard. The camera model alone cannot identify a filter conversion.
+2. Choose **Film** for the 19 visible-light stocks. X-E1 RAFs start in **590 nm IR** with seven looks. For an unconverted X-E1 choose Clean RAW or Film. The camera model alone cannot identify a filter conversion.
 3. Start with the **Fast** preview, adjust light and color, and use the grid to compare stocks. **Before** toggles the edited base conversion. Film strength spans 0–300%.
 4. For the orange-filter Aerochrome reference, use **590 nm IR → Aerochrome 1443 → River**. Leave **Stock grain** at 100%. Open **Grain → Aerochrome** to add the optional scan texture. Choose **Full size** and **100%** for a native crop.
 5. Choose a long edge and output format, then export. A JPEG or TIFF contains the combined grain layers. The original file stays untouched.

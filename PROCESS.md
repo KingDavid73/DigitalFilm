@@ -1,5 +1,25 @@
 # Digital Film · RAW editor
 
+## Browsing and editing in 0.4.0
+
+### Browser and camera color
+
+The system folder chooser supplies the directory. Only supported files directly in it are listed. The browser requests opaque photo IDs and has no endpoint that accepts a directory path from a webpage. Browsing is read-only. A RAF thumbnail request first looks for an EXIF thumbnail. The large preview comes from the JPEG range in the RAF header, with EXIF orientation and color management. A missing preview falls back to a reduced RAW decode where possible. RAW inspection uses the editor's standard clean conversion. A 100% crop uses sensor resolution even when the editor has a smaller export size selected.
+
+The Camera option in the editor estimates a global response for this photo. The reference is the oriented camera rendering converted to sRGB. The fit uses a default 800 px clean conversion, center-cropped for alignment if aspect ratios differ. Smoothed per-channel percentile curves match tone without copying edges from the camera JPEG. A regularized color matrix fits residual color differences with lower weight for outliers. The fit is cached while this source frame is loaded. Exposure, white balance and local lighting work on the original image before the fitted response. Vibrance and saturation follow it.
+
+Camera color is approximate. Many combinations of simulation, lighting, white balance and camera settings can produce similar previews. A fitted transform cannot recover the underlying Fuji recipe or reproduce local sharpening, distortion correction and clipped detail. It is applied to the original RAW data at the requested export size. The camera JPEG supplies no output texture. Clean RAW and Camera both bypass stock and scan grain.
+
+### Straightening and local exposure
+
+The alignment tool uses an unedited overview up to 3200 px so freehand rotation, grid and pan remain interactive. Zoom magnifies this overview. Use the 100% inspector to check native detail. For a rotation of a degrees, the center crop divides both original dimensions by cos(a) + max(width/height, height/width) × abs(sin(a)), rounding inward. Applying a new angle always starts from the original linear camera samples. Tiled bicubic interpolation uses floating point and returns 16-bit RGB. This happens before the film response and simulated grain. Only one rotated frame is cached. Zero degrees bypasses interpolation.
+
+Vignette is a manual approximation to smooth radial lens falloff. It leaves the optical center alone and sets the corner gain in stops, from −2 to +3. It can reveal noise in dark corners and cannot recover pixels hidden by a lens barrel. Subject light uses an ellipse with independent horizontal and vertical radii in the straightened photo. The feather extends inward from the outline and blends in stops. A dashed inner oval shows where full subject exposure begins. A zero feather still smooths the edge over about one pixel. The two gains multiply in linear light before film development, with an equivalent adjustment to the IR ratio noise floor. All coordinates exclude sharing margins.
+
+### Sharing sizes
+
+The renderer computes grain and film effects at the intended photo size. Any margins are added last, after sRGB encoding. The Instagram feed preset follows the [Instagram photo resolution guide](https://help.instagram.com/1631821640426723). The Flickr presets follow the [display sizes for each plan](https://www.flickrhelp.com/hc/en-us/articles/4404079715220-Download-permissions). The [500px guidance](https://support.500px.com/hc/en-us/articles/115003062873-Color-Management-Basics) specifies the short side. The vertical Pin follows [Pinterest's 2:3 recommendation](https://help.pinterest.com/en/business/article/promoted-pins-overview). Stories and Facebook use practical sharing targets. Sites may resize or recompress uploads, and no preset guarantees a file size in bytes.
+
 ## Color and development in 0.3.0
 
 ### Color crossover
@@ -89,7 +109,7 @@ The grain controls were exercised on an X-E1 RAF in Chromium, including Before, 
 
 ## 590 nm infrared
 
-For the converted Fujifilm X-E1, open the original RAF. **590 nm IR** starts with Aerochrome 1443. The editor recognizes this particular camera model by its RAF header. It assumes that your X-E1 has the Super Color conversion. A RAF header cannot identify an aftermarket filter. Choose **Standard** for an unconverted X-E1, or select **590 nm IR** manually for another converted Fujifilm body.
+For the converted Fujifilm X-E1, open the original RAF. **590 nm IR** starts with Aerochrome 1443. The editor recognizes this particular camera model by its RAF header. It assumes that your X-E1 has the Super Color conversion. A RAF header cannot identify an aftermarket filter. Choose **Film** for an unconverted X-E1, or select **590 nm IR** manually for another converted Fujifilm body.
 
 The two command files in this section apply only to the source checkout. **Compare 590nm Sample.cmd** finds the first X-E1 RAF by filename in the sample folder. Dropping a RAF on the launcher overrides the automatic choice. It renders a comparison sheet and a 2,000 px Aerochrome JPEG in **Developed** beside the RAF. It uses the default settings, independent of any open editor window. **Start Digital Film.cmd** opens the interactive editor. The first run of either launcher installs the same local dependencies.
 
@@ -244,7 +264,7 @@ The **Experimental** filter brings the eight additions together with LomoChrome 
 
 ### Infrared interpretations from a normal camera
 
-In Standard, Aerochrome and High Speed IR work with visible-light RGB. A regular GFX exposure does not contain an independent near-infrared record. The effect estimates a visual stand-in from the relative red, green and blue intensities. Continuous color weights brighten greens and yellow-greens and subdue blue sky. This can affect green paint or fabric like leaves, miss dry vegetation or react to a strong white balance adjustment. These simulations cannot measure plant health or reliably interpret a converted camera's sensor data.
+In Film mode, Aerochrome and High Speed IR work with visible-light RGB. A regular GFX exposure does not contain an independent near-infrared record. The effect estimates a visual stand-in from the relative red, green and blue intensities. Continuous color weights brighten greens and yellow-greens and subdue blue sky. This can affect green paint or fabric like leaves, miss dry vegetation or react to a strong white balance adjustment. These simulations cannot measure plant health or reliably interpret a converted camera's sensor data.
 
 For Aerochrome, a yellow-filter interpretation routes the proxy infrared, visible red and visible green to the red, green and blue records. The log exposures are gently compressed around 18% gray before applying approximate AR-5 reversal curves read from Kodak AS-77. The three gray points were selected independently at roughly 1.1 density. Some scanner mixing limits fluorescent colors. High Speed IR uses a single silver record and a small visible-red contribution. Its two-scale reflection starts at a lower brightness than the color stocks so bright leaves can bloom.
 
@@ -254,7 +274,7 @@ Revolog Kolor adds three overlapping fields of light to the negative before its 
 
 ## Comparing the same capture
 
-The film selector reads profiles from stocks.py. In Standard the grid beside it shows the clean conversion and all 19 renders from the same decoded photo, with the same Light, Color and detail adjustments. The comparison reuses 320 px previews while settings remain unchanged. The Before tile and the selected film render first. At 0% the stock cards share one rendering. Only Before always omits the scan layer. Selecting a card applies the stock. The 800 px Fast and 1600 px Fit views cache linear source images. Both use the full RAW decode and the same metering as export, so the first load takes longer than switching films. The histogram reports the displayed preview.
+The film selector reads profiles from stocks.py. In Film mode the grid beside it shows the clean conversion and all 19 renders from the same decoded photo, with the same Light, Color and detail adjustments. The comparison reuses 320 px previews while settings remain unchanged. The Before tile and the selected film render first. At 0% the stock cards share one rendering. Only Before always omits the scan layer. Selecting a card applies the stock. The 800 px Fast and 1600 px Fit views cache linear source images. Both use the full RAW decode and the same metering as export, so the first load takes longer than switching films. The histogram reports the displayed preview.
 
 Use 100% for a native crop at the selected export size. To isolate texture, toggle Stock grain or Scan grain independently. Before also bypasses density response, spectral mixing, the sharpness model and the simulated scan. Grain settings affect exports. Preview size and Before do not. The small previews estimate the integrated texture at their own resolution.
 

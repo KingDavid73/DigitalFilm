@@ -1,0 +1,176 @@
+"""Exercise folder selection, browsing and the editor handoff on loopback."""
+from contextlib import contextmanager
+from http.client import HTTPConnection
+import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+from unittest.mock import Mock, patch
+
+import numpy as np
+from PIL import Image
+
+from app import Library, server_context
+from imaging import Frame, jpeg
+from local_light import LocalLight
+from portra import Adjustments
+from straighten import crop_size, rotate
+
+
+class BrowserTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.album = self.root / 'Fuji shoot'
+        self.album.mkdir()
+        self.path = self.album / 'Frame 2.PNG'
+        pixels = np.random.default_rng(123).integers(256, size=(432, 640, 3), dtype='uint8')
+        Image.fromarray(pixels).save(self.path)
+
+    def test_directory_launch_is_lazy_and_naturally_ordered(self):
+        raw = b'FUJIFILMCCD-RAW'.ljust(28, b' ') + b'X-E1'.ljust(20, b'\0')
+        (self.album / 'frame 10.RAF').write_bytes(raw)
+        (self.album / 'Frame 1.jpg').touch()
+        (self.album / '.hidden.JPG').touch()
+        (self.album / 'Frame 2.xmp').touch()
+        (self.album / 'Subfolder').mkdir()
+        (self.album / 'Subfolder' / 'Nested.tif').touch()
+        with patch.object(Path, 'open', side_effect=AssertionError('Unexpected file read')):
+            photos = Library([self.album], self.root / 'scratch')
+            state = photos.state(initial=True)
+        self.assertTrue(state['startBrowsing'])
+        self.assertEqual(state['files'], [])
+        self.assertIsNone(state['current'])
+        self.assertIsNone(photos.frame)
+        files = state['browser']['files']
+        self.assertEqual([p['name'] for p in files], ['Frame 1.jpg', self.path.name, 'frame 10.RAF'])
+        self.assertEqual([p['raw'] for p in files], [False, False, True])
+        key = files[2]['id']
+        photos.edit_browsed(key)
+        self.assertTrue(photos.state()['files'][0]['irDefault'])
+        self.assertEqual(photos.open_folder(self.album)['files'][2]['id'], key)
+        self.assertEqual(list(photos.items), [key])
+
+    @contextmanager
+    def session(self, *folders):
+        picker = Mock(side_effect=folders)
+        with patch('app.sample_folders', return_value=()), server_context([], folder_chooser=picker) as server:
+            thread = Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
+            thread.start()
+            self.server = server
+            try:
+                yield server.photos
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def post(self, route, data=None, status=200, origin=None):
+        server = self.server
+        conn = HTTPConnection('127.0.0.1', server.server_port, timeout=10)
+        try:
+            conn.request('POST', server.prefix + route, json.dumps(data or {}),
+                         {'Content-Type': 'application/json', 'Origin': origin or server.origin})
+            response = conn.getresponse()
+            body = response.read()
+            self.assertEqual(response.status, status, route)
+            self.assertEqual(response.getheader('Cache-Control'), 'no-store')
+            if response.getheader('Content-Type') == 'image/jpeg':
+                return body, response.headers
+            return json.loads(body)
+        finally:
+            conn.close()
+
+    def test_cancel_empty_selection_and_stale_ids(self):
+        second = self.root / 'Another folder'
+        second.mkdir()
+        with self.session(self.album, None, second, second) as photos, patch('app.print', create=True):
+            listing = self.post('browse-folder', {'path': str(second)})
+            self.assertEqual(listing['name'], self.album.name)
+            key = listing['files'][0]['id']
+            self.assertIsNone(self.post('browse-folder'))
+            self.assertEqual(photos.browser(), listing)
+            self.assertIn('error', self.post('browse-folder', status=400))
+            self.assertEqual(photos.browser(), listing)
+            (second / 'other.jpg').touch()
+            self.post('browse-folder')
+            for route in ('browse-image', 'browse-inspect', 'browse-edit'):
+                for invalid in (key, str(self.path), '../' + self.path.name, []):
+                    self.assertIn('error', self.post(route, {'id': invalid}, status=400))
+            self.post('browse-folder', status=403, origin='https://example.invalid')
+            self.assertEqual(photos.items, {})
+            self.assertIsNone(photos.frame)
+
+    def test_preview_inspect_edit_and_export(self):
+        before = self.path.read_bytes()
+        with self.session(self.album) as photos:
+            key = self.post('browse-folder')['files'][0]['id']
+            for thumb, size in ((True, (208, 140)), (False, (640, 432))):
+                data, headers = self.post('browse-image', dict(id=key, thumb=thumb))
+                self.assertEqual(headers['X-Source'], 'Original')
+                self.assertEqual(Image.open(io.BytesIO(data)).size, size)
+            self.assertIsNone(photos.frame)
+            native = dict(id=key, native=True, width=180, height=112, x=.985, y=.25)
+            data, headers = self.post('browse-inspect', native)
+            self.assertEqual(headers['X-Size'], '640 x 432')
+            full = Frame.open(self.path).photo(Adjustments(strength=0, grain=0), before=True)
+            reference = io.BytesIO()
+            jpeg(full[52:164, 460:], reference, 98)
+            self.assertEqual(data, reference.getvalue())
+            fitted, _ = self.post('browse-inspect', dict(id=key, width=480, height=216))
+            self.assertEqual(Image.open(io.BytesIO(fitted)).size, (320, 216))
+            self.assertEqual(photos.items, {})
+            self.assertEqual(list(self.album.iterdir()), [self.path])
+            self.assertEqual(list(photos.scratch.iterdir()), [])
+            state = self.post('browse-edit', dict(id=key))
+            self.assertEqual(state['current'], key)
+            self.assertEqual([p['id'] for p in state['files']], [key])
+            self.post('preview', dict(id=key, exposure=1, edge=320))
+            self.assertEqual(self.post('browse-inspect', native)[0], data)
+            saved = self.post('export', dict(id=key, format='jpeg'))
+            path = Path(saved['path'])
+            self.assertEqual(path.parent, self.album / 'Developed')
+            with Image.open(path) as result:
+                self.assertEqual((result.format, result.size), ('JPEG', (640, 432)))
+                result.load()
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_geometry_lighting_and_sharing_pipeline(self):
+        photos = Library([self.path], self.root / 'scratch')
+        options = dict(id=photos.current, base='clean', format='jpeg', preset='square',
+                       angle=.7, vignette=1, subject_enabled=True, subject_x=.35,
+                       subject_ev=.3, background_ev=-.4, feather=70)
+        body, headers = photos.process(options, False)
+        width, height = crop_size(640, 432, .7)
+        self.assertEqual(headers['X-Output'], '1080 x 1080')
+        self.assertEqual(headers['X-Content'], f'{width} x {height}')
+        self.assertEqual(Image.open(io.BytesIO(body)).size, (1080, 1080))
+        saved = photos.process(options, True)
+        self.assertIn('Clean-square', saved['path'])
+        with Image.open(saved['path']) as jpg:
+            self.assertEqual(jpg.size, (1080, 1080))
+            self.assertTrue(jpg.info.get('icc_profile'))
+            self.assertEqual(jpg.getpixel((0, 0)), (32, 32, 32))
+
+        # Always start from the sensor, including after a previous rotation.
+        import tifffile
+        original = Frame.open(self.path)
+        options.update(angle=-1.51, preset='', format='tiff')
+        dest = photos.process(options, True)
+        original.pixels = rotate(original.pixels, options['angle'])
+        expected = original.photo(Adjustments(strength=0, grain=0), tiff=True,
+                                  lighting=LocalLight.from_data(options))
+        np.testing.assert_array_equal(tifffile.imread(dest['path']), expected)
+        _, reset = photos.process(dict(id=photos.current, base='clean'), False)
+        self.assertEqual(reset['X-Output'], '640 x 432')
+        for invalid in [dict(angle=15.1), dict(angle=float('nan')), dict(base='invalid'),
+                        dict(base='camera'), dict(preset='../bad'), dict(format='tiff'),
+                        dict(radius_x=0), dict(feather=120), dict(vignette=-3)]:
+            with self.assertRaises(ValueError):
+                photos.process({**options, 'format':'jpeg', 'preset':'story', **invalid}, False)
+
+
+if __name__ == '__main__':
+    unittest.main()

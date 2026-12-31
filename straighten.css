@@ -1,0 +1,60 @@
+#levelDialog {
+  width: 100%; height: 100dvh; max-height: none; max-width: none; margin: 0; padding: 0;
+  border: none; background: #0c0d0c; color: var(--text); font-size: 13px;
+  grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden;
+}
+#levelDialog[open] { display: grid; }
+#levelDialog::backdrop { background: #0c0d0c; }
+body:has(#levelDialog[open]) { overflow: hidden; }
+#levelTop, #levelBottom {
+  padding: 12px 18px; flex-wrap: wrap; justify-content: space-between;
+  gap: 10px; background: var(--surface); border-block: 1px solid var(--line);
+}
+#levelTop h2 { font-size: 16px; letter-spacing: -.4px; }
+#levelDialog button { padding: 6px 11px; }
+#levelGrid, #levelTop .row { gap: 7px; }
+#levelTop label { cursor: pointer; }
+#levelArea {
+  position: relative; display: grid; place-items: center; overflow: hidden; outline: none;
+  touch-action: none; cursor: ew-resize; user-select: none;
+}
+#levelArea[data-tool=pan] { cursor: grab; }
+#levelArea[data-tool=pan]:active { cursor: grabbing; }
+#levelArea[data-tool=line] { cursor: crosshair; }
+#levelArea * { pointer-events: none; }
+#levelCrop { position: absolute; overflow: hidden; box-shadow: 0 0 0 1px #ffffff40; }
+#levelPhoto { position: absolute; left: 50%; top: 50%; transform-origin: center; }
+#levelGuides { position: absolute; inset: 0; overflow: hidden; }
+#levelGuides.grid {
+  background-image: linear-gradient(to right,#ffffff57 1px,#0004 1px 2px,transparent 2px),
+                    linear-gradient(to bottom,#ffffff57 1px,#0004 1px 2px,transparent 2px);
+  background-size: 12.5% 16.6666667%;
+}
+#levelGuides::before, #levelGuides::after, #levelLine {
+  content: ''; position: absolute; background: var(--amber); box-shadow: 0 0 0 1px #0006;
+}
+#levelGuides::before { height: 1px; width: 100%; top: 50%; left: 0; }
+#levelGuides::after { height: 17px; width: 1px; top: calc(50% - 8px); left: 50%; }
+#levelLine { height: 2px; transform-origin: 0 0; background: white; }
+#levelState { position: relative; background: #121312ec; padding: 9px 15px; border-radius: 5px; }
+#levelInput { padding: 5px 6px; width: 82px; text-align: right; font: 14px var(--mono); }
+#levelSlider { width: clamp(110px,22vw,420px); margin: 0; }
+#levelDialog .segment button[aria-pressed=true] { color: var(--amber); }
+#levelActions { margin-left: auto; }
+#levelHint {
+  flex: 1; display: grid; place-items: center; min-height: 2.8em;
+  text-align: center; max-width: 500px; font-size: 12px;
+}
+@media (max-width: 970px) {
+  #levelHint { order: 1; flex-basis: 100%; max-width: none; }
+  #levelTop,#levelBottom { padding: 8px; justify-content: center; }
+  #levelTop h2 { margin-right: auto; }
+}
+@media(max-width: 600px) {
+  #levelDialog button { padding: 5px 8px; }
+  #levelTop h2 { display: none; }
+  #levelActions { margin: auto; }
+  #levelControls { gap: 5px; }
+  #views { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  #views button { padding-inline: 6px; }
+}

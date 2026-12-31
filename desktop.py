@@ -38,6 +38,17 @@ def selected_paths(text):
     return [Path(paths[0]) / name for name in paths[1:]]
 
 
+def _dialog_owner():
+    """Parent native dialogs to the active editor, if it still has focus."""
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.GetForegroundWindow.restype = w.HWND
+    owner = user.GetForegroundWindow()
+    title = ctypes.create_unicode_buffer(512)
+    user.GetWindowTextW(w.HWND(owner), title, len(title))
+    return owner if 'Digital Film' in title.value else None
+
+
 def choose_windows():
     """Unicode, multi-select Windows dialog. The embedded Python has no Tk."""
     from ctypes import wintypes as w
@@ -55,16 +66,10 @@ def choose_windows():
             ('pvReserved', w.LPVOID), ('dwReserved', w.DWORD), ('FlagsEx', w.DWORD)
         ]
 
-    user = ctypes.windll.user32
-    user.GetForegroundWindow.restype = w.HWND
-    owner = user.GetForegroundWindow()
-    title = ctypes.create_unicode_buffer(512)
-    user.GetWindowTextW(w.HWND(owner), title, len(title))
     names = ctypes.create_unicode_buffer(65536)
     dialog = OpenFileName()
     dialog.lStructSize = ctypes.sizeof(dialog)
-    if 'Digital Film' in title.value:
-        dialog.hwndOwner = owner
+    dialog.hwndOwner = _dialog_owner()
     dialog.lpstrTitle = 'Open photos in Digital Film'
     dialog.lpstrFilter = 'Photographs\0*.raf;*.jpg;*.jpeg;*.tif;*.tiff;*.png\0All files\0*.*\0\0'
     dialog.nFilterIndex = 1
@@ -83,6 +88,56 @@ def choose_windows():
     if code:
         raise OSError(f'Windows could not open the file picker (0x{code:X}). Drop a photo instead.')
     return []
+
+
+def _shell_call(interface, slot, *args):
+    """Invoke a ShObjIdl_core.h vtable entry with explicitly typed arguments."""
+    ptr = ctypes.c_void_p
+    table = ctypes.cast(interface, ctypes.POINTER(ctypes.POINTER(ptr)))[0]
+    prototype = ctypes.WINFUNCTYPE(ctypes.c_int32, ptr, *map(type, args))
+    return prototype(table[slot])(interface, *args)
+
+
+def choose_folder_windows():
+    """Use the Explorer folder picker on this request's own COM thread."""
+    from uuid import UUID
+
+    def check(hr):
+        if hr < 0:
+            raise OSError(f'Windows folder picker failed (0x{hr & 0xffffffff:08X}).')
+
+    clsid = UUID('DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7').bytes_le  # FileOpenDialog
+    iid = UUID('D57C7288-D4AD-4768-BE02-9D969532D960').bytes_le  # IFileOpenDialog
+    dialog = ctypes.c_void_p()
+    item = ctypes.c_void_p()
+    path = ctypes.c_wchar_p()
+    ole = ctypes.windll.ole32
+    check(ole.CoInitializeEx(None, 2 | 4))  # apartment threaded, disable OLE 1 DDE
+    try:
+        check(ole.CoCreateInstance(clsid, None, 1, iid, ctypes.byref(dialog)))
+        flags = ctypes.c_uint32()
+        check(_shell_call(dialog, 10, ctypes.pointer(flags)))  # GetOptions
+        # Preserve the current directory, choose one existing filesystem
+        # folder, leave shortcuts unresolved and skip Recent Items.
+        flags.value |= 0x8 | 0x20 | 0x40 | 0x800 | 0x100000 | 0x2000000
+        check(_shell_call(dialog, 9, flags))  # SetOptions
+        check(_shell_call(dialog, 17, ctypes.c_wchar_p('Browse photos in Digital Film')))  # SetTitle
+        result = _shell_call(dialog, 3, ctypes.c_void_p(_dialog_owner()))  # Show
+        if result & 0xffffffff == 0x800704C7:  # HRESULT_FROM_WIN32(ERROR_CANCELLED)
+            return None
+        check(result)
+        check(_shell_call(dialog, 20, ctypes.pointer(item)))  # GetResult
+        # IShellItem.GetDisplayName(SIGDN_FILESYSPATH)
+        check(_shell_call(item, 5, ctypes.c_uint32(0x80058000), ctypes.pointer(path)))
+        return Path(path.value)
+    finally:
+        if path:
+            ole.CoTaskMemFree(path)
+        if item:
+            _shell_call(item, 2)  # Release
+        if dialog:
+            _shell_call(dialog, 2)
+        ole.CoUninitialize()
 
 
 def browsers():
@@ -152,8 +207,10 @@ def run_session(app, paths, opener=launch):
 
     lock = threading.Lock()
     pick = choose_windows if sys.platform == 'win32' else app.choose_files
+    pick_folder = choose_folder_windows if sys.platform == 'win32' else app.choose_folder
     drop = pictures() / 'Digital Film' / 'Developed'
-    with app.server_context(paths, WindowHandler, chooser=pick, drop_folder=drop) as server:
+    with app.server_context(paths, WindowHandler, chooser=pick, folder_chooser=pick_folder,
+                            drop_folder=drop) as server:
         server.timeout = .5
         server.windows = 0
         server.until = time.monotonic() + 90  # bound failed startup
@@ -171,7 +228,9 @@ def self_test(app):
     import rawpy
     import tifffile
     from PIL import Image
-    if not rawpy.libraw_version or not (app.ROOT / 'index.html').is_file():
+    assets = ['index.html', 'browser.js', 'browser.css', 'straighten.js', 'straighten.css',
+              'subject.js', 'subject.css', 'camera_look.py', 'straighten.py']
+    if not rawpy.libraw_version or not all((app.ROOT / name).is_file() for name in assets):
         raise RuntimeError('Missing LibRaw or editor interface.')
     with tempfile.TemporaryDirectory(prefix='DigitalFilm-Test-') as tmp:
         path = Path(tmp) / 'Test frame.png'
@@ -181,6 +240,7 @@ def self_test(app):
             result = photos.process({'id': photos.current, 'format': fmt, 'scan_enabled': True,
                                      'emulsion': 'auto', 'film_scale': '35mm', 'interlayer': True,
                                      'vibrance': 25, 'crossover': 100, 'development': 'push',
+                                     'vignette': .5, 'subject_enabled': True, 'subject_ev': .25,
                                      'spectral': True}, True)
             dest = Path(result['path'])
             if '-35mm-Interlayer-ThreeSpeed-EI800-Push1-D65-Cross100' not in dest.name:

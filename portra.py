@@ -409,10 +409,15 @@ def scan_slopes(stock, crossover):
 
 
 def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
-           preview_proxy=False):
+           preview_proxy=False, lighting=None):
     """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
     stock = STOCKS[settings.stock]
     exposure_scale = exposure_adjust(rgb, settings, meter, track=stock.infrared)
+    if lighting is not None:
+        gain = lighting.apply(rgb, *xy, *(full_size or rgb.shape[1::-1]))
+        if stock.infrared:
+            exposure_scale = exposure_scale * gain
+        del gain
     if before or settings.strength == 0:
         return rgb if stock.infrared else clean_conversion(rgb)
     if settings.stock == 'portra400' and settings.development != 'normal':

@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 from contextlib import contextmanager
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 import webbrowser
@@ -20,7 +21,10 @@ os.environ.setdefault('OMP_NUM_THREADS', '6')
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 
 from imaging import FORMATS, Frame, jpeg, save_photo, size_for
+from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
+from export_sizes import PRESETS, plan
+from local_light import LocalLight
 from portra import Adjustments, FILM_WIDTH_UM
 from stocks import STOCKS
 
@@ -47,18 +51,22 @@ def sample_folders():
         yield Path.home() / 'Desktop' / 'Digital Film' / 'sample images'
 
 
-def choose():
+def choose(folder=False):
     import tkinter as tk
     from tkinter import filedialog
     window = tk.Tk()
     window.withdraw()
     window.attributes('-topmost', True)
-    names = filedialog.askopenfilenames(
-        parent=window, title="Open photos in Digital Film",
-        initialdir=str(next((p for p in sample_folders() if p.is_dir()), ROOT.parent)),
-        filetypes=[('Photographs', '*.raf *.RAF *.tif *.tiff *.png *.jpg *.jpeg'),
-                   ('All files', '*.*')])
-    print(json.dumps(list(names)))
+    if folder:
+        choice = filedialog.askdirectory(parent=window, title="Browse a photo folder", mustexist=True)
+        print(json.dumps(choice or None))
+    else:
+        names = filedialog.askopenfilenames(
+            parent=window, title="Open photos in Digital Film",
+            initialdir=str(next((p for p in sample_folders() if p.is_dir()), ROOT.parent)),
+            filetypes=[('Photographs', '*.raf *.RAF *.tif *.tiff *.png *.jpg *.jpeg'),
+                       ('All files', '*.*')])
+        print(json.dumps(list(names)))
     window.destroy()
 
 
@@ -68,6 +76,14 @@ def choose_files():
                             capture_output=True)
     if dialog.returncode:
         raise ValueError('Could not open the system file chooser. Drop a photo in the window.')
+    return json.loads(dialog.stdout)
+
+
+def choose_folder():
+    dialog = subprocess.run([sys.executable, str(ROOT / 'app.py'), '--choose-folder'],
+                            capture_output=True)
+    if dialog.returncode:
+        raise ValueError('Could not open the folder chooser. Try the Digital Film shortcut.')
     return json.loads(dialog.stdout)
 
 
@@ -110,7 +126,22 @@ class Library:
         self.exports = {}
         self.loaded = None
         self.frame = None
+        self.camera_look = self.rotated = None
         self.lock = threading.Lock()
+        # Only the active folder's names and opaque IDs live here. No RAF
+        # headers, editor settings or thumbnail databases at directory scan.
+        self.browse_items = {}
+        self.browse_name = ''
+        self.start_browsing = False
+        self.browse_error = ''
+        paths = list(paths)
+        if len(paths) == 1 and Path(paths[0]).is_dir():
+            try:
+                self.open_folder(paths[0])
+                self.start_browsing = True
+            except (OSError, ValueError) as error:
+                self.browse_error = str(error)
+            return
         self.add(paths)
         if not self.items:
             for folder in sample_folders():
@@ -123,6 +154,66 @@ class Library:
                     self.current = next((k for k, ir in self.ir_defaults.items() if ir), self.current)
                     break
 
+    def open_folder(self, folder):
+        root = Path(folder).resolve(strict=True)
+        def order(path):
+            return [int(s) if s.isdigit() and s.isascii() else s
+                    for s in re.split(r'([0-9]+)', path.name.casefold())]
+
+        paths = sorted((p for p in root.iterdir() if not p.name.startswith('.')
+                        and p.suffix.lower() in FORMATS and not p.is_symlink() and p.is_file()),
+                       key=order)
+        if not paths:
+            raise ValueError('No photos found here. Choose a folder containing RAF, JPEG, TIFF or PNG files.')
+        known = {p: k for k, p in self.items.items()}
+        self.browse_items = {known.get(p) or secrets.token_hex(8): p for p in paths}
+        self.browse_name = root.name or str(root)
+        return self.browser()
+
+    def browser(self):
+        return dict(name=self.browse_name, files=[
+            dict(id=k, name=p.name, raw=p.suffix.lower() == '.raf')
+            for k, p in self.browse_items.items()])
+
+    def browse_path(self, key):
+        if not isinstance(key, str):
+            raise ValueError('Choose a photo to browse.')
+        path = self.browse_items.get(key) or self.items.get(key)
+        if not path or path.is_symlink() or not path.is_file():
+            raise ValueError('Photo unavailable. Choose another photo or reopen the folder.')
+        return path
+
+    def edit_browsed(self, key):
+        path = self.browse_path(key)
+        if key not in self.items:
+            self.items[key] = path
+            self.ir_defaults[key] = xe1_default(path)
+        self.current = key
+        self.start_browsing = False
+
+    def inspect(self, data):
+        # Use the same oriented sensor pixels as the editor. Bypass the film,
+        # all per-photo edits and any export resize, even after an edit.
+        key = data.get('id')
+        path = self.browse_path(key)
+        w = number(data, 'width', 1600, 1, 8192, True)
+        h = number(data, 'height', 1000, 1, 8192, True)
+        detail = None
+        if data.get('native') is True:
+            if w * h > 18_000_000:
+                raise ValueError('Reduce the window size to inspect at 100%.')
+            detail = (number(data, 'x', .5, 0, 1), number(data, 'y', .5, 0, 1), w, h)
+        frame = self.load_frame(key, path, False)
+        width, height = size_for(frame.pixels.shape, 0)
+        limit = min(5120, max(1, round(min(w / width, h / height) * max(width, height))))
+        # Only one arbitrary-size buffer survives a series of window resizes.
+        pixels = frame.photo(Adjustments(strength=0, grain=0), edge=0 if detail else limit,
+                             preview=True, before=True, detail=detail, preview_limit=5120)
+        output = io.BytesIO()
+        jpeg(pixels, output, 98)
+        return output.getvalue(), {'X-Source': 'RAW conversion' if frame.is_raw else 'Original',
+                                   'X-Size': f'{width} x {height}'}
+
     def add(self, paths):
         first = None
         for path in paths:
@@ -131,7 +222,7 @@ class Library:
                 continue
             key = next((k for k, item in self.items.items() if item == path), None)
             if key is None:
-                key = secrets.token_hex(8)
+                key = next((k for k, p in self.browse_items.items() if p == path), None) or secrets.token_hex(8)
                 self.items[key] = path
             self.ir_defaults[key] = xe1_default(path)
             first = first or key
@@ -139,28 +230,60 @@ class Library:
             self.current = first
         return first
 
-    def state(self):
-        return dict(version=VERSION, files=[dict(id=k, name=p.name, raw=p.suffix.lower() == '.raf',
+    def state(self, initial=False):
+        result = dict(version=VERSION, files=[dict(id=k, name=p.name, raw=p.suffix.lower() == '.raf',
                                 irDefault=self.ir_defaults[k])
                            for k, p in self.items.items()],
                     current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
+        if initial:
+            result.update(browser=self.browser(), presets=PRESETS, startBrowsing=self.start_browsing,
+                          browseError=self.browse_error)
+        return result
 
     def get_photo(self, key, infrared=False):
         if key not in self.items:
             raise ValueError('Reopen the photo to start a new session.')
         path = self.items[key]
+        return path, self.load_frame(key, path, infrared)
+
+    def load_frame(self, key, path, infrared):
         stamp = (key, path.stat().st_mtime_ns, path.stat().st_size, infrared)
         if stamp != self.loaded:
-            self.frame = None
+            self.frame = self.camera_look = self.rotated = None
             self.loaded = None
             self.frame = Frame.open(path, infrared=infrared)
             self.loaded = stamp
-        return path, self.frame
+        return self.frame
+
+    def straighten(self, frame, angle):
+        if not angle:
+            return frame
+        from straighten import rotate
+        if self.rotated is None or self.rotated[0] != angle:
+            self.rotated = None
+            # Reuse the original metering and grain seed. Never rotate an
+            # earlier result, and never share its resize buffers.
+            oriented = replace(frame, pixels=rotate(frame.pixels, angle),
+                               cache=None, previews={}, noise=None)
+            self.rotated = (angle, oriented)
+        return self.rotated[1]
 
     def process(self, data, export):
+        base = data.get('base', 'film')
+        if base not in ('clean', 'camera', 'film'):
+            raise ValueError('Choose a starting look.')
+        angle = number(data, 'angle', 0, -15, 15)
+        lighting = LocalLight.from_data(data)
+        preset = data.get('preset', '')
+        if not isinstance(preset, str) or (preset and preset not in PRESETS):
+            raise ValueError('Choose an available export size.')
+        if preset and data.get('format') != 'jpeg':
+            raise ValueError('Choose JPEG to use a platform size.')
         stock = data.get('stock', 'portra400')
         if stock not in STOCKS:
             raise ValueError('Select an available film stock.')
+        if base != 'film':
+            stock = 'portra400'
         ir = STOCKS[stock].infrared
         spot = ir and data.get('ir_x') is not None
         if ir and spot != (data.get('ir_y') is not None):
@@ -214,21 +337,45 @@ class Library:
         if 0 < edge < 320:
             raise ValueError('Choose a long edge of at least 320 px or Full size.')
         path, frame = self.get_photo(data.get('id'), infrared=ir)
-        width, height = size_for(frame.pixels.shape, edge)
+        before = not export and data.get('before') is True
+        look = None
+        if base != 'film':
+            settings = replace(settings, strength=0., grain=0., scan_enabled=False)
+            if before and base == 'clean':
+                settings = Adjustments(strength=0, grain=0)
+                lighting = None
+            if base == 'camera' and not before:
+                if not frame.is_raw:
+                    raise ValueError('Camera look needs a RAF with a camera preview.')
+                if self.camera_look is None:
+                    from camera_look import fit_camera
+                    clean = frame.photo(Adjustments(strength=0, grain=0), before=True,
+                                        preview=True, preview_limit=800)
+                    self.camera_look = fit_camera(path, clean)
+                look = self.camera_look
+        original = size_for(frame.pixels.shape, 0)
+        frame = self.straighten(frame, angle)
+        target = plan(preset, *size_for(frame.pixels.shape, 0)) if preset else None
+        if target:
+            edge = target.edge
+        content = size_for(frame.pixels.shape, edge)
+        width, height = (target.width, target.height) if target else content
         if export:
             fmt = data.get('format', 'tiff')
             if fmt not in ('tiff', 'jpeg'):
                 raise ValueError('Select TIFF or JPEG.')
             quality = number(data, 'quality', 95, 75, 100, True)
             out = self.drop_folder if self.scratch in path.parents else path.parent / 'Developed'
-            photo = frame.photo(settings, edge, tiff=fmt == 'tiff')
+            photo = frame.photo(settings, edge, tiff=fmt == 'tiff', camera_look=look, lighting=lighting)
+            if target:
+                photo = target.apply(photo)
             mark = ir_filter if stock == 'ir590aero' and frame.ir.xe1 else None
             dest = save_photo(photo, out, path.stem, fmt, quality,
                               STOCKS[stock], settings.strength, settings.variation, mark,
                               layered=(emulsion != 'classic' and settings.strength > 0
                                        and settings.grain > 0),
                               film_scale=settings.film_scale, interlayer=settings.interlayer,
-                              color=settings,
+                              color=settings, camera=look is not None, preset=preset,
                               scan=settings if settings.scan_enabled and settings.scan_amount else None)
             print(f'Saved {dest}', flush=True)
             result = dict(path=str(dest), width=width, height=height)
@@ -243,16 +390,21 @@ class Library:
                       number(data, 'detailWidth', 960, 1, 1600, True),
                       number(data, 'detailHeight', 640, 1, 1200, True))
         limit = {'thumb': 320, 'fast': 800}.get(data.get('view'), 1600)
-        photo = frame.photo(settings, edge, preview=True, detail=detail,
-                            before=data.get('before') is True, preview_limit=limit)
+        photo = frame.photo(settings, edge, preview=True, detail=detail, before=before,
+                            preview_limit=limit, camera_look=look, lighting=lighting)
+        ph, pw = photo.shape[:2]
+        if target and not detail and data.get('view') != 'thumb':
+            photo = target.preview(photo)
+        px, py = (photo.shape[1]-pw)//2, (photo.shape[0]-ph)//2
         output = io.BytesIO()
         jpeg(photo, output, 99 if detail else 95)
-        original = size_for(frame.pixels.shape, 0)
         return output.getvalue(), {
             'X-IR-Note': frame.ir.balance(frame.pixels, settings.ir_point)[1] if ir else '',
             'X-Camera': re.sub('[^ -~]', '', frame.camera),
             'X-As-Shot': str(frame.balance.kelvin), 'X-Raw': str(int(frame.is_raw)),
             'X-Size': f'{original[0]} x {original[1]}', 'X-ISO': str(frame.iso),
+            'X-Content': f'{content[0]} x {content[1]}',
+            'X-Photo-Rect': f'{px} {py} {pw} {ph}',
             'X-Output': f'{width} x {height}', 'X-Exposure': f'{frame.meter:.3f}'}
 
 
@@ -283,9 +435,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.allowed() and self.path == self.server.prefix:
             self.send((ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8')
+        elif self.allowed() and self.path[len(self.server.prefix):] in (
+                'browser.css', 'browser.js', 'straighten.css', 'straighten.js', 'subject.js', 'subject.css'):
+            asset = ROOT / self.path[len(self.server.prefix):]
+            self.send(asset.read_bytes(), 'text/css' if asset.suffix == '.css' else 'text/javascript')
         elif self.allowed() and self.path == self.server.prefix + 'state':
             with self.server.photos.lock:
-                self.send(self.server.photos.state())
+                self.send(self.server.photos.state(initial=True))
         else:
             self.send({'error': 'Unknown page'}, status=404)
 
@@ -311,6 +467,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send({'error': 'Open the current Digital Film window.'}, status=403)
             return
         try:
+            if self.path == self.server.prefix + 'browse-image':
+                # Thumbnails and embedded previews need no decoded editor
+                # frame. Slow decodes must not block flipping through a folder.
+                data = self.read_json()
+                with self.server.preview_slots:
+                    path = self.server.photos.browse_path(data.get('id'))
+                    body, source = browse_preview(path, data.get('thumb') is True)
+                self.send(body, 'image/jpeg', {'X-Source': source})
+                return
             with self.server.photos.lock:
                 self.dispatch()
         except (ConnectionResetError, BrokenPipeError):
@@ -320,6 +485,15 @@ class Handler(BaseHTTPRequestHandler):
             print('Digital Film:', message, flush=True)
             self.send({'error': message}, status=400)
 
+    def read_json(self):
+        length = int(self.headers.get('Content-Length', 0))
+        if not 0 <= length <= 8192:
+            raise ValueError('Invalid request size.')
+        data = json.loads(self.rfile.read(length))
+        if not isinstance(data, dict):
+            raise ValueError('Invalid request.')
+        return data
+
     def dispatch(self):
         photos = self.server.photos
         action = self.path[len(self.server.prefix):]
@@ -328,10 +502,17 @@ class Handler(BaseHTTPRequestHandler):
             self.upload(length)
             self.send(photos.state())
             return
-        if not 0 <= length <= 8192:
-            raise ValueError('Invalid request size.')
-        data = json.loads(self.rfile.read(length))
-        if action == 'open':
+        data = self.read_json()
+        if action == 'browse-folder':
+            folder = self.server.folder_chooser()
+            self.send(photos.open_folder(folder) if folder else None)
+        elif action == 'browse-inspect':
+            image, headers = photos.inspect(data)
+            self.send(image, 'image/jpeg', headers)
+        elif action == 'browse-edit':
+            photos.edit_browsed(data.get('id'))
+            self.send(photos.state())
+        elif action == 'open':
             paths = self.server.chooser()
             if paths and not photos.add(paths):
                 raise ValueError('Select a RAF, TIFF, JPEG or PNG.')
@@ -352,11 +533,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def server_context(paths, handler=Handler, *, chooser=choose_files, drop_folder=None):
+def server_context(paths, handler=Handler, *, chooser=choose_files, folder_chooser=choose_folder,
+                   drop_folder=None):
     with tempfile.TemporaryDirectory(prefix='DigitalFilm-') as temp:
         with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
             server.photos = Library(paths, Path(temp), drop_folder)
             server.chooser = chooser
+            server.folder_chooser = folder_chooser
+            server.preview_slots = threading.BoundedSemaphore(2)
             server.host = f'127.0.0.1:{server.server_port}'
             server.origin = 'http://' + server.host
             server.prefix = '/' + secrets.token_urlsafe(24) + '/'
@@ -379,6 +563,8 @@ def serve(paths, browser=True):
 if __name__ == '__main__':
     if sys.argv[1:] == ['--choose']:
         choose()
+    elif sys.argv[1:] == ['--choose-folder']:
+        choose(folder=True)
     elif os.environ.get('DIGITAL_FILM_COMPARE_590') == '1':
         from ir_sheet import run
         sys.exit(run(sys.argv[1:], Library))
