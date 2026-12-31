@@ -57,7 +57,8 @@ class BrowserTests(unittest.TestCase):
     @contextmanager
     def session(self, *folders):
         picker = Mock(side_effect=folders)
-        with patch('app.sample_folders', return_value=()), server_context([], folder_chooser=picker) as server:
+        with patch('app.sample_folders', return_value=()), server_context(
+                [], folder_chooser=picker, preference=self.root / 'prefs' / 'folder.json') as server:
             thread = Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
             thread.start()
             self.server = server
@@ -82,6 +83,52 @@ class BrowserTests(unittest.TestCase):
             return json.loads(body)
         finally:
             conn.close()
+
+    def test_export_folder_survives_restart_and_drops(self):
+        self.enterContext(patch('app.print', create=True))
+        dest = self.root / 'OneDrive' / 'Prints – 東京'
+        dest.mkdir(parents=True)
+        with self.session() as photos:
+            self.server.export_chooser = Mock(side_effect=[dest, None])
+            selected = self.post('export-folder', {'path': str(self.root)})
+            self.assertEqual(selected['folder'], str(dest))
+            self.assertEqual(self.post('export-folder'), selected)
+            key = photos.add([self.path])
+            first = Path(self.post('export', dict(id=key, format='jpeg'))['path'])
+            self.assertEqual(first.parent, dest)
+            original = first.read_bytes()
+        with self.session() as photos:
+            self.assertEqual(photos.state()['destination'], selected)
+            dropped = photos.scratch / self.path.name
+            dropped.write_bytes(self.path.read_bytes())
+            key = photos.add([dropped])
+            again = Path(self.post('export', dict(id=key, format='jpeg'))['path'])
+            self.assertEqual(again.parent, dest)
+            self.assertNotEqual(first, again)
+            self.assertEqual(first.read_bytes(), original)
+            self.assertEqual(Path(self.post('export', dict(id=key))['path']).parent, dest)
+            self.post('export-folder', {'default': True})
+        with self.session() as photos:
+            key = photos.add([self.path])
+            self.assertEqual(Path(self.post('export', dict(id=key))['path']).parent,
+                             self.album / 'Developed')
+
+    def test_missing_or_unwritable_export_folder(self):
+        dest = self.root / 'OneDrive'
+        dest.mkdir()
+        with self.session() as photos:
+            self.server.export_chooser = Mock(return_value=dest)
+            selected = self.post('export-folder')
+            data = dict(id=photos.add([self.path]), format='jpeg')
+            dest.rmdir()
+            self.assertTrue(self.post('export', data, status=400)['destinationError'])
+            self.assertFalse(dest.exists())
+            dest.mkdir()
+            with patch('app.tempfile.NamedTemporaryFile', side_effect=PermissionError('read only')):
+                self.assertTrue(self.post('export', data, status=400)['destinationError'])
+            self.assertFalse((self.album / 'Developed').exists())
+            self.assertEqual(photos.state()['destination'], selected)
+            self.assertEqual(Path(self.post('export', data)['path']).parent, dest)
 
     def test_cancel_empty_selection_and_stale_ids(self):
         second = self.root / 'Another folder'

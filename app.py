@@ -56,14 +56,14 @@ def sample_folders():
         yield Path.home() / 'Desktop' / 'Digital Film' / 'sample images'
 
 
-def choose(folder=False):
+def choose(folder=False, export=False):
     import tkinter as tk
     from tkinter import filedialog
     window = tk.Tk()
     window.withdraw()
     window.attributes('-topmost', True)
     if folder:
-        choice = filedialog.askdirectory(parent=window, title="Browse a photo folder", mustexist=True)
+        choice = filedialog.askdirectory(parent=window, title="Choose export folder" if export else "Browse a photo folder", mustexist=True)
         print(json.dumps(choice or None))
     else:
         names = filedialog.askopenfilenames(
@@ -84,8 +84,9 @@ def choose_files():
     return json.loads(dialog.stdout)
 
 
-def choose_folder():
-    dialog = subprocess.run([sys.executable, str(ROOT / 'app.py'), '--choose-folder'],
+def choose_folder(export=False):
+    flag = '--export-folder' if export else '--choose-folder'
+    dialog = subprocess.run([sys.executable, str(ROOT / 'app.py'), flag],
                             capture_output=True)
     if dialog.returncode:
         raise ValueError('Could not open the folder chooser. Try the Digital Film shortcut.')
@@ -156,8 +157,78 @@ def xe1_default(path):
         return False
 
 
+class DestinationError(ValueError):
+    """A failed export can be retried after reconnecting or changing folders."""
+
+
+def preference_path():
+    if sys.platform == 'win32':
+        root = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData/Local'))
+    else:
+        root = Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config'))
+    return root / 'Digital Film' / 'export-folder.json'
+
+
+class Destination:
+    def __init__(self, file):
+        self.file = file
+        self.folder = None
+        self.invalid = False
+        if file is not None:
+            try:
+                value = json.loads(file.read_text(encoding='utf-8'))
+                if not isinstance(value, str) or not Path(value).is_absolute() or chr(0) in value:
+                    raise ValueError()
+                self.folder = Path(value)
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError):
+                self.invalid = True
+
+    def change(self, folder):
+        # Only the native chooser supplies a path. Commit the preference
+        # before updating the editor so a failed change keeps the old choice.
+        if folder is None:
+            self.file.unlink(missing_ok=True)
+        else:
+            folder = Path(folder)
+            self.check(folder)
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=self.file.parent, delete=False) as handle:
+                temp = Path(handle.name)
+            try:
+                temp.write_text(json.dumps(str(folder)), encoding='utf-8')
+                os.replace(temp, self.file)
+            finally:
+                temp.unlink(missing_ok=True)
+        self.folder = folder
+        self.invalid = False
+
+    @staticmethod
+    def check(folder):
+        try:
+            if not folder.is_absolute() or not folder.is_dir():
+                raise DestinationError(f'Export folder unavailable — {folder}')
+            with tempfile.NamedTemporaryFile(dir=folder, prefix='.digital-film-'):
+                pass
+        except OSError as error:
+            raise DestinationError(f'Cannot write to {folder}. {error}') from error
+
+    def info(self):
+        return dict(folder=str(self.folder) if self.folder else None, invalid=self.invalid)
+
+    def resolve(self, default):
+        if self.invalid:
+            raise DestinationError('Cannot read the saved location. Choose a folder or use the default.')
+        if self.folder:
+            self.check(self.folder)
+            return self.folder
+        return default
+
+
 class Library:
-    def __init__(self, paths, scratch, drop_folder=None):
+    def __init__(self, paths, scratch, drop_folder=None, preference=None):
+        self.destination = Destination(preference)
         self.items = {}
         self.ir_defaults = {}
         self.current = None
@@ -294,7 +365,7 @@ class Library:
         return first
 
     def state(self, initial=False):
-        result = dict(version=VERSION, files=[self.describe(k) for k in self.items],
+        result = dict(version=VERSION, destination=self.destination.info(), files=[self.describe(k) for k in self.items],
                       current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
         if initial:
             result.update(browser=self.browser(), presets=PRESETS, startBrowsing=self.start_browsing,
@@ -404,6 +475,12 @@ class Library:
         edge = number(data, 'edge', 0, 0, 12000, True)
         if 0 < edge < 320:
             raise ValueError('Choose a long edge of at least 320 px or Full size.')
+        if export:
+            source = self.items.get(data.get('id'))
+            if source is None:
+                raise ValueError('Reopen the photo to start a new session.')
+            default = self.drop_folder if self.scratch in source.parents else source.parent / 'Developed'
+            out = self.destination.resolve(default)
         path, frame = self.get_photo(data.get('id'), infrared=ir)
         before = not export and data.get('before') is True
         look = None
@@ -436,18 +513,21 @@ class Library:
             if fmt not in ('tiff', 'jpeg'):
                 raise ValueError('Select TIFF or JPEG.')
             quality = number(data, 'quality', 95, 75, 100, True)
-            out = self.drop_folder if self.scratch in path.parents else path.parent / 'Developed'
             photo = frame.photo(settings, edge, tiff=fmt == 'tiff', camera_look=look, lighting=lighting)
             if target:
                 photo = target.apply(photo)
             mark = ir_filter if stock == 'ir590aero' and frame.ir.xe1 else None
-            dest = save_photo(photo, out, path.stem, fmt, quality,
-                              STOCKS[stock], settings.strength, settings.variation, mark,
-                              layered=(emulsion != 'classic' and settings.strength > 0
-                                       and settings.grain > 0),
-                              film_scale=settings.film_scale, interlayer=settings.interlayer,
-                              color=settings, camera=look is not None, preset=preset,
-                              scan=settings if settings.scan_enabled and settings.scan_amount else None)
+            try:
+                dest = save_photo(
+                    photo, out, path.stem, fmt, quality, STOCKS[stock],
+                    settings.strength, settings.variation, mark,
+                    create_directory=self.destination.folder is None,
+                    layered=(emulsion != 'classic' and settings.strength > 0 and settings.grain > 0),
+                    film_scale=settings.film_scale, interlayer=settings.interlayer,
+                    color=settings, camera=look is not None, preset=preset,
+                    scan=settings if settings.scan_enabled and settings.scan_amount else None)
+            except OSError as error:
+                raise DestinationError(f'Cannot save to {out}. {error}') from error
             print(f'Saved {dest}', flush=True)
             result = dict(path=str(dest), width=width, height=height)
             if sys.platform == 'win32':
@@ -563,6 +643,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.dispatch()
         except (ConnectionResetError, BrokenPipeError):
             pass
+        except DestinationError as error:
+            self.send({'error': str(error), 'destinationError': True}, status=400)
         except Exception as error:
             message = str(error) or type(error).__name__
             print('Digital Film:', message, flush=True)
@@ -586,6 +668,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send(photos.state())
             return
         data = self.read_json()
+        if action == 'export-folder':
+            if data.get('default') is True:
+                photos.destination.change(None)
+            else:
+                chosen = self.server.export_chooser()
+                if chosen:
+                    photos.destination.change(chosen)
+            self.send(photos.destination.info())
+            return
         if action == 'browse-folder':
             folder = self.server.folder_chooser()
             self.send(photos.open_folder(folder) if folder else None)
@@ -619,10 +710,11 @@ class Handler(BaseHTTPRequestHandler):
 
 @contextmanager
 def server_context(paths, handler=Handler, *, chooser=choose_files, folder_chooser=choose_folder,
-                   drop_folder=None):
+                   drop_folder=None, preference=None, export_chooser=None):
     with tempfile.TemporaryDirectory(prefix='DigitalFilm-') as temp:
         with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
-            server.photos = Library(paths, Path(temp), drop_folder)
+            server.photos = Library(paths, Path(temp), drop_folder, preference or preference_path())
+            server.export_chooser = export_chooser or (lambda: choose_folder(export=True))
             server.chooser = chooser
             server.folder_chooser = folder_chooser
             server.preview_slots = threading.BoundedSemaphore(2)
@@ -650,6 +742,8 @@ if __name__ == '__main__':
         choose()
     elif sys.argv[1:] == ['--choose-folder']:
         choose(folder=True)
+    elif sys.argv[1:] == ['--export-folder']:
+        choose(folder=True, export=True)
     elif os.environ.get('DIGITAL_FILM_COMPARE_590') == '1':
         from ir_sheet import run
         sys.exit(run(sys.argv[1:], Library))

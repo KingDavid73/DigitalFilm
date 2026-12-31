@@ -64,6 +64,21 @@
   #transferStatus { flex-basis: 100%; }
 }
 
+.destination {
+  grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto auto;
+  align-items: center; gap: 4px; margin: 10px 0; padding: 8px 10px;
+  background: #141514; border: 1px solid var(--line); border-radius: 6px;
+}
+.destination strong { font-size: 13px; font-weight: 500; }
+.destination button { font-size: 12px; padding: 4px 7px; }
+.destination .path { grid-column: 1 / -1; font-size: 12px; color: var(--muted);
+  overflow-wrap: anywhere; max-height: 68px; overflow: auto; user-select: text; }
+.destination .path.custom { color: var(--amber); }
+#folderProblem { width: min(440px,95vw); background: var(--surface); color: var(--text);
+  padding: 20px; font-size: 13px; border: 1px solid var(--line); border-radius: 10px; }
+#folderProblem::backdrop { background: #000b; }
+#folderProblem p { margin: 12px 0; overflow-wrap: anywhere; }
+#folderProblem form { justify-content: end; }
 #saveArea { display: flex; gap: 8px; }
 #saveSet { font-size: 13px; padding-inline: 10px; }
 #setDialog {

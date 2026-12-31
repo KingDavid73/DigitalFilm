@@ -98,7 +98,7 @@ def _shell_call(interface, slot, *args):
     return prototype(table[slot])(interface, *args)
 
 
-def choose_folder_windows():
+def choose_folder_windows(title='Browse photos in Digital Film'):
     """Use the Explorer folder picker on this request's own COM thread."""
     from uuid import UUID
 
@@ -121,7 +121,7 @@ def choose_folder_windows():
         # folder, leave shortcuts unresolved and skip Recent Items.
         flags.value |= 0x8 | 0x20 | 0x40 | 0x800 | 0x100000 | 0x2000000
         check(_shell_call(dialog, 9, flags))  # SetOptions
-        check(_shell_call(dialog, 17, ctypes.c_wchar_p('Browse photos in Digital Film')))  # SetTitle
+        check(_shell_call(dialog, 17, ctypes.c_wchar_p(title)))  # SetTitle
         result = _shell_call(dialog, 3, ctypes.c_void_p(_dialog_owner()))  # Show
         if result & 0xffffffff == 0x800704C7:  # HRESULT_FROM_WIN32(ERROR_CANCELLED)
             return None
@@ -210,7 +210,8 @@ def run_session(app, paths, opener=launch):
     pick_folder = choose_folder_windows if sys.platform == 'win32' else app.choose_folder
     drop = pictures() / 'Digital Film' / 'Developed'
     with app.server_context(paths, WindowHandler, chooser=pick, folder_chooser=pick_folder,
-                            drop_folder=drop) as server:
+                            export_chooser=(lambda: choose_folder_windows('Choose export folder'))
+                            if sys.platform == 'win32' else None, drop_folder=drop) as server:
         server.timeout = .5
         server.windows = 0
         server.until = time.monotonic() + 90  # bound failed startup

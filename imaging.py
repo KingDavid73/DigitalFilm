@@ -383,9 +383,10 @@ def jpeg(pixels, file, quality):
 
 def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1., variation=1,
                ir_filter=None, scan=None, layered=False, film_scale='645', interlayer=False,
-               color=None, camera=False, preset=''):
+               color=None, camera=False, preset='', create_directory=True):
     """Publish complete files only. Reserve a new name even across app instances."""
-    directory.mkdir(parents=True, exist_ok=True)
+    if create_directory:
+        directory.mkdir(parents=True, exist_ok=True)
     ext = '.tif' if fmt == 'tiff' else '.jpg'
     slug = stock.slug
     description = f'{stock.name.replace("·", "-")} / {film_scale}'

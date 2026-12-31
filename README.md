@@ -1,16 +1,22 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.6.0/Digital-Film-Setup-0.6.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.6.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.7.0/Digital-Film-Setup-0.7.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.7.0)
 
 A local RAW editor for Windows x64. Open a Fujifilm RAF, choose a stock, inspect the grain at 100%, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.6.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.7.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Export edits you want to keep before closing.
+
+## What's new in 0.7.0
+
+In **Export → Save to**, click **Change** and select a folder on your computer, including a synced OneDrive folder. Single photos, dropped files and sets all save directly into that folder. You can also change it in **Export set**. OneDrive handles syncing.
+
+Digital Film remembers the choice across restarts in `%LOCALAPPDATA%\Digital Film\export-folder.json`. The setting stays separate from photo edits. **Use default** clears it. If a folder is missing or unwritable, reconnect it or choose another destination and click **Retry**. A paused batch resumes at the affected photo. Files already saved stay where they are.
 
 ## What's new in 0.6.0
 
@@ -139,7 +145,7 @@ To reproduce 0.1.0, choose Original, 645 and leave Interlayer effect off. The ne
 4. For the orange-filter Aerochrome reference, use **590 nm IR → Aerochrome 1443 → River**. Leave **Stock grain** at 100%. Open **Grain → Aerochrome** to add the optional scan texture. Choose **Full size** and **100%** for a native crop.
 5. Choose a long edge and output format, then export. A JPEG or TIFF contains the combined grain layers. The original file stays untouched.
 
-**Open photo** and files passed directly to the launcher export into a **Developed** folder next to the originals. Dropping onto the browser window uses temporary copies. The installed app saves those exports under **Pictures → Digital Film → Developed**. Repeated exports get unique names.
+By default, **Open photo** and files passed directly to the launcher export into a **Developed** folder next to the originals. Dropping onto the browser window uses temporary copies. The installed app saves those exports under **Pictures → Digital Film → Developed**. Repeated exports get unique names.
 
 To remove the application, close all editor windows, wait a few seconds and select Digital Film in Windows Installed apps. Photos and exports stay in place. The dedicated browser profile under `%LOCALAPPDATA%\Digital Film\Browser` is separate from the installed program files.
 

@@ -762,6 +762,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <p id="presetNote" class="muted" hidden></p>
         <div id="customLine" class="row spread" hidden><label for="custom">Pixels</label><input type="number" id="custom" min="320" max="12000" step="1" required value="2400"></div>
         <div id="qualityControl" hidden></div>
+        <div class="destination" id="exportDestination"></div>
       </fieldset>
     </section>
     <div id="saveArea"><button class="primary" id="save" disabled>
@@ -770,10 +771,21 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <button id="saveSet" hidden aria-haspopup="dialog" title="Review and export the last set of edited photos">Export set…</button></div>
   </aside>
 </main>
+<dialog id="folderProblem" aria-labelledby="folderProblemTitle">
+  <h2 id="folderProblemTitle">Export paused</h2>
+  <p id="folderReason"></p>
+  <div class="destination"></div>
+  <p class="muted">Reconnect the folder or change where to save. Retry continues with this photo.</p>
+  <form method="dialog" class="row">
+    <button value="cancel" type="submit">Cancel</button>
+    <button class="primary" value="retry" type="submit">Retry</button>
+  </form>
+</dialog>
 <dialog id="setDialog" aria-labelledby="setTitle">
   <div>
     <div class="row spread"><h2 id="setTitle">Export set</h2><span id="setFormat" class="muted"></span></div>
-    <p class="muted">Choose photos from the last paste. Export uses each photo’s current edits and crop. Look for the Developed folder next to each original. Dropped files use the app’s export folder.</p>
+    <p class="muted">Choose photos from the last paste. Export uses each photo’s current edits and crop.</p>
+    <div class="destination"></div>
     <label class="row"><input id="setAll" type="checkbox">Select all</label>
   </div>
   <div id="setList"></div>
@@ -960,7 +972,9 @@ async function request(route, data, file, signal) {
   const response = await fetch(route, {...options, signal, cache:'no-store'});
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.error || 'The local developer could not complete this request.');
+    const problem = new Error(error.error || 'The local developer could not complete this request.');
+    problem.destinationError = error.destinationError;
+    throw problem;
   }
   return ['preview','browse-image','browse-inspect'].includes(route) ? response : response.json();
 }
@@ -1793,6 +1807,7 @@ async function loadPhoto(route, data, file, group = []) {
       presets = state.presets;
       $('platforms').replaceChildren(...Object.entries(presets).map(([key,value]) => new Option(value.label,key)));
     }
+    if (state.destination) destination.show(state.destination);
     if (state.version) {
       $('version').textContent = 'v' + state.version;
       document.title = 'Digital Film ' + state.version + ' · RAW Developer';
@@ -2050,7 +2065,8 @@ $('save').onclick = async () => {
   $('notice').hidden = true;
   showProgress('Exporting ' + format.toUpperCase() + '…');
   try {
-    const result = await request('export', settings);
+    const result = await destination.save(settings);
+    if (!result) return;
     notify('Saved ' + format.toUpperCase() + ' · ' + result.width + ' × ' + result.height + ' px\n' + result.path, false, result.folder);
   } catch (error) {
     notify(error.message,true);

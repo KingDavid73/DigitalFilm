@@ -185,7 +185,11 @@ is needed for the desktop app. See README.md for export locations.
     to 0% and turn off Scan grain. Filenames show nonstandard strengths
     and include the Scan grain amount when active.
 
-    Open photo and launcher drops save to a Developed folder beside the
+    In Export, choose Save to > Change to pick a folder such as OneDrive.
+    This applies to individual photos, sets and dropped files and persists
+    across restarts. Use default restores the original behavior below.
+
+    By default, Open photo and launcher drops save to Developed beside the
     source. Photos dropped into the browser use a temporary local copy and
     save to Developed beside the launcher. The app shows the path and an Open
     folder button after each export. Repeated exports get numbered filenames.
