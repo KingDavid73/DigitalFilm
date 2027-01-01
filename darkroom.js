@@ -3,10 +3,11 @@
 const roomGroups = {
   glow: {halation:'stock', halo_amount:70, halo_radius:55, halo_threshold:1.5, halo_tint:85, bloom:0, diffusion:0},
   scanner: {scanner:'original', scanner_amount:100},
+  paper: {paper:'off', paper_amount:100, paper_ev:0, paper_contrast:0, paper_enlargement:6, paper_yellow:0, paper_magenta:0},
   print: {tone_curve:[], black_point:0, white_point:0, print_toe:0, print_contrast:0, print_shoulder:0, print_fade:0},
   mono: {mono_filter:'none', filter_strength:100, filter_compensate:true, print_tone:'neutral', tone_amount:60}
 };
-const roomDefaults = Object.assign({glow_on:true, scanner_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
+const roomDefaults = Object.assign({glow_on:true, scanner_on:true, paper_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
 const scannerProfiles = {
   original: ['Original','Stock response'],
   frontier: ['Frontier','Deep blacks'],
@@ -15,6 +16,25 @@ const scannerProfiles = {
   minilab: ['Minilab','Bold contrast'],
   neutral: ['Neutral','Room to edit']
 };
+const paperProfiles = {
+  off: ['Off','Scan only'],
+  endura: ['ENDURA Premier','Kodak'],
+  crystal: ['Crystal Archive','Fujifilm'],
+  pearl: ['Pearl','Fujifilm'],
+  fiber: ['Fiber','B&W · fiber base'],
+  rc: ['RC','B&W · resin coat']
+};
+// Export snapshots already have bypassed controls restored to defaults.
+function paperMix(s) {
+  return s.strength && s.base==='film' && s.paper_on!==false && s.paper!=='off' ? s.paper_amount : 0;
+}
+function printProcess(s) {
+  const amount = paperMix(s), labels = [];
+  if (s.strength && amount<100 && s.scanner!=='original' && s.scanner_amount)
+    labels.push(scannerProfiles[s.scanner][0]+' '+s.scanner_amount+'%');
+  if (amount) labels.push(paperProfiles[s.paper][0]+' '+amount+'%');
+  return labels;
+}
 const silverStocks = ['trix400', 'hp5plus', 'delta3200'];
 const silverFilm = s => s.base==='film' && !s.infrared && silverStocks.includes(s.standard.stock);
 
@@ -48,6 +68,7 @@ function initDarkroom() {
     sync();
   }
   for (const tab of tabs.children) tab.onclick = () => show(tab.dataset.group);
+  $('openPaper').onclick = () => { show('paper'); $('paperTab').focus(); };
 
   function update(changes) {
     Object.assign(edit,{[active+'_on']:true},changes);
@@ -90,12 +111,14 @@ function initDarkroom() {
   }
   for (const mode of ['Stock','Off','Custom'])
     choice($('halationMode'),mode,{halation:mode.toLowerCase()});
-  for (const [scanner,[name,hint]] of Object.entries(scannerProfiles)) {
-    const button = choice($('scannerChoices'),name,{scanner});
-    button.dataset.scanner = scanner;
-    const caption = document.createElement('small');
-    caption.textContent = hint;
-    button.append(caption);
+  for (const [group,profiles] of Object.entries({scanner:scannerProfiles,paper:paperProfiles})) {
+    for (const [key,[name,hint]] of Object.entries(profiles)) {
+      const button = choice($(group+'Choices'),name,{[group]:key});
+      button.dataset[group] = key;
+      const caption = document.createElement('small');
+      caption.textContent = hint;
+      button.append(caption);
+    }
   }
   for (const [name,swatch] of Object.entries({None:'transparent',Yellow:'#fcce56',Orange:'#f4913e',
                                              Red:'#ec5c4a',Green:'#89c77e',Blue:'#69abe7'}))
@@ -113,6 +136,12 @@ function initDarkroom() {
   add('opticalSliders','bloom','Bloom','Spread neutral light around bright sources');
   add('opticalSliders','diffusion','Diffusion','Soften local contrast throughout the image');
   add('scannerAmount','scanner_amount','Amount','Blend the selected scanner with the stock response. 0% keeps the original scan.');
+  add('paperAmount','paper_amount','Amount','Blend the optical print with the selected scan. 100% uses only the print.');
+  add('paperExposure','paper_ev','Exposure','Increase enlarger exposure to darken the print',-2,2,'EV',.1);
+  add('paperExposure','paper_contrast','Contrast','Change the paper’s contrast around its middle tones',-100,100,'');
+  add('paperExposure','paper_enlargement','Enlarge','Optical magnification on paper. 1× is a contact print. Export dimensions stay the same.',1,16,'×');
+  add('paperFiltration','paper_yellow','Yellow','Add yellow filtration for a bluer print',-50,50,'');
+  add('paperFiltration','paper_magenta','Magenta','Add magenta filtration for a greener print',-50,50,'');
   for (const [key,label,help] of [
     ['black_point','Black point','Open the shadows to the left or deepen the black cutoff to the right'],
     ['white_point','White point','Leave highlight headroom to the left or brighten whites to the right'],
@@ -164,10 +193,26 @@ function initDarkroom() {
   function sync() {
     curve.draw();
     const film = edit.base==='film', silver = silverFilm(edit);
-    const mono = stocks.get(currentProfile().stock)?.monochrome;
+    const stock = stocks.get(currentProfile().stock);
+    const mono = stock?.monochrome;
+    const mix = paperMix(edit);
+    const replaced = active==='scanner' && mix===100;
     $('glowTab').hidden = !film;
     $('scannerTab').hidden = !film;
+    $('paperTab').hidden = !film;
     $('scannerAmount').hidden = edit.scanner==='original';
+    $('scannerPause').hidden = !replaced;
+    $('scannerSetup').disabled = replaced;
+    $('scannerHint').hidden = replaced;
+    $('paperSettings').hidden = edit.paper==='off';
+    $('paperFilters').hidden = ['fiber','rc'].includes(edit.paper);
+    $('paperSlide').hidden = !stock?.reversal;
+    const scanName = edit.scanner_on && edit.scanner_amount ? scannerProfiles[edit.scanner][0] : 'Original';
+    const size = edit.paper_enlargement===1 ? 'Contact print' : edit.paper_enlargement+'× enlargement';
+    $('paperHint').textContent = edit.paper==='off' ? 'Choose a paper to simulate optical printing before the Print curve.' :
+      !edit.paper_on ? 'Paper bypassed. Your settings are saved.' :
+      !mix ? 'Scan only. Raise Amount to blend in the print.' :
+      size+' · '+(mix===100 ? 'Print only' : mix+'% print + '+(100-mix)+'% '+scanName+' scan');
     $('monoTab').hidden = !film || edit.infrared;
     if (!film && active!=='print') return show('print');
     if (edit.infrared && active==='mono') return show('glow');
@@ -175,12 +220,12 @@ function initDarkroom() {
     const low = active!=='print' && !edit.strength;
     $('chooseSilver').hidden = !needsStock;
     $('silverControls').hidden = needsStock;
-    $('roomBar').hidden = needsStock;
+    $('roomBar').hidden = needsStock || replaced;
     $('roomStrength').hidden = !low || needsStock;
     $('roomControls').disabled = low && !needsStock;
     $('roomEnable').checked = edit[active+'_on'];
-    $('roomLabel').textContent = {glow:'Glow',scanner:'Virtual scanner',print:'Print curve',mono:'B&W'}[active];
-    $('roomDiff').disabled = low || needsStock || !edit[active+'_on'];
+    $('roomLabel').textContent = {glow:'Glow',scanner:'Virtual scanner',paper:'Optical print',print:'Print curve',mono:'B&W'}[active];
+    $('roomDiff').disabled = low || needsStock || replaced || !edit[active+'_on'] || (active==='paper' && !mix);
     if ($('roomDiff').disabled) endProof();
     $('roomControls').classList.toggle('bypassed',!edit[active+'_on'] && !needsStock);
     $('haloControls').hidden = edit.halation!=='custom';
@@ -196,7 +241,7 @@ function initDarkroom() {
     const bw = silver && edit.strength && edit.mono_on &&
       ((edit.mono_filter!=='none' && edit.filter_strength) || (edit.print_tone!=='neutral' && edit.tone_amount));
     const scanner = film && edit.strength && edit.scanner_on && edit.scanner!=='original' && edit.scanner_amount;
-    $('darkroom').classList.toggle('active',Boolean(glow || scanner || print || bw));
+    $('darkroom').classList.toggle('active',Boolean(glow || scanner || mix || print || bw));
   }
   function normalize(settings) {
     for (const [key,defaults] of Object.entries(roomGroups)) {

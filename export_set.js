@@ -146,9 +146,7 @@ const setExport = (() => {
       row.append(label,note);
       list.append(row);
       const settings = {...options(id,state,f.raw),before:false,view:'fit'};
-      const process = [];
-      if (settings.strength && settings.scanner!=='original' && settings.scanner_amount)
-        process.push(scannerProfiles[settings.scanner][0]+' '+settings.scanner_amount+'%');
+      const process = printProcess(settings);
       if (settings.master_negative) process.push('Master negative');
       if (process.length) {
         const detail = document.createElement('span');

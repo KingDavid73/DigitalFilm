@@ -1,16 +1,27 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.22.0/Digital-Film-Setup-0.22.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.22.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.23.0/Digital-Film-Setup-0.23.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.23.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.22.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.23.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.23.0
+
+**Darkroom → Paper** lets you opt into optical printing. The enlarger projects light through the developed film, including its grain. The model spreads that light through the lens and paper, develops a second set of density curves and estimates the reflected light. Slides go through a virtual internegative. **Off** keeps the current scan. At **100% Amount**, the print replaces the scanner. In between, the print and the selected scan blend in linear light before the existing Print curve.
+
+- Try Portra 400 on **ENDURA Premier** or **Crystal Archive**, then compare the highlights on **Pearl**. Use **Fiber** or **RC** for a silver black-and-white print.
+- Start with **Exposure** at zero and move in 0.1 EV steps. More enlarger light darkens the print. **Contrast** changes the paper response around middle gray. On color paper, adding **Yellow** makes the print bluer and adding **Magenta** makes it greener.
+- **Enlarge** sets the optical scale from 1× contact to 16× while preserving export dimensions. Compare grain at 100% zoom. **6× diff** amplifies the difference from the selected scan. **Master negative** prints at native resolution before resizing.
+- Paper settings work with sessions, Apply to…, batches, proofs and AI recipes. On eligible accelerated exports, film development can run on OpenCL. Paper processing runs on the CPU.
+
+The profiles are creative approximations. Published references include [Kodak ENDURA E-4070](https://business.kodakmoments.com/sites/default/files/files/products/paper-endura-techpub-e4070.pdf), [Fujifilm Crystal Archive](https://www.fujifilm.it/aree/prodotti/cartaFotografica/pdf/Crystal%20Archive%20Paper%20%20-%20AF3-198E.pdf), [Fujifilm Pearl](https://asset.fujifilm.com/www/us/files/2020-02/04d1bef46c15a1881cb15f3e3a9f46d1/Fujicolor_Crystal_Archive_Paper_Pearl.pdf), [Ilford Multigrade FB Classic](https://www.ilfordphoto.com/amfile/file/download/file/1748/product/735/) and [Ilford Multigrade RC](https://www.ilfordphoto.com/wp/wp-content/uploads/2021/01/MULTIGRADE-RC-Papers-J20.pdf). Density curves, channel overlap, light spread and filtration include estimates. The simulation covers diffuse reflection only. It cannot predict a specific lab print or reproduce angle-dependent sheen.
 
 ## What's new in 0.22.0
 

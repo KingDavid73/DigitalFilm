@@ -80,6 +80,23 @@ class CodexRenderTests(unittest.TestCase):
         self.render(400, **dict(scanner, scanner='unknown'))
         self.assertFalse((self.root / 'Developed').exists())
 
+    def test_paper_draft_blends_and_replaces_the_selected_scan(self):
+        film = dict(self.base, base='film', stock='portra400', grain=0, scanner='minilab')
+        print_job = dict(film, paper='endura', paper_ev=.4, paper_magenta=13, paper_amount=100)
+        changed, _ = self.render(**print_job, comparison=film)
+        self.assertIsNotNone(changed.getbbox())
+        other_scan = dict(print_job, scanner='noritsu')
+        same, _ = self.render(**print_job, comparison=other_scan)
+        self.assertIsNone(same.getbbox())
+        mixed, _ = self.render(**dict(print_job, paper_amount=50), comparison=other_scan)
+        self.assertIsNotNone(mixed.getbbox())
+        bypass, _ = self.render(**dict(print_job, paper_amount=0), comparison=film)
+        self.assertIsNone(bypass.getbbox())
+        clean, _ = self.render(paper='rc', comparison=self.base)
+        self.assertIsNone(clean.getbbox())
+        self.render(400, **dict(print_job, paper_ev=3))
+        self.assertFalse((self.root / 'Developed').exists())
+
     def test_rejects_other_photos_and_incompatible_comparisons(self):
         other = next(key for key in self.server.photos.items if key != self.base['id'])
         self.render(400, id=other)

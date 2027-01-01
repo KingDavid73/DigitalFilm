@@ -6,7 +6,7 @@
 #darkroomPanel { --rule: 1px solid var(--line); }
 #darkroomPanel button { padding: 5px 7px; font-size: 12px; }
 #darkroomPanel .segment button { padding-inline: 3px; }
-#roomTabs { border-bottom: var(--rule); display: flex; gap: 8px; }
+#roomTabs { border-bottom: var(--rule); display: flex; gap: 4px; }
 #roomTabs button { padding: 4px 0 7px; flex: 1; color: var(--muted); border: none; border-bottom: 2px solid transparent; background: transparent; border-radius: 0; }
 #roomTabs button[aria-pressed=true] { color: var(--amber); border-color: var(--amber); }
 #darkroomPanel label.row { gap: 7px; cursor: pointer; }
@@ -29,10 +29,16 @@
 #darkroomPanel #glowLooks button { padding: 4px; }
 #darkroomPanel #glowSolo { font-size: 11px; gap: 4px; margin-top: 9px; color: var(--muted); }
 #glowSolo button { touch-action: none; user-select: none; }
-#darkroomPanel :is(.roomLooks,#glowSolo,#filterChoices,#scannerChoices) button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); background: #342d22; }
-#scannerChoices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin-bottom: 8px; }
-#darkroomPanel #scannerChoices button { flex-direction: column; align-items: start; gap: 2px; padding: 6px 10px; font-weight: 600; }
-#scannerChoices small { font-size: 11px; color: var(--muted); font-weight: 400; }
+#darkroomPanel :is(.roomLooks,#glowSolo,#filterChoices,#scannerChoices,#paperChoices) button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); background: #342d22; }
+#scannerChoices, #paperChoices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin-bottom: 8px; }
+#darkroomPanel :is(#scannerChoices,#paperChoices) button { flex-direction: column; align-items: start; gap: 2px; padding: 6px 10px; font-weight: 600; }
+:is(#scannerChoices,#paperChoices) small { font-size: 11px; color: var(--muted); font-weight: 400; }
+#scannerPause { margin-bottom: 10px; }
+#scannerPause #openPaper { color: var(--amber); }
+#paperSettings, #paperFilters { border-top: var(--rule); padding-top: 3px; }
+#paperFilters .roomHeading { margin-top: 4px; }
+#paper_yellowSlider { --bar: linear-gradient(90deg,#eec35a,#93948c,#6a90f0); }
+#paper_magentaSlider { --bar: linear-gradient(90deg,#cb7eae,#93948c,#71b583); }
 #darkroomPanel .roomHeading { margin: 9px 0 5px; font-weight: 500; }
 #filterChoices { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
 #filterChoices button::before { content: ''; width: 8px; height: 8px; background: var(--filter); border-radius: 50%; border: 1px solid #ffffff4d; }

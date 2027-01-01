@@ -108,6 +108,38 @@ class SessionTests(unittest.TestCase):
                 self.handle('session-save', payload)
         self.assertFalse(self.folder.exists())
 
+    def test_print_recipes_restore_with_independent_scanner_and_legacy_edits(self):
+        payload = self.recipe()
+        first, second, legacy = payload['edits'].values()
+        first.update(paper='crystal', paper_amount=86, paper_on=False,
+                     paper_yellow=-22, paper_magenta=10, paper_ev=.3, scanner='drum')
+        second.update(paper='fiber', paper_enlargement=1, paper_contrast=38, paper_on=True)
+        brief = self.intent()
+        brief['pinned'][0]['settings'] = dict(
+            paper='endura', paper_ev=-.4, paper_magenta=-5, paper_yellow=2,
+            paper_enlargement=16, paper_contrast=-12, paper_amount=65, scanner='frontier')
+        payload.update(rememberIntent=True, intents={self.lib.current: brief})
+        saved = self.handle('session-save', payload)
+        result = self.handle('session-open', saved)
+        self.assertEqual(list(result['edits'].values()), [first, second, legacy])
+        self.assertEqual(result['intents'][result['current']], brief)
+
+    def test_invalid_print_controls_never_reach_session_or_pinned_recipe(self):
+        for fields in (dict(paper='unknown'), dict(paper=['pearl']), dict(paper_on='yes'),
+                       dict(paper_amount=101), dict(paper_ev=2.1), dict(paper_yellow=True),
+                       dict(paper_magenta=-51), dict(paper_contrast=12.5),
+                       dict(paper_enlargement=0), dict(paper_enlargement=17)):
+            payload = self.recipe()
+            payload['edits'][self.lib.current].update(fields)
+            with self.subTest(edit=fields), self.assertRaises(ValueError):
+                self.handle('session-save', payload)
+            brief = self.intent()
+            brief['pinned'][0]['settings'] = fields
+            with self.subTest(pin=fields), self.assertRaises(ValueError):
+                self.handle('session-save', self.recipe() | dict(
+                    rememberIntent=True, intents={self.lib.current: brief}))
+        self.assertFalse(self.folder.exists())
+
     @staticmethod
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',
@@ -177,7 +209,7 @@ class SessionTests(unittest.TestCase):
                dict(pinned=[pin, pin]), dict(pinned=[pin | dict(jpeg='image')])]
         for values in (dict(path='/a.jpg'), dict(contrast='password'), dict(stock='fake'),
                        dict(scanner='unknown'), dict(scanner_amount=101), dict(scanner_amount=False),
-                       dict(master_negative=True), dict(scanner_on=False),
+                       dict(master_negative=True), dict(scanner_on=False), dict(paper_on=False),
                        dict(studio=dict(jwt='no')), dict(studio=dict(key_temperature=1900)),
                        dict(studio=dict(rim_gel_hue=361)), dict(studio=dict(key_gel_strength=101)),
                        dict(add_masks=[dict(type='radial', path='file')]),

@@ -14,6 +14,7 @@ from development import portra_variant, spectral_records
 from infrared import sensor_records
 from monochrome import filter_records
 from optics import apply_optics
+from optical_print import SILVER, expose_paper, print_fraction, silver_print
 from stocks import STOCKS
 from virtual_scanner import apply_scanner
 
@@ -112,6 +113,13 @@ class Adjustments:
     scanner: str = 'original'
     scanner_amount: int = 100
     master_negative: bool = False
+    paper: str = 'off'
+    paper_amount: int = 100
+    paper_ev: float = 0.
+    paper_contrast: int = 0
+    paper_yellow: int = 0
+    paper_magenta: int = 0
+    paper_enlargement: int = 6
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -454,6 +462,51 @@ def scan_slopes(stock, crossover):
     return (slopes / gain).astype('f')
 
 
+def _stock_scan(layers, stock, settings, slopes):
+    # A partial paper blend reads these same developed records. Replacing
+    # list entries here does not change any of the density planes in place.
+    for c, layer in enumerate(layers):
+        # A scanner reads transmittance T=10**(-D). In log space its correction
+        # for the mid-gray patch is exactly D - D_gray, including mask removal.
+        if stock.reversal:
+            # Project the positive slide directly. Normalize clear film and
+            # balance the neutral reference at 18% above the black floor.
+            if settings.crossover and len(layers) == 3:
+                # Pivot at density for middle gray, not at clear film.
+                depth = np.maximum(1. + (layer - stock.gray[c]) / slopes[c], 0.)
+            else:
+                depth = np.maximum(layer - stock.base[c], 0) / slopes[c]
+            layers[c] = .001 + .992 * np.power(.18, depth)
+        else:
+            balanced = (layer - stock.gray[c]) / np.float32(slopes[c])
+            layers[c] = lookup(balanced * stock.contrast, -2., 3., SCAN_LUT)
+    scan = np.stack(layers, axis=2) @ stock.scanner.T
+    return scan
+
+
+def _scan_finish(scan, stock, settings, pitch, xe1_ir):
+    if xe1_ir and settings.stock == 'ir590aero' and settings.ir_filter != 'classic':
+        # E-6 reference scans show much purer reds at medium density than
+        # in pale pink highlights. Suppress scanner cross-talk smoothly
+        # where the red record dominates. Leave whites and blues alone.
+        r, g, b = np.moveaxis(scan, -1, 0)
+        dominance = np.maximum(0., r - np.maximum(g, b)) / (r + .015)
+        purity = dominance * (1. - smoothstep((r - .28) / .42))
+        g *= 1. - .82 * purity
+        b *= 1. - .76 * purity
+        if settings.ir_filter == 'river':
+            # The scan has clean, bright blues with little red flare. Ease
+            # diffuse whites toward paper white without clipping a channel.
+            r *= 1. - .29 * smoothstep((np.minimum(g, b) - r) / .20)
+            white = .47 * smoothstep((np.minimum(np.minimum(r, g), b) - .38) / .48)
+            scan += white[..., None] * (1. - scan)
+    if settings.stock == 'metropolis':
+        scan = metropolis_scan(scan)
+    if settings.scanner != 'original' and settings.scanner_amount:
+        scan = apply_scanner(scan, settings, pitch, mono=stock.sensitivity.shape[0] == 1)
+    return scan
+
+
 def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
            preview_proxy=False, lighting=None, lens=None, mask_proof=None, accelerator=None):
     """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
@@ -499,10 +552,17 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
         # The scan has stronger texture than the digital garden edit.
         amount *= {'river': 1.45, 'garden': .48}.get(settings.ir_filter, 1.)
     slopes = scan_slopes(stock, settings.crossover)
+    fraction = print_fraction(settings)
+    layers = None
     if accelerator is not None and not preview_proxy:
         exposure = film_exposure(records, pitch, stock, reflection, settings)
         del records
-        scan = accelerator.simulate(exposure, pitch, stock, settings, slopes, xy, seed, amount)
+        args = (exposure, pitch, stock, settings, slopes, xy, seed, amount)
+        if fraction:
+            layers = accelerator.simulate(*args, return_density=True)
+        else:
+            scan = accelerator.simulate(*args)
+        del args
         del exposure
     else:
         layers = develop(records, pitch, stock, reflection, settings.interlayer, settings)
@@ -513,41 +573,16 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
             else:
                 add_populations(layers, pitch, xy, seed, amount, stock,
                                 quick=preview_proxy and settings.emulsion == 'auto')
-        for c, layer in enumerate(layers):
-            # A scanner reads transmittance T=10**(-D). In log space its correction
-            # for the mid-gray patch is exactly D - D_gray, including mask removal.
-            if stock.reversal:
-                # Project the positive slide directly. Normalize clear film and
-                # balance the neutral reference at 18% above the black floor.
-                if settings.crossover and len(layers) == 3:
-                    # Pivot at density for middle gray, not at clear film.
-                    depth = np.maximum(1. + (layer - stock.gray[c]) / slopes[c], 0.)
-                else:
-                    depth = np.maximum(layer - stock.base[c], 0) / slopes[c]
-                layers[c] = .001 + .992 * np.power(.18, depth)
-            else:
-                balanced = (layer - stock.gray[c]) / np.float32(slopes[c])
-                layers[c] = lookup(balanced * stock.contrast, -2., 3., SCAN_LUT)
-        scan = np.stack(layers, axis=2) @ stock.scanner.T
-    if xe1_ir and settings.stock == 'ir590aero' and settings.ir_filter != 'classic':
-        # E-6 reference scans show much purer reds at medium density than
-        # in pale pink highlights. Suppress scanner cross-talk smoothly
-        # where the red record dominates. Leave whites and blues alone.
-        r, g, b = np.moveaxis(scan, -1, 0)
-        dominance = np.maximum(0., r - np.maximum(g, b)) / (r + .015)
-        purity = dominance * (1. - smoothstep((r - .28) / .42))
-        g *= 1. - .82 * purity
-        b *= 1. - .76 * purity
-        if settings.ir_filter == 'river':
-            # The scan has clean, bright blues with little red flare. Ease
-            # diffuse whites toward paper white without clipping a channel.
-            r *= 1. - .29 * smoothstep((np.minimum(g, b) - r) / .20)
-            white = .47 * smoothstep((np.minimum(np.minimum(r, g), b) - .38) / .48)
-            scan += white[..., None] * (1. - scan)
-    if settings.stock == 'metropolis':
-        scan = metropolis_scan(scan)
-    if settings.scanner != 'original' and settings.scanner_amount:
-        scan = apply_scanner(scan, settings, pitch, mono=stock.sensitivity.shape[0] == 1)
+    if fraction:
+        paper = expose_paper(layers, stock, slopes, settings, pitch)
+    if fraction == 1.:
+        scan = paper
+    else:
+        if layers is not None:
+            scan = _stock_scan(layers, stock, settings, slopes)
+        scan = _scan_finish(scan, stock, settings, pitch, xe1_ir)
+        if fraction:
+            scan += (paper - scan) * fraction
     if settings.strength < 1.:
         scan = mix_lightness(rgb if stock.infrared else clean_conversion(rgb), scan, settings.strength)
     elif boost > 1.:
@@ -557,7 +592,11 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
         scan = bold if boost >= 2. else mix_lightness(creative_print(scan, stock.print_look), bold, boost - 1.)
     elif boost:
         scan = mix_lightness(scan, creative_print(scan, stock.print_look), boost)
+    if boost and fraction and settings.paper in SILVER:
+        # Retain the stronger stock contrast without re-tinting silver prints.
+        gray = (scan @ SRGB_LUMA)[..., None]
+        scan = scan * (1. - fraction) + gray * fraction
     if ir_color:
-        mono = settings.strength >= 1. and stock.sensitivity.shape[0] == 1
+        mono = settings.strength >= 1. and (stock.sensitivity.shape[0] == 1 or silver_print(settings))
         return lighting.finish_ir(scan, ir_color, mono=mono)
     return scan

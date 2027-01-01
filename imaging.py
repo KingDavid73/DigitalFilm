@@ -22,6 +22,7 @@ from infrared import IRCalibration
 from gradation import grade_tones
 from monochrome import MONO_STOCKS, tone_print
 from optics import extra_padding
+from optical_print import PAPERS, SILVER, paper_padding, print_fraction, silver_print
 from virtual_scanner import SCANNERS, scanner_padding
 from print_curve import apply_print
 from corrections import (BRADFORD, LUMA, SRGB_TO_2020, WhiteBalance, contrast, correct_detail,
@@ -353,7 +354,8 @@ class Frame:
         if before:
             return visible
         mono = (settings.saturation <= -100 or
-                (settings.strength >= 1. and STOCKS[settings.stock].sensitivity.shape[0] == 1))
+                (settings.strength >= 1. and
+                 (STOCKS[settings.stock].sensitivity.shape[0] == 1 or silver_print(settings))))
         if settings.roll_side != 'off' or (settings.leak_style != 'off' and settings.leak_amount):
             from film_fog import apply_fog
             apply_fog(visible, settings, x0, y, *size, self.seed, mono)
@@ -391,7 +393,9 @@ class Frame:
         pad = int(np.ceil(3.5 * (stock.halo + max(stock.spread, stock.blur) + cloud) / film_pitch)) + 3
         if settings.strength and not before:
             pad += extra_padding(settings, stock, film_pitch)
-            pad += scanner_padding(settings, film_pitch)
+            # A blend draws two parallel enlargements of the same developed band.
+            scan_pad = scanner_padding(settings, film_pitch) if print_fraction(settings) < 1. else 0
+            pad += max(scan_pad, paper_padding(settings, film_pitch))
         wb = self.balance.transform(settings.temperature, settings.tint)
         if self.ir:
             gains, _ = self.ir.balance(self.pixels, settings.ir_point)
@@ -575,7 +579,17 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
         slug += '-ThreeSpeed'
         description += ' / three-speed stock grain'
     if color is not None:
-        if strength and color.scanner != 'original' and color.scanner_amount:
+        printed = print_fraction(color) if strength else 0.
+        if printed:
+            slug += '-' + color.paper.capitalize()
+            description += (f' / {PAPERS[color.paper]} {color.paper_amount}%'
+                            f' {color.paper_ev:+g} EV contrast {color.paper_contrast:+d}'
+                            f' {color.paper_enlargement}x')
+            if color.paper not in SILVER:
+                description += f' Y{color.paper_yellow:+d} M{color.paper_magenta:+d}'
+            if stock.reversal:
+                description += ' / virtual internegative'
+        if strength and printed < 1. and color.scanner != 'original' and color.scanner_amount:
             slug += '-' + SCANNERS[color.scanner]
             description += f' / {SCANNERS[color.scanner]} scanner {color.scanner_amount}%'
         if strength and color.master_negative:

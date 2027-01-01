@@ -71,7 +71,7 @@ class Engine:
                 self.table_key = (n, capacity)
             return self.table
 
-    def simulate(self, exposure, pitch, stock, settings, slopes, xy, seed, amount):
+    def simulate(self, exposure, pitch, stock, settings, slopes, xy, seed, amount, *, return_density=False):
         """Develop a padded band. Preserve the CPU seeds, grain tables and scan matrix."""
         h, w, channels = exposure.shape
         pixels = I(w*h)
@@ -137,13 +137,19 @@ class Engine:
                     blur(fine, wide, sigma)
                     run('accumulate', result, wide, accumulated, F(amount))
                     result = accumulated
-        mode = 0 if not stock.reversal else (2 if settings.crossover and channels == 3 else 1)
-        run('scan', result, self.scan_lut, fine, params, pixels, I(mode), F(stock.contrast),
-            F((len(SCAN_LUT)-1) / 5))
-        output = np.empty((h, w, channels), dtype='f')
-        cl.enqueue_copy(queue, output, fine, is_blocking=True)
+        # Optical printing needs the developed records before scan inversion.
+        if not return_density:
+            mode = 0 if not stock.reversal else (2 if settings.crossover and channels == 3 else 1)
+            run('scan', result, self.scan_lut, fine, params, pixels, I(mode), F(stock.contrast),
+                F((len(SCAN_LUT)-1) / 5))
+        # Development kernels keep contiguous planes. Only the scan kernel
+        # interleaves those channels into RGB pixels.
+        output = np.empty((channels, h, w) if return_density else (h, w, channels), dtype='f')
+        cl.enqueue_copy(queue, output, result if return_density else fine, is_blocking=True)
         if not np.isfinite(output).all():
             raise RuntimeError('Non-finite film output on GPU.')
+        if return_density:
+            return list(output)
         return output @ stock.scanner.T
 
     def benchmark(self):

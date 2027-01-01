@@ -53,6 +53,14 @@ class OpenCLTests(unittest.TestCase):
         self.compare(Adjustments(development='push', spectral=True, strength=1.8,
                                  emulsion='auto', film_scale='35mm'))
 
+    def test_print_from_developed_density(self):
+        for stock, paper, amount in (('portra400', 'endura', 45), ('velvia50', 'crystal', 100),
+                                     ('trix400', 'fiber', 100)):
+            with self.subTest(stock=stock, paper=paper):
+                self.compare(Adjustments(stock=stock, paper=paper, paper_amount=amount,
+                                         paper_enlargement=1, emulsion='full', scanner='frontier',
+                                         grain=.8, film_scale='35mm', interlayer=True))
+
     def test_native_detail_and_parallel_bands(self):
         pixels = np.random.default_rng(12).integers(0, 65535, (1150, 2170, 3), dtype=np.uint16)
         frame = Frame(pixels, 1.3, 'Test', 100, 72, 0.)

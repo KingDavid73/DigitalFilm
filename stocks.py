@@ -70,7 +70,7 @@ class Stock:
     def metadata(self, key):
         return dict(id=key, name=self.name, description=self.description, color=self.color, box=self.box,
                     experimental=self.experimental, monochrome=self.sensitivity.shape[0] == 1,
-                    hint=self.hint, infrared=self.infrared)
+                    hint=self.hint, infrared=self.infrared, reversal=self.reversal)
 
 
 def separation(inverse, amount):

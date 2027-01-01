@@ -193,16 +193,15 @@ const viewing = (() => {
   function describe() {
     const fmt = job.format==='jpeg' ? 'JPEG · Quality '+job.quality : 'TIFF · sRGB display conversion';
     const sharp = job.amount ? ['','Low','Standard','High'][job.amount]+' sharpening' : 'Output sharpening off';
-    const scan = job.scanner!=='original' && job.scanner_amount && job.strength ?
-      ' · '+scannerProfiles[job.scanner][0]+' '+job.scanner_amount+'%' : '';
+    const process = printProcess(job);
     const target = job.intent==='master' ? '' : intent.selectedOptions[0].text+' · ';
-    $('proofTarget').textContent = target+fmt+' · '+sharp+scan;
+    $('proofTarget').textContent = [target+fmt,sharp,...process].join(' · ');
     $('proofSize').textContent = dims ? dims.join(' × ')+' px'+
       (print(job.intent)?' · '+printSize(dims,job.long_inches):'') : '';
     const hint = full ? 'Judge contrast at viewing size. Check grain and halos at 100%.' :
       job.master_negative ? 'Choose Render proof to develop the master negative at full size before resizing. No file is saved.' :
       'Full rendering can take a few minutes. No file is saved.';
-    const caveat = print(job.intent) ? 'Paper color and printer profiles are not simulated.' :
+    const caveat = print(job.intent) ? 'Your lab’s printer and paper profile may differ from the screen preview.' :
       job.intent==='phone' ? 'Device color and app recompression are not simulated.' :
       'Color depends on your display.';
     $('proofNote').textContent = hint+' '+caveat;

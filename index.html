@@ -608,7 +608,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
               </svg>Grain
             </button>
             <button id="darkroom" aria-pressed="false" aria-controls="darkroomPanel"
-                    title="Halation, bloom, diffusion, virtual scanners, print curves and black-and-white filters">Darkroom</button>
+                    title="Halation, bloom, diffusion, virtual scanners, optical printing, print curves and black-and-white filters">Darkroom</button>
             <button id="effects" aria-pressed="false" aria-controls="effectsPanel" aria-label="Film effects"
                     title="Film borders, light leaks and partial frames">FX</button>
           </div>
@@ -683,6 +683,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           <div id="roomTabs" role="group" aria-label="Darkroom tools">
             <button id="glowTab" data-group="glow" aria-pressed="true" aria-controls="glowTools">Glow</button>
             <button id="scannerTab" data-group="scanner" aria-pressed="false" aria-controls="scannerTools">Scanner</button>
+            <button id="paperTab" data-group="paper" aria-pressed="false" aria-controls="paperTools">Paper</button>
             <button data-group="print" aria-pressed="false" aria-controls="printTools">Print</button>
             <button id="monoTab" data-group="mono" aria-pressed="false" aria-controls="monoTools">B&amp;W</button>
           </div>
@@ -696,9 +697,30 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           <p id="roomStrength" hidden>Raise Film strength to see this effect.</p>
           <fieldset id="roomControls">
             <div id="scannerTools" hidden>
-              <div id="scannerChoices" role="group" aria-label="Virtual scanner profiles" aria-describedby="scannerHint"></div>
-              <div id="scannerAmount"></div>
-              <p id="scannerHint">These profiles approximate different scan styles. Use 6× diff to compare with Original.</p>
+              <div id="scannerPause" hidden>
+                <p>Paper at 100% replaces the scan. Reduce the paper amount to blend in your scanner.</p>
+                <button id="openPaper">Open Paper</button>
+              </div>
+              <fieldset id="scannerSetup">
+                <div id="scannerChoices" role="group" aria-label="Virtual scanner profiles" aria-describedby="scannerHint"></div>
+                <div id="scannerAmount"></div>
+                <p id="scannerHint">These profiles approximate different scan styles. Use 6× diff to compare with Original.</p>
+              </fieldset>
+            </div>
+            <div id="paperTools" hidden>
+              <div id="paperChoices" role="group" aria-label="Photographic paper"></div>
+              <p id="paperHint"></p>
+              <div id="paperSettings" hidden>
+                <div id="paperAmount"></div>
+                <div id="paperExposure"></div>
+                <p>More exposure darkens the print. Choose 1× for a contact print.</p>
+                <div id="paperFilters">
+                  <div class="roomHeading">Enlarger filters</div>
+                  <div id="paperFiltration"></div>
+                  <p>Raise Yellow for a bluer print or Magenta for a greener print.</p>
+                </div>
+                <p id="paperSlide" hidden>Slide film prints through a simulated internegative.</p>
+              </div>
             </div>
             <div id="glowTools">
               <div id="glowLooks" class="roomLooks" role="group" aria-label="Glow presets"></div>
@@ -1374,7 +1396,7 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',paper:'Paper',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
   } else if (settings.dust_view) {
     $('originalFlag').hidden = false;
     $('originalFlag').textContent = 'Visualize dust · Preview only';
@@ -2036,7 +2058,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('colorTabs'), $('roomTabs'), $('scannerChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
+for (const group of [$('colorTabs'), $('roomTabs'), $('scannerChoices'), $('paperChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();

@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.22.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.23.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.22.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.23.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -202,7 +202,7 @@ th,td{padding:4px 7px}
 <a href="#film"><span>08</span>Choose a film look</a>
 <a href="#stocks"><span>09</span>Film stock guide</a>
 <a href="#grain"><span>10</span>Grain &amp; film scale</a>
-<a href="#darkroom"><span>11</span>Glow, scanners &amp; print</a>
+<a href="#darkroom"><span>11</span>Scanners, paper &amp; print</a>
 <a href="#effects"><span>12</span>Film borders, leaks &amp; roll ends</a>
 <a href="#infrared"><span>13</span>590 nm infrared</a>
 <div class="label">Local edits</div>
@@ -445,7 +445,7 @@ th,td{padding:4px 7px}
 <div class="tip"><b>One layer at a time.</b> Switch off Stock grain while tuning Scan grain. Turn it back on only if the combined result works at your intended viewing size. Both layers become part of the finished JPEG or TIFF.</div>
 </section>
 <section id="darkroom" data-group="Film &amp; print">
-<div class="cap">11 &nbsp;/&nbsp; Film &amp; print</div><h2>Glow, scanners &amp; print</h2>
+<div class="cap">11 &nbsp;/&nbsp; Film &amp; print</div><h2>Scanners, paper &amp; print</h2>
 <p class="lead">Use the Darkroom panel to shape what happens near bright lights, deep shadows and the paper white of a print.</p>
 <h3>Night streets and bright windows</h3>
 <ul>
@@ -465,6 +465,25 @@ th,td{padding:4px 7px}
 </table>
 <p>Use <b>Amount</b> to blend with Original. The group checkbox temporarily bypasses the profile. <b>6× diff</b> shows the absolute change against Original with the same film and grain. Black means unchanged. Select <b>Full size → 100%</b> to judge the optical effect. The separate <a href="#grain">Scan grain</a> adds texture after grading.</p>
 <p>Use <b>Apply to… → Virtual scanner</b> to copy the look. Clean RAW, Camera and Film at 0% bypass the scanner. See <a href="#export">Film render</a> for smaller exports.</p>
+<h3 id="paper">Make an optical print</h3>
+<p>Select <b>Film</b> with strength above zero and open <b>Darkroom → Paper</b>. Choose a paper to project light through the developed film and its grain. The virtual enlarger and paper spread the light, then the paper develops its own tones and colors. Slides use a simulated internegative. Clean RAW, Camera and 0% film bypass this stage.</p>
+<table>
+<tr><th>Paper</th><th>Try it on</th></tr>
+<tr><td>ENDURA Premier</td><td>Portra 400. Compare the density of shadows and the transition into bright skin or clouds.</td></tr>
+<tr><td>Crystal Archive</td><td>Paint, foliage and blue skies. Compare with ENDURA for stronger color separation and brighter whites.</td></tr>
+<tr><td>Pearl</td><td>Bright reflections. Look for gentler highlights and more spread around small details.</td></tr>
+<tr><td>Fiber</td><td>Tri-X or a color negative. Try this black-and-white print for open shadows and a softer black.</td></tr>
+<tr><td>RC</td><td>Use the same negative for a black-and-white print with deeper blacks and crisper edges.</td></tr>
+</table>
+<ol>
+<li>Choose <b>Amount</b>. At 100% the print replaces the virtual scanner. At 0% or <b>Off</b> you see the scan. Try 50% to blend the two. The scanner choice stays saved.</li>
+<li>Make a test strip with <b>Exposure</b>. More enlarger light makes the paper darker. Try −0.1 EV to lighten it or +0.1 EV to darken it. This leaves the exposure of the negative alone.</li>
+<li>Use <b>Contrast</b> to soften or harden the paper around middle gray. On color papers, increase <b>Yellow</b> for a bluer print or <b>Magenta</b> for a greener one. Reduce either for the opposite shift.</li>
+<li>Compare <b>Enlarge</b> at 1× (contact, no projection lens) and 6× at <b>Full size → 100%</b>. This changes how paper scatter and lens softness affect grain. The crop and export dimensions stay fixed.</li>
+<li>Choose <b>6× diff</b> to see the change from your scan with the same negative. Black means unchanged. For a smaller export choose <b>Export → Film render → Master negative</b> and <b>Preview output → Render proof</b> to see the native print reduced to delivery size.</li>
+</ol>
+<p>Use <b>Apply to… → Photographic paper</b> to share just these settings. For a neutral silver print start with 100% Film and 100% Fiber or RC. Lower film strength can bring original color back. Later color grading and toning still apply.</p>
+<p>These paper styles approximate diffuse reflected light. A screen cannot show the changing sheen of Pearl as you tilt the print. For a specific printer or lab, use its own color-managed proofing process.</p>
 <h3>Shape a print</h3>
 <p><b>Darkroom → Print</b> also works with Clean RAW. Toe softens detail separation near black, Midtones changes contrast, Shoulder softens bright transitions and Fade lifts the black floor. Start with <b>Soft</b>, <b>Punch</b> or <b>Matte</b> before editing points. These presets replace the print group, including its custom curve.</p>
 <ol>
@@ -751,7 +770,7 @@ th,td{padding:4px 7px}
 </ol>
 <h3>When will it run?</h3>
 <p>Digital Film enables a GPU if its processing time is at least 5% lower and the largest difference in any tested linear RGB channel is at most 0.00001, with white at 1. It saves the choice on this computer. <b>Auto</b> means the saved card and driver will be checked on the next eligible export. A card, driver or processing update can require a new test.</p>
-<p>Use <b>Film</b> with strength above zero and at least two million pixels before borders or margins. Direct uses the output size. Master negative uses the cropped native size, even for a smaller export. Stock response, detail, stock grain and scan conversion can run on the GPU for individual exports, batches and full proofs. The rest of the edit stays on CPU, including RAW decoding, masks, scan grain and file encoding. Fast, Fit and 100% previews keep their normal CPU rendering.</p>
+<p>Use <b>Film</b> with strength above zero and at least two million pixels before borders or margins. Direct uses the output size. Master negative uses the cropped native size, even for a smaller export. Stock response, detail, stock grain and scan conversion can run on the GPU for individual exports, batches and full proofs. With Paper active, the GPU can develop the negative and the CPU handles optical printing and any scan blend. RAW decoding, masks, scan grain and file encoding also run on CPU. Fast, Fit and 100% previews keep their normal CPU rendering.</p>
 <h3>If the test stays on CPU</h3>
 <p>The installer includes the software needed to use a compatible OpenCL graphics driver. If the card is unavailable, check the manufacturer's driver and try again. Some GPUs lack the required double precision support. The CPU still runs the full simulation.</p>
 <p>If a GPU error interrupts an export, Digital Film restarts that image on CPU and switches acceleration off. Choose <b>CPU only</b> to remove the saved preference yourself. Changing this setting leaves your photo edits intact.</p>
@@ -814,7 +833,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.22.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.23.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

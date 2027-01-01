@@ -30,6 +30,7 @@ from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
 from film_effects import effect_settings, film_layout
 from virtual_scanner import scanner_settings
+from optical_print import paper_settings
 from gpu_manager import GpuManager
 from local_light import LocalLight
 from lens_tools import LensTools
@@ -184,6 +185,8 @@ def without_group(settings, group):
         return replace(settings, hsl=Adjustments.hsl)
     if group == 'glow':
         return replace(settings, halation='stock', bloom=0, diffusion=0)
+    if group == 'paper':
+        return replace(settings, paper='off')
     if group == 'scanner':
         return replace(settings, scanner='original')
     if group == 'print':
@@ -592,7 +595,7 @@ class Library:
             raise ValueError('Choose a film render mode.')
         settings = Adjustments(
             **darkroom_settings(data), **color_settings(data), **effect_settings(data),
-            **scanner_settings(data), master_negative=data.get('master_negative', False),
+            **scanner_settings(data), **paper_settings(data), master_negative=data.get('master_negative', False),
             development=development,
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),
