@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import struct
 import tempfile
+import weakref
 import zlib
 
 import numpy as np
@@ -21,6 +22,7 @@ from infrared import IRCalibration
 from gradation import grade_tones
 from monochrome import MONO_STOCKS, tone_print
 from optics import extra_padding
+from virtual_scanner import SCANNERS, scanner_padding
 from print_curve import apply_print
 from corrections import (BRADFORD, LUMA, SRGB_TO_2020, WhiteBalance, contrast, correct_detail,
                          detail_radii, detail_signal, noise_profile, saturate, vibrance)
@@ -209,6 +211,39 @@ def resize(pixels, size):
     return result
 
 
+def resize_linear(pixels, size):
+    """Resize in linear light with signed and above-white samples intact."""
+    if pixels.shape[:2] == size[::-1]:
+        return pixels
+    result = np.empty((size[1], size[0], 3), dtype=np.float32)
+    for c in range(3):
+        # Use a single float plane at a time to limit peak memory.
+        plane = Image.fromarray(np.ascontiguousarray(pixels[..., c]))
+        result[..., c] = np.asarray(plane.resize(size, Image.Resampling.LANCZOS))
+    return result
+
+
+@dataclass
+class _MasterCache:
+    """One slot shared by a frame and its repaired / straightened variants."""
+    source: weakref.ReferenceType | None = None
+    recipe: tuple = ()
+    pixels: np.ndarray | None = None
+
+    def get(self, frame, recipe):
+        if self.source is not None and self.source() is frame and recipe == self.recipe:
+            return self.pixels
+        self.source, self.recipe, self.pixels = None, (), None
+        return None
+
+    def store(self, frame, recipe, pixels):
+        # A 50R scan takes ~585 MiB. Larger frames can render without
+        # leaving a large idle allocation between exports.
+        if pixels.nbytes <= 768 * 1024**2:
+            pixels.flags.writeable = False
+            self.source, self.recipe, self.pixels = weakref.ref(frame), recipe, pixels
+
+
 @dataclass
 class Frame:
     pixels: np.ndarray
@@ -224,6 +259,7 @@ class Frame:
     noise: np.ndarray | None = None
     ir: IRCalibration | None = None
     sensor: dict | None = None
+    _master: _MasterCache = field(default_factory=_MasterCache, repr=False, compare=False)
 
     @classmethod
     def open(cls, path, infrared=False):
@@ -282,6 +318,53 @@ class Frame:
     def photo(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
               preview_limit=1600, camera_look=None, lighting=None, *,
               proof_tiff=False, color_preview=None, lens=None, accelerator=None):
+        if (settings.master_negative and settings.strength > 0 and not preview
+                and detail is None and not before and camera_look is None):
+            # Dimensions, encoding, margins and output sharpening can vary
+            # without developing a second negative or reseeding the grain.
+            recipe = (settings, lighting, lens, getattr(accelerator, 'fingerprint', None))
+            master = self._master.get(self, recipe)
+            if master is None:
+                master = self._render(settings, lighting=lighting, lens=lens,
+                                      accelerator=accelerator, linear_master=True)
+                self._master.store(self, recipe, master)
+            size = size_for(master.shape, edge)
+            scaled = resize_linear(master, size)
+            width, height = size
+            out = np.empty((height, width, 3), dtype=np.uint16 if tiff else np.uint8)
+            rows = max(128, min(1024, 1_600_000 // width))
+            for y in range(0, height, rows):
+                # Finishing may edit its input in place.
+                visible = scaled[y:y+rows]
+                if scaled is master:
+                    visible = visible.copy()
+                visible = self._finish(visible, settings, tiff, False, 0, y, size, max(size))
+                out[y:y+rows] = encode(visible, tiff)
+            return out
+        return self._render(settings, edge, tiff, preview, detail, before, preview_limit,
+                            camera_look, lighting, proof_tiff=proof_tiff, color_preview=color_preview,
+                            lens=lens, accelerator=accelerator)
+
+    def _finish(self, visible, settings, tiff, before, x0, y, size, export_edge):
+        """Apply output-space adjustments after the last resize."""
+        if settings.highlight_color:
+            from highlight_color import retain_highlights
+            visible = retain_highlights(visible, settings, SRGB_TO_ROMM if tiff else None)
+        if before:
+            return visible
+        mono = (settings.saturation <= -100 or
+                (settings.strength >= 1. and STOCKS[settings.stock].sensitivity.shape[0] == 1))
+        if settings.roll_side != 'off' or (settings.leak_style != 'off' and settings.leak_amount):
+            from film_fog import apply_fog
+            apply_fog(visible, settings, x0, y, *size, self.seed, mono)
+        if settings.scan_enabled and settings.scan_amount:
+            apply_scan_grain(visible, (x0, y), self.seed, settings, export_edge,
+                             export_edge / max(size), mono)
+        return visible
+
+    def _render(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
+                preview_limit=1600, camera_look=None, lighting=None, *,
+                proof_tiff=False, color_preview=None, lens=None, accelerator=None, linear_master=False):
         """Render with overlap so filters see real neighbors at band and crop edges."""
         size = size_for(self.pixels.shape, edge)
         export_edge = max(size)
@@ -308,6 +391,7 @@ class Frame:
         pad = int(np.ceil(3.5 * (stock.halo + max(stock.spread, stock.blur) + cloud) / film_pitch)) + 3
         if settings.strength and not before:
             pad += extra_padding(settings, stock, film_pitch)
+            pad += scanner_padding(settings, film_pitch)
         wb = self.balance.transform(settings.temperature, settings.tint)
         if self.ir:
             gains, _ = self.ir.balance(self.pixels, settings.ir_point)
@@ -347,7 +431,7 @@ class Frame:
             # Tiny rounding changes can otherwise flip a grain count at an edge.
             left -= left % 16
             right += (width - right) % 16
-        out = np.empty((h, w, 3), np.uint16 if tiff else np.uint8)
+        out = np.empty((h, w, 3), np.float32 if linear_master else np.uint16 if tiff else np.uint8)
         # A temporary pre-grade buffer serves only the HSL eyedropper and
         # range mask. Use the same preview coordinates before padding.
         samples = clipped = shadows = None
@@ -364,15 +448,6 @@ class Frame:
                    or any(any(row) for row in settings.hsl))
         if grading:
             from color_grade import apply_color
-        if settings.highlight_color:
-            from highlight_color import retain_highlights
-        fog = not before and (settings.roll_side != 'off' or
-                              (settings.leak_style != 'off' and settings.leak_amount))
-        if fog:
-            from film_fog import apply_fog
-        apply_grain = not before and settings.scan_enabled and settings.scan_amount
-        mono = (settings.saturation <= -100 or
-                (settings.strength >= 1. and stock.sensitivity.shape[0] == 1))
         rows = max(128, min(1024, 1_600_000 // w))
 
         def draw_band(y):
@@ -427,13 +502,11 @@ class Frame:
                 visible = tone_print(visible, settings)
             if lens:
                 lens.finish(visible, x0, y, width, height)
-            if settings.highlight_color:
-                visible = retain_highlights(visible, settings, SRGB_TO_ROMM if tiff or proof_tiff else None)
-            if fog:
-                apply_fog(visible, settings, x0, y, width, height, self.seed, mono)
-            if apply_grain:
-                apply_scan_grain(visible, (x0, y), self.seed, settings, export_edge,
-                                 export_edge / max(size), mono)
+            if linear_master:
+                out[y-y0:end-y0] = visible
+                return
+            visible = self._finish(visible, settings, tiff or proof_tiff, before,
+                                   x0, y, size, export_edge)
             if clipped is not None or shadows is not None:
                 destination = visible @ SRGB_TO_ROMM.T if proof_tiff or tiff else visible
                 if clipped is not None:
@@ -502,6 +575,12 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
         slug += '-ThreeSpeed'
         description += ' / three-speed stock grain'
     if color is not None:
+        if strength and color.scanner != 'original' and color.scanner_amount:
+            slug += '-' + SCANNERS[color.scanner]
+            description += f' / {SCANNERS[color.scanner]} scanner {color.scanner_amount}%'
+        if strength and color.master_negative:
+            slug += '-Master'
+            description += ' / master negative'
         if strength and stock is PORTRA:
             if color.development != 'normal':
                 mode = {'push': 'EI800-Push1', 'pull': 'EI200-Pull1',

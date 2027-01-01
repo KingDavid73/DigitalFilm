@@ -2,10 +2,19 @@
 // with bypassed groups restored to their defaults, leaving the edit untouched.
 const roomGroups = {
   glow: {halation:'stock', halo_amount:70, halo_radius:55, halo_threshold:1.5, halo_tint:85, bloom:0, diffusion:0},
+  scanner: {scanner:'original', scanner_amount:100},
   print: {tone_curve:[], black_point:0, white_point:0, print_toe:0, print_contrast:0, print_shoulder:0, print_fade:0},
   mono: {mono_filter:'none', filter_strength:100, filter_compensate:true, print_tone:'neutral', tone_amount:60}
 };
-const roomDefaults = Object.assign({glow_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
+const roomDefaults = Object.assign({glow_on:true, scanner_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
+const scannerProfiles = {
+  original: ['Original','Stock response'],
+  frontier: ['Frontier','Deep blacks'],
+  noritsu: ['Noritsu','Open shadows'],
+  drum: ['Drum','Fine detail'],
+  minilab: ['Minilab','Bold contrast'],
+  neutral: ['Neutral','Room to edit']
+};
 const silverStocks = ['trix400', 'hp5plus', 'delta3200'];
 const silverFilm = s => s.base==='film' && !s.infrared && silverStocks.includes(s.standard.stock);
 
@@ -73,6 +82,7 @@ function initDarkroom() {
     if (swatch) button.style.setProperty('--filter',swatch);
     buttons.push({button,values});
     parent.append(button);
+    return button;
   }
   for (const [group, presets] of Object.entries(looks)) {
     for (const [name,values] of Object.entries(presets))
@@ -80,6 +90,13 @@ function initDarkroom() {
   }
   for (const mode of ['Stock','Off','Custom'])
     choice($('halationMode'),mode,{halation:mode.toLowerCase()});
+  for (const [scanner,[name,hint]] of Object.entries(scannerProfiles)) {
+    const button = choice($('scannerChoices'),name,{scanner});
+    button.dataset.scanner = scanner;
+    const caption = document.createElement('small');
+    caption.textContent = hint;
+    button.append(caption);
+  }
   for (const [name,swatch] of Object.entries({None:'transparent',Yellow:'#fcce56',Orange:'#f4913e',
                                              Red:'#ec5c4a',Green:'#89c77e',Blue:'#69abe7'}))
     choice($('filterChoices'),name,{mono_filter:name.toLowerCase()},swatch);
@@ -95,6 +112,7 @@ function initDarkroom() {
   add('haloColor','halo_tint','Warmth','Neutral reflection at 0%, deep red at 100%');
   add('opticalSliders','bloom','Bloom','Spread neutral light around bright sources');
   add('opticalSliders','diffusion','Diffusion','Soften local contrast throughout the image');
+  add('scannerAmount','scanner_amount','Amount','Blend the selected scanner with the stock response. 0% keeps the original scan.');
   for (const [key,label,help] of [
     ['black_point','Black point','Open the shadows to the left or deepen the black cutoff to the right'],
     ['white_point','White point','Leave highlight headroom to the left or brighten whites to the right'],
@@ -148,6 +166,8 @@ function initDarkroom() {
     const film = edit.base==='film', silver = silverFilm(edit);
     const mono = stocks.get(currentProfile().stock)?.monochrome;
     $('glowTab').hidden = !film;
+    $('scannerTab').hidden = !film;
+    $('scannerAmount').hidden = edit.scanner==='original';
     $('monoTab').hidden = !film || edit.infrared;
     if (!film && active!=='print') return show('print');
     if (edit.infrared && active==='mono') return show('glow');
@@ -159,7 +179,7 @@ function initDarkroom() {
     $('roomStrength').hidden = !low || needsStock;
     $('roomControls').disabled = low && !needsStock;
     $('roomEnable').checked = edit[active+'_on'];
-    $('roomLabel').textContent = {glow:'Glow',print:'Print curve',mono:'B&W'}[active];
+    $('roomLabel').textContent = {glow:'Glow',scanner:'Virtual scanner',print:'Print curve',mono:'B&W'}[active];
     $('roomDiff').disabled = low || needsStock || !edit[active+'_on'];
     if ($('roomDiff').disabled) endProof();
     $('roomControls').classList.toggle('bypassed',!edit[active+'_on'] && !needsStock);
@@ -175,7 +195,8 @@ function initDarkroom() {
     const print = edit.print_on && Object.keys(roomGroups.print).some(k=>k==='tone_curve'?edit[k].some(([x,y])=>x!==y):edit[k]);
     const bw = silver && edit.strength && edit.mono_on &&
       ((edit.mono_filter!=='none' && edit.filter_strength) || (edit.print_tone!=='neutral' && edit.tone_amount));
-    $('darkroom').classList.toggle('active',Boolean(glow || print || bw));
+    const scanner = film && edit.strength && edit.scanner_on && edit.scanner!=='original' && edit.scanner_amount;
+    $('darkroom').classList.toggle('active',Boolean(glow || scanner || print || bw));
   }
   function normalize(settings) {
     for (const [key,defaults] of Object.entries(roomGroups)) {

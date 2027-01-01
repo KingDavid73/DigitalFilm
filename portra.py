@@ -15,6 +15,7 @@ from infrared import sensor_records
 from monochrome import filter_records
 from optics import apply_optics
 from stocks import STOCKS
+from virtual_scanner import apply_scanner
 
 # A virtual scan, expressed as linear output vs. balanced negative log exposure.
 # The print shoulder is a rendering choice, separate from Kodak's film curves.
@@ -108,6 +109,9 @@ class Adjustments:
     roll_side: str = 'off'
     roll_cut: int = 25
     roll_finish: str = 'burn'
+    scanner: str = 'original'
+    scanner_amount: int = 100
+    master_negative: bool = False
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -542,6 +546,8 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
             scan += white[..., None] * (1. - scan)
     if settings.stock == 'metropolis':
         scan = metropolis_scan(scan)
+    if settings.scanner != 'original' and settings.scanner_amount:
+        scan = apply_scanner(scan, settings, pitch, mono=stock.sensitivity.shape[0] == 1)
     if settings.strength < 1.:
         scan = mix_lightness(rgb if stock.infrared else clean_conversion(rgb), scan, settings.strength)
     elif boost > 1.:

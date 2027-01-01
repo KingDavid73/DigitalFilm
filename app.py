@@ -29,6 +29,7 @@ from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
 from film_effects import effect_settings, film_layout
+from virtual_scanner import scanner_settings
 from gpu_manager import GpuManager
 from local_light import LocalLight
 from lens_tools import LensTools
@@ -183,6 +184,8 @@ def without_group(settings, group):
         return replace(settings, hsl=Adjustments.hsl)
     if group == 'glow':
         return replace(settings, halation='stock', bloom=0, diffusion=0)
+    if group == 'scanner':
+        return replace(settings, scanner='original')
     if group == 'print':
         return replace(settings, black_point=0, white_point=0, print_toe=0,
                        print_contrast=0, print_shoulder=0, print_fade=0, tone_curve=())
@@ -585,8 +588,11 @@ class Library:
         development = data.get('development', 'normal')
         if not isinstance(development, str) or development not in DEVELOPMENT:
             raise ValueError('Select an available Portra development setting.')
+        if type(data.get('master_negative', False)) is not bool:
+            raise ValueError('Choose a film render mode.')
         settings = Adjustments(
             **darkroom_settings(data), **color_settings(data), **effect_settings(data),
+            **scanner_settings(data), master_negative=data.get('master_negative', False),
             development=development,
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),

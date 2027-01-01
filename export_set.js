@@ -124,7 +124,9 @@ const setExport = (() => {
     if (busy || !edgeValid()) return;
     const files = new Map(photoBrowser.opened().map(f=>[f.id,f]));
     const size = $('edge').value === 'custom' ? $('custom').value+' px' : $('edge').selectedOptions[0].text;
-    $('setFormat').textContent = format.toUpperCase()+' · '+size+' · '+options().intent;
+    const target = $('viewIntent');
+    $('setFormat').textContent = format.toUpperCase()+' · '+size+
+      (target.value==='master' ? '' : ' · '+target.selectedOptions[0].text);
     status.textContent = '';
     list.replaceChildren();
     jobs = [];
@@ -144,6 +146,16 @@ const setExport = (() => {
       row.append(label,note);
       list.append(row);
       const settings = {...options(id,state,f.raw),before:false,view:'fit'};
+      const process = [];
+      if (settings.strength && settings.scanner!=='original' && settings.scanner_amount)
+        process.push(scannerProfiles[settings.scanner][0]+' '+settings.scanner_amount+'%');
+      if (settings.master_negative) process.push('Master negative');
+      if (process.length) {
+        const detail = document.createElement('span');
+        detail.className = 'muted setProcess';
+        detail.textContent = process.join(' · ');
+        name.append(detail);
+      }
       jobs.push({row,check,badge,note,settings,done:false});
     }
     roll.hidden = !jobs.some(printsFrame);

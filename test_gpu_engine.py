@@ -64,3 +64,6 @@ class OpenCLTests(unittest.TestCase):
         np.testing.assert_allclose(frame.photo(s, tiff=True), a, rtol=0, atol=1)
         detail = frame.photo(s, tiff=True, preview=True, detail=(.5, 735/1150, 380, 230))
         np.testing.assert_allclose(a[620:850, 895:1275], detail, rtol=0, atol=1)
+        master = replace(s, scanner='frontier', master_negative=True)
+        accelerated = frame.photo(master, edge=720, tiff=True, accelerator=self.engine)
+        np.testing.assert_allclose(accelerated, frame.photo(master, edge=720, tiff=True), rtol=0, atol=1)

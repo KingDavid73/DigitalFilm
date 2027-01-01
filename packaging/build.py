@@ -43,6 +43,7 @@ WHEELS = {
 APP = ['manual.html', 'raw_formats.py', 'intent_client.py', 'chatgpt_auth.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
        'app.py', 'browse_preview.py', 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
        'gpu_manager.py', 'gpu_engine.py', 'film_kernels.cl', 'gpu_settings.js', 'gpu_settings.css',
+       'virtual_scanner.py',
        'camera_look.py', 'corrections.py', 'desktop.py', 'development.py', 'export_sizes.py', 'gradation.py',
        'imaging.py', 'index.html', 'local_light.py', 'lens_tools.py', 'lens_tools.css', 'lens_tools.js',
        'brush.py', 'brush.js', 'brush.css', 'film_effects.py', 'film_border.py', 'film_fog.py',

@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.21.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.22.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.21.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.22.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -202,7 +202,7 @@ th,td{padding:4px 7px}
 <a href="#film"><span>08</span>Choose a film look</a>
 <a href="#stocks"><span>09</span>Film stock guide</a>
 <a href="#grain"><span>10</span>Grain &amp; film scale</a>
-<a href="#darkroom"><span>11</span>Glow, curves &amp; filters</a>
+<a href="#darkroom"><span>11</span>Glow, scanners &amp; print</a>
 <a href="#effects"><span>12</span>Film borders, leaks &amp; roll ends</a>
 <a href="#infrared"><span>13</span>590 nm infrared</a>
 <div class="label">Local edits</div>
@@ -445,7 +445,7 @@ th,td{padding:4px 7px}
 <div class="tip"><b>One layer at a time.</b> Switch off Stock grain while tuning Scan grain. Turn it back on only if the combined result works at your intended viewing size. Both layers become part of the finished JPEG or TIFF.</div>
 </section>
 <section id="darkroom" data-group="Film &amp; print">
-<div class="cap">11 &nbsp;/&nbsp; Film &amp; print</div><h2>Glow, curves &amp; filters</h2>
+<div class="cap">11 &nbsp;/&nbsp; Film &amp; print</div><h2>Glow, scanners &amp; print</h2>
 <p class="lead">Use the Darkroom panel to shape what happens near bright lights, deep shadows and the paper white of a print.</p>
 <h3>Night streets and bright windows</h3>
 <ul>
@@ -453,6 +453,18 @@ th,td{padding:4px 7px}
 <li><b>Bloom</b> spreads light around bright areas. <b>Diffusion</b> reduces contrast more broadly. Try <b>Neon</b> or <b>Mist</b> and use <b>Hold solo</b> when Bloom or Diffusion is active.</li>
 <li><b>Glow</b> requires a film or infrared stock above 0% strength. Monochrome omits Warmth.</li>
 </ul>
+<h3>Choose a virtual scanner</h3>
+<p>Select <b>Film</b> with strength above zero, then open <b>Darkroom → Scanner</b>. Start with <b>Original</b> to keep the stock’s usual scan. The other profiles approximate lab styles through optical sampling, tone, edge detail and color separation. They have no device calibration.</p>
+<table>
+<tr><th>Profile</th><th>What to look for</th></tr>
+<tr><td>Frontier</td><td>Deeper blacks and rich color. Check dark paint and faces in shade.</td></tr>
+<tr><td>Noritsu</td><td>Open shadows and softer highlights. Try a backlit portrait.</td></tr>
+<tr><td>Drum</td><td>Subtle edge definition close to the original tones. Inspect fine lettering at 100%.</td></tr>
+<tr><td>Minilab</td><td>Brighter midtones and punchy color. Lower Amount if reds become too strong.</td></tr>
+<tr><td>Neutral</td><td>Gentler contrast and restrained color for further editing.</td></tr>
+</table>
+<p>Use <b>Amount</b> to blend with Original. The group checkbox temporarily bypasses the profile. <b>6× diff</b> shows the absolute change against Original with the same film and grain. Black means unchanged. Select <b>Full size → 100%</b> to judge the optical effect. The separate <a href="#grain">Scan grain</a> adds texture after grading.</p>
+<p>Use <b>Apply to… → Virtual scanner</b> to copy the look. Clean RAW, Camera and Film at 0% bypass the scanner. See <a href="#export">Film render</a> for smaller exports.</p>
 <h3>Shape a print</h3>
 <p><b>Darkroom → Print</b> also works with Clean RAW. Toe softens detail separation near black, Midtones changes contrast, Shoulder softens bright transitions and Fade lifts the black floor. Start with <b>Soft</b>, <b>Punch</b> or <b>Matte</b> before editing points. These presets replace the print group, including its custom curve.</p>
 <ol>
@@ -611,6 +623,14 @@ th,td{padding:4px 7px}
 <tr><td>TIFF</td><td>16-bit ProPhoto RGB. The default format. Open it in a color-managed editor that respects the profile.</td></tr>
 </table>
 <p>Both formats include the developed look, crop and grain in a single image. Camera EXIF is not copied. Keep the <a href="#sessions">session</a> if you want the adjustments and layers to remain editable.</p>
+<h3>Film render</h3>
+<p>Choose <b>Export → Film render</b> for individual photos and sets. Your saved session remembers the choice. Film strength must be above zero. Clean RAW and Camera bypass this setting.</p>
+<ul>
+<li><b>Direct</b> develops at the export size. This is the faster default for small files.</li>
+<li><b>Master negative</b> develops the full cropped frame, including stock grain and your <a href="#darkroom">scanner</a>. It then reduces the image in linear light. Try this with distant streetlights, fine lettering or foliage. At full size both methods give the same image.</li>
+</ul>
+<p>To compare at a sharing size, choose a smaller long edge and use <b>Preview output → Render proof</b> for each mode. The editor and quick proof stay on the fast path. <b>Output for → Master</b> simply leaves output sharpening off.</p>
+<p>The first master takes a full render. Changing size or format can reuse the most recent scan for that frame and recipe. The in-memory cache holds one image up to 768 MiB, about 585 MiB for an uncropped GFX 50R. Larger scans render again when needed. No separate negative file is saved. Highlight protection, light leaks, scan grain, borders, margins and output sharpening follow resizing.</p>
 <h3>Remember a OneDrive folder</h3>
 <ol>
 <li>Scroll to <b>Export → Save to → Change</b>. Pick a writable folder in your locally synced OneDrive directory.</li>
@@ -731,7 +751,7 @@ th,td{padding:4px 7px}
 </ol>
 <h3>When will it run?</h3>
 <p>Digital Film enables a GPU if its processing time is at least 5% lower and the largest difference in any tested linear RGB channel is at most 0.00001, with white at 1. It saves the choice on this computer. <b>Auto</b> means the saved card and driver will be checked on the next eligible export. A card, driver or processing update can require a new test.</p>
-<p>Use <b>Film</b> with strength above zero and at least two million pixels in the exported photo before adding borders or platform margins. Stock response, detail, stock grain and scan conversion can run on the GPU for individual exports, batches and full proofs. The rest of the edit stays on CPU, including RAW decoding, masks, scan grain and file encoding. Fast, Fit and 100% previews keep their normal CPU rendering.</p>
+<p>Use <b>Film</b> with strength above zero and at least two million pixels before borders or margins. Direct uses the output size. Master negative uses the cropped native size, even for a smaller export. Stock response, detail, stock grain and scan conversion can run on the GPU for individual exports, batches and full proofs. The rest of the edit stays on CPU, including RAW decoding, masks, scan grain and file encoding. Fast, Fit and 100% previews keep their normal CPU rendering.</p>
 <h3>If the test stays on CPU</h3>
 <p>The installer includes the software needed to use a compatible OpenCL graphics driver. If the card is unavailable, check the manufacturer's driver and try again. Some GPUs lack the required double precision support. The CPU still runs the full simulation.</p>
 <p>If a GPU error interrupts an export, Digital Film restarts that image on CPU and switches acceleration off. Choose <b>CPU only</b> to remove the saved preference yourself. Changing this setting leaves your photo edits intact.</p>
@@ -794,7 +814,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.21.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.22.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

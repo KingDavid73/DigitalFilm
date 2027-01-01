@@ -15,6 +15,7 @@ from print_curve import parse_points
 from repairs import parse_repairs
 from stocks import STOCKS
 from straighten import parse_crop
+from virtual_scanner import SCANNERS, scanner_settings
 
 
 MAX_SESSION_BYTES = 20 * 1024**2
@@ -50,6 +51,9 @@ def _validate_edit(edit):
     """Reject malformed nested controls before they can be saved and restored."""
     if not isinstance(edit, dict) or edit.get('base', 'film') not in ('film', 'clean', 'camera'):
         raise ValueError('Invalid photo edit.')
+    scanner_settings(edit)
+    if type(edit.get('scanner_on', True)) is not bool:
+        raise ValueError('Choose whether to use the virtual scanner.')
     effect_settings(edit)
     LocalLight.from_data(edit)
     parse_crop(edit.get('crop'))
@@ -86,7 +90,7 @@ def _validate_edit(edit):
 _PIN_SCALARS = frozenset("""
     auto exposure shadows highlights contrast clarity texture gradation microcontrast
     temperature tint vibrance saturation sharpen denoise strength grain crossover
-    interlayer variation scan_enabled scan_amount scan_color scan_size scan_roughness
+    interlayer variation scan_enabled scan_amount scan_color scan_size scan_roughness scanner_amount
     vignette vignette_midpoint vignette_roundness vignette_feather vignette_protect
     post_vignette post_midpoint post_roundness post_feather highlight_color
     grade_balance grade_overlap grade_strength halo_amount halo_radius halo_threshold
@@ -97,6 +101,7 @@ _PIN_SCALARS = frozenset("""
 _PIN_CHOICES = {
     **EFFECT_CHOICES,
     'base': ('film', 'clean', 'camera'), 'stock': STOCKS,
+    'scanner': SCANNERS,
     'film_scale': ('35mm', '645'), 'emulsion': ('classic', 'auto', 'full'),
     'halation': ('stock', 'custom', 'off'), 'development': ('normal', 'under', 'push', 'over', 'pull'),
     'mono_filter': ('none', 'yellow', 'orange', 'red', 'green', 'blue'),
@@ -265,6 +270,8 @@ class SessionStore:
         if (not lib.items or lib.current != data.get('current') or not isinstance(edits, dict)
                 or set(edits) != set(lib.items) or not isinstance(output, dict)):
             raise ValueError('The open photos changed. Try saving again.')
+        if type(output.get('master_negative', False)) is not bool:
+            raise ValueError('Choose a film render mode for export.')
         remember = data.get('rememberIntent') is True
         intents = data.get('intents', {}) if remember else {}
         if not isinstance(intents, dict) or intents.keys() - lib.items.keys():

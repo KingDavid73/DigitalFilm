@@ -100,6 +100,7 @@
 #setList .row { padding: 8px 0; gap: 8px; }
 #setList label { display: flex; flex: 1 1 auto; gap: 8px; align-items: center; min-width: 0; cursor: pointer; }
 #setList .setFrame { flex-shrink: 0; margin-left: auto; color: var(--amber); font: 12px var(--mono); }
+#setList .setProcess { display: block; font-size: 12px; margin-top: 2px; }
 #setList small:empty { display: none; }
 #setList .row + .row { border-top: 1px solid var(--line); }
 #setList span { overflow-wrap: anywhere; }

@@ -119,8 +119,9 @@ class GpuManager:
     def photo(self, frame, settings, edge=0, **kwargs):
         if kwargs.get('preview') or kwargs.get('before') or kwargs.get('detail') is not None:
             return frame.photo(settings, edge, **kwargs)
+        render_edge = 0 if settings.master_negative else edge
         if (self.fingerprint and settings.strength > 0
-                and math.prod(size_for(frame.pixels.shape, edge)) >= MIN_PIXELS):
+                and math.prod(size_for(frame.pixels.shape, render_edge)) >= MIN_PIXELS):
             try:
                 if self.engine is None:
                     self._restore()

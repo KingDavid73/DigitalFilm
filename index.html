@@ -608,7 +608,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
               </svg>Grain
             </button>
             <button id="darkroom" aria-pressed="false" aria-controls="darkroomPanel"
-                    title="Halation, bloom, diffusion, print curves and black-and-white filters">Darkroom</button>
+                    title="Halation, bloom, diffusion, virtual scanners, print curves and black-and-white filters">Darkroom</button>
             <button id="effects" aria-pressed="false" aria-controls="effectsPanel" aria-label="Film effects"
                     title="Film borders, light leaks and partial frames">FX</button>
           </div>
@@ -682,6 +682,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <div id="darkroomPanel" hidden>
           <div id="roomTabs" role="group" aria-label="Darkroom tools">
             <button id="glowTab" data-group="glow" aria-pressed="true" aria-controls="glowTools">Glow</button>
+            <button id="scannerTab" data-group="scanner" aria-pressed="false" aria-controls="scannerTools">Scanner</button>
             <button data-group="print" aria-pressed="false" aria-controls="printTools">Print</button>
             <button id="monoTab" data-group="mono" aria-pressed="false" aria-controls="monoTools">B&amp;W</button>
           </div>
@@ -694,6 +695,11 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           </div>
           <p id="roomStrength" hidden>Raise Film strength to see this effect.</p>
           <fieldset id="roomControls">
+            <div id="scannerTools" hidden>
+              <div id="scannerChoices" role="group" aria-label="Virtual scanner profiles" aria-describedby="scannerHint"></div>
+              <div id="scannerAmount"></div>
+              <p id="scannerHint">These profiles approximate different scan styles. Use 6× diff to compare with Original.</p>
+            </div>
             <div id="glowTools">
               <div id="glowLooks" class="roomLooks" role="group" aria-label="Glow presets"></div>
               <div class="roomHeading">Halation</div>
@@ -969,7 +975,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     </div>
     <div id="gpuLast" hidden></div>
   </div>
-  <p class="muted">For exports and full proofs of at least 2 MP before borders, the GPU can develop film, simulate stock grain and convert the scan. Editor previews and photos with no film effect use the CPU.</p>
+  <p class="muted">The GPU can develop film, simulate stock grain and convert the scan on exports and full proofs. The 2 MP threshold uses the photo size before borders and, with Master negative, before resizing. Editor previews and photos with no film effect use the CPU.</p>
   <div class="row" id="gpuActions">
     <button id="gpuCpu" disabled>CPU only</button>
     <button id="gpuTest" class="primary" disabled>Test &amp; enable GPU</button>
@@ -1315,9 +1321,12 @@ function options(id=photo, state=edit, raw=rawFile) {
   if (state.base !== 'film') Object.assign(settings,{grain:0, strength:0, scan_enabled:false});
   settings.sharpen ??= raw;
   settings.denoise ??= raw;
+  const outputSettings = typeof viewing!=='undefined' ? viewing.settings() : {};
+  // Session-wide export choices can apply to a mixed set of film and RAW edits.
+  if (!settings.strength) outputSettings.master_negative = false;
   return {
     id, ...settings, edge, preset, format, quality, before, view, x, y,
-    ...(typeof viewing!=='undefined' ? viewing.settings() : {}),
+    ...outputSettings,
     detailWidth: Math.max(1,Math.min(1600, Math.floor($('stage').clientWidth * density))),
     detailHeight: Math.max(1,Math.min(1200, Math.floor($('stage').clientHeight * density)))
   };
@@ -1365,7 +1374,7 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
   } else if (settings.dust_view) {
     $('originalFlag').hidden = false;
     $('originalFlag').textContent = 'Visualize dust · Preview only';
@@ -2027,7 +2036,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('colorTabs'), $('roomTabs'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
+for (const group of [$('colorTabs'), $('roomTabs'), $('scannerChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -2381,7 +2390,7 @@ $('save').onclick = async () => {
   busy = true;
   enableControls();
   $('notice').hidden = true;
-  showProgress('Exporting ' + format.toUpperCase() + '…');
+  showProgress('Exporting ' + format.toUpperCase() + (settings.master_negative ? ' · Master negative' : '') + '…');
   try {
     const result = await destination.save(settings);
     if (!result) return;

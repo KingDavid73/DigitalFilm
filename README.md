@@ -1,22 +1,30 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.21.0/Digital-Film-Setup-0.21.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.21.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.22.0/Digital-Film-Setup-0.22.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.22.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.21.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.22.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
 
+## What's new in 0.22.0
+
+**Darkroom → Scanner** gives each film five optional scan profiles. Compare Frontier's deeper blacks with Noritsu's more open shadows, try Drum for restrained fine detail, Minilab for bolder color, or Neutral for a quieter starting point. **Original** preserves the existing stock scan. The profiles approximate lab styles using optical sampling, local contrast, tone response and color separation. They have no measured hardware calibration. **Amount** blends each profile with Original. **6× diff** isolates the scanner at the current preview size. Scanner edits travel with sessions, selective copy, batch edits and AI recipes.
+
+**Export → Film render → Master negative** develops and scans the cropped frame at native resolution before reducing it in linear light. Use this for small prints, fine grain, tiny lights or multiple output sizes. The first render can take as long as a full-size export. One unchanged developed frame (up to 768 MiB, about 585 MiB for a GFX 50R) can be reused in RAM for later sizes and formats. It never creates a negative file. Output grain, borders, margins and output sharpening run at delivery size.
+
+**Direct** remains the default and develops at the requested size. Full-size exports match between modes. Film render applies to individual and batch exports and **Preview output → Render proof**. Quick previews stay fast. Clean RAW, Camera and 0% film bypass both features. The separate **Output for → Master** option controls sharpening.
+
 ## What's new in 0.21.0
 
 **Help → GPU acceleration → Test & enable GPU** runs a local speed and accuracy check. The toolbar also has a CPU/GPU button on wider screens. The editor starts on CPU. You can switch back with **CPU only** at any time.
 
-With an eligible GPU, full export proofs and single or batch exports with a film effect and at least 2 million photo pixels use OpenCL for the stock curves, spatial detail, interlayer response, stock grain and scan conversion. The size check excludes borders and platform margins. Fast, Fit, 100%, Clean RAW, Camera and small exports keep the CPU path. RAW decoding, optical effects, random field generation, the separate scan grain layer, finishing and file encoding remain on CPU.
+With an eligible GPU, full export proofs and single or batch exports with a film effect and at least 2 million photo pixels use OpenCL for the stock curves, spatial detail, interlayer response, stock grain and scan conversion. The size check excludes borders and platform margins. With Master negative, it uses native cropped dimensions. Fast, Fit, 100%, Clean RAW, Camera and small Direct exports keep the CPU path. RAW decoding, optical effects, random field generation, the separate scan grain layer, finishing and file encoding remain on CPU.
 
 The Windows installer includes the OpenCL bindings. The graphics driver needs an available OpenCL 1.2 or newer GPU with a compiler, double precision (cl_khr_fp64) and at least 1 GiB of device memory. No separate CUDA toolkit is required. When several qualify, the editor prefers a discrete card and then the largest reported memory.
 

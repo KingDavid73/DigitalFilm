@@ -2,6 +2,8 @@
   grid-column: 1 / -1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
 }
 #viewing select { min-width: 0; width: 48%; font-size: 13px; padding: 5px 6px; }
+#viewing #filmRender { width: max(48%, 142px); }
+#filmRenderHint { font-size: 12px; margin: 5px 0 10px; }
 #viewFinish, #viewPrint { margin-top: 6px; }
 #viewPrint label {
   display: grid; grid-template-columns: minmax(0,1fr) 64px 16px;

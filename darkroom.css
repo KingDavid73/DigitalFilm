@@ -29,7 +29,10 @@
 #darkroomPanel #glowLooks button { padding: 4px; }
 #darkroomPanel #glowSolo { font-size: 11px; gap: 4px; margin-top: 9px; color: var(--muted); }
 #glowSolo button { touch-action: none; user-select: none; }
-#darkroomPanel :is(.roomLooks,#glowSolo,#filterChoices) button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); background: #342d22; }
+#darkroomPanel :is(.roomLooks,#glowSolo,#filterChoices,#scannerChoices) button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); background: #342d22; }
+#scannerChoices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin-bottom: 8px; }
+#darkroomPanel #scannerChoices button { flex-direction: column; align-items: start; gap: 2px; padding: 6px 10px; font-weight: 600; }
+#scannerChoices small { font-size: 11px; color: var(--muted); font-weight: 400; }
 #darkroomPanel .roomHeading { margin: 9px 0 5px; font-weight: 500; }
 #filterChoices { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
 #filterChoices button::before { content: ''; width: 8px; height: 8px; background: var(--filter); border-radius: 50%; border: 1px solid #ffffff4d; }

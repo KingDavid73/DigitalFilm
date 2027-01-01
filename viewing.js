@@ -3,6 +3,14 @@
 const viewing = (() => {
   $('viewing').innerHTML = `
     <div class="row spread">
+      <label for="filmRender">Film render</label>
+      <select id="filmRender" aria-describedby="filmRenderHint">
+        <option value="direct">Direct</option>
+        <option value="master">Master negative</option>
+      </select>
+    </div>
+    <p id="filmRenderHint" class="muted"></p>
+    <div class="row spread">
       <label for="viewIntent">Output for</label>
       <select id="viewIntent">
         <option value="master">Master</option>
@@ -29,7 +37,7 @@ const viewing = (() => {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>
       Preview output
     </button>`;
-  const intent = $('viewIntent'), amount = $('viewAmount');
+  const intent = $('viewIntent'), amount = $('viewAmount'), filmRender = $('filmRender');
   const inches = $('viewInches'), distance = $('viewDistance');
   const print = target => target==='matte' || target==='glossy';
   function bounded(field,value) {
@@ -37,10 +45,11 @@ const viewing = (() => {
     return Math.min(+field.max,Math.max(+field.min,value));
   }
   function settings() {
-    return {intent:intent.value, amount:intent.value==='master'?0:+amount.value,
+    return {master_negative:filmRender.value==='master',intent:intent.value, amount:intent.value==='master'?0:+amount.value,
       long_inches:bounded(inches,inches.valueAsNumber), distance_inches:bounded(distance,distance.valueAsNumber)};
   }
   function restore(saved={}) {
+    filmRender.value = saved.master_negative===true ? 'master' : 'direct';
     intent.value = saved.intent ?? 'master';
     if (!intent.value) intent.value = 'master';
     amount.value = intent.value!=='master' && [0,1,2,3].includes(saved.amount) ? saved.amount : 2;
@@ -59,6 +68,10 @@ const viewing = (() => {
   }
   function sync() {
     const master = intent.value==='master', paper = print(intent.value);
+    const active = edit.base==='film' && edit.strength>0;
+    $('filmRenderHint').textContent = !active ? 'Applies to photos with an active film effect.' :
+      filmRender.value==='master' ? 'Develop at full size, then resize. Exports and rendered proofs can take longer.' :
+      'Develop at export size. Faster for small exports.';
     $('viewFinish').hidden = master;
     $('viewPrint').hidden = !paper;
     const dims = size($('resolution').textContent.replace(/ px$/,''));
@@ -68,7 +81,7 @@ const viewing = (() => {
       'Sharpening applies at export size. Check fine edges in the rendered proof.';
     $('viewProof').disabled = busy || photo===null || frame.hidden;
   }
-  intent.onchange = () => {
+  filmRender.onchange = intent.onchange = () => {
     sync();
     if (matchMedia('(min-width:801px)').matches) $('viewing').scrollIntoView({block:'nearest'});
   };
@@ -180,10 +193,15 @@ const viewing = (() => {
   function describe() {
     const fmt = job.format==='jpeg' ? 'JPEG · Quality '+job.quality : 'TIFF · sRGB display conversion';
     const sharp = job.amount ? ['','Low','Standard','High'][job.amount]+' sharpening' : 'Output sharpening off';
-    $('proofTarget').textContent = intent.selectedOptions[0].text+' · '+fmt+' · '+sharp;
+    const scan = job.scanner!=='original' && job.scanner_amount && job.strength ?
+      ' · '+scannerProfiles[job.scanner][0]+' '+job.scanner_amount+'%' : '';
+    const target = job.intent==='master' ? '' : intent.selectedOptions[0].text+' · ';
+    $('proofTarget').textContent = target+fmt+' · '+sharp+scan;
     $('proofSize').textContent = dims ? dims.join(' × ')+' px'+
       (print(job.intent)?' · '+printSize(dims,job.long_inches):'') : '';
-    const hint = full ? 'Judge contrast at viewing size. Check grain and halos at 100%.' : 'Full rendering can take a few minutes. No file is saved.';
+    const hint = full ? 'Judge contrast at viewing size. Check grain and halos at 100%.' :
+      job.master_negative ? 'Choose Render proof to develop the master negative at full size before resizing. No file is saved.' :
+      'Full rendering can take a few minutes. No file is saved.';
     const caveat = print(job.intent) ? 'Paper color and printer profiles are not simulated.' :
       job.intent==='phone' ? 'Device color and app recompression are not simulated.' :
       'Color depends on your display.';
@@ -193,7 +211,7 @@ const viewing = (() => {
     const token = controller = new AbortController();
     render.disabled = true;
     $('proofError').hidden = true;
-    $('proofStatus').textContent = exact ? 'Rendering full proof…' : 'Preparing preview…';
+    $('proofStatus').textContent = exact ? (job.master_negative ? 'Rendering master negative…' : 'Rendering full proof…') : 'Preparing preview…';
     describe();
     let next;
     try {
@@ -211,7 +229,7 @@ const viewing = (() => {
       full = exact;
       zoom.disabled = !full;
       render.hidden = full;
-      $('proofStatus').textContent = full ? 'Rendered proof' : 'Quick approximation';
+      $('proofStatus').textContent = full ? 'Rendered proof'+(job.master_negative?' · Master negative':'') : 'Quick approximation';
       describe();
       layout();
     } catch (error) {

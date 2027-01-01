@@ -68,6 +68,18 @@ class CodexRenderTests(unittest.TestCase):
         self.assertGreater(min(changed.getpixel((160, 96))), 40)
         self.assertEqual(changed.getpixel((0, 0)), (0, 0, 0))
 
+    def test_scanner_draft_and_difference_leave_original_untouched(self):
+        film = dict(self.base, base='film', stock='portra400', grain=0)
+        scanner = dict(film, scanner='minilab', scanner_amount=100)
+        changed, _ = self.render(**scanner, comparison=film)
+        self.assertIsNotNone(changed.getbbox())
+        bypass, _ = self.render(**dict(scanner, scanner_amount=0), comparison=film)
+        self.assertIsNone(bypass.getbbox())
+        clean, _ = self.render(scanner='minilab', comparison=self.base)
+        self.assertIsNone(clean.getbbox())
+        self.render(400, **dict(scanner, scanner='unknown'))
+        self.assertFalse((self.root / 'Developed').exists())
+
     def test_rejects_other_photos_and_incompatible_comparisons(self):
         other = next(key for key in self.server.photos.items if key != self.base['id'])
         self.render(400, id=other)

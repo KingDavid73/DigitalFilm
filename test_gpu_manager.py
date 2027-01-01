@@ -51,6 +51,15 @@ class GpuManagerTests(unittest.TestCase):
         self.frame.photo.assert_called_with(self.settings, 0)
         self.assertFalse(restart.handle({})['used'])
 
+    def test_master_uses_native_size_for_acceleration(self):
+        self.manager.handle(dict(action='test'))
+        master = Adjustments(master_negative=True)
+        self.manager.photo(self.frame, master, 640)
+        self.frame.photo.assert_called_once_with(master, 640, accelerator=self.engine)
+        self.manager.photo(self.frame, self.settings, 640)
+        self.frame.photo.assert_called_with(self.settings, 640)
+        self.assertFalse(self.manager.used)
+
     def test_retest_rejects_inaccurate_slow_and_invalid_results(self):
         self.manager.handle(dict(action='test'))
         for values in [(100, 96, 0), (100, 12, .00002), (100, 0, 0), (0, 17, 0),

@@ -78,6 +78,36 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.lib.sessions.copies, {})
         self.assertTrue(self.paths[0].is_file())
 
+    def test_scanners_follow_photos_while_master_negative_follows_output(self):
+        payload = self.recipe()
+        first, second, legacy = payload['edits'].values()
+        first.update(scanner='noritsu', scanner_amount=88, scanner_on=False)
+        second.update(scanner='frontier', scanner_amount=61, scanner_on=True)
+        payload['output']['master_negative'] = True
+        brief = self.intent()
+        brief['pinned'][0]['settings'] = dict(scanner='drum', scanner_amount=45)
+        payload.update(rememberIntent=True, intents={self.lib.current: brief})
+        saved = self.handle('session-save', payload)
+        reopened = self.handle('session-open', saved)
+        self.assertEqual(list(reopened['edits'].values()), [first, second, legacy])
+        self.assertIs(reopened['output']['master_negative'], True)
+        self.assertEqual(reopened['intents'][reopened['current']], brief)
+
+    def test_reject_invalid_scanner_and_export_controls(self):
+        for fields in (dict(scanner='unknown'), dict(scanner=['original']), dict(scanner_amount=True),
+                       dict(scanner_amount=-1), dict(scanner_amount=101), dict(scanner_amount=12.5),
+                       dict(scanner_on='off')):
+            payload = self.recipe()
+            payload['edits'][self.lib.current].update(fields)
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                self.handle('session-save', payload)
+        for invalid in (1, None, 'false'):
+            payload = self.recipe()
+            payload['output']['master_negative'] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.handle('session-save', payload)
+        self.assertFalse(self.folder.exists())
+
     @staticmethod
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',
@@ -146,6 +176,8 @@ class SessionTests(unittest.TestCase):
                dict(regions=[dict(x=.1,y=0,w=.3,h=.3,note='Fine')]*13),
                dict(pinned=[pin, pin]), dict(pinned=[pin | dict(jpeg='image')])]
         for values in (dict(path='/a.jpg'), dict(contrast='password'), dict(stock='fake'),
+                       dict(scanner='unknown'), dict(scanner_amount=101), dict(scanner_amount=False),
+                       dict(master_negative=True), dict(scanner_on=False),
                        dict(studio=dict(jwt='no')), dict(studio=dict(key_temperature=1900)),
                        dict(studio=dict(rim_gel_hue=361)), dict(studio=dict(key_gel_strength=101)),
                        dict(add_masks=[dict(type='radial', path='file')]),
