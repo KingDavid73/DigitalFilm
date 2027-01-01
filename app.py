@@ -29,6 +29,7 @@ from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from export_sizes import PRESETS, plan
 from film_effects import effect_settings, film_layout
+from gpu_manager import GpuManager
 from local_light import LocalLight
 from lens_tools import LensTools
 from straighten import crop_box, crop_size, parse_crop, rotate
@@ -317,6 +318,7 @@ def available_folder(folder):
 class Library:
     def __init__(self, paths, scratch, drop_folder=None, preference=None):
         self.destination = Destination(preference)
+        self.gpu = GpuManager(preference.with_name('acceleration.json') if preference else None)
         self.source = SourceLocation(preference.with_name("source-folder.json") if preference else None)
         self.items = {}
         self.ir_defaults = {}
@@ -684,7 +686,8 @@ class Library:
             if fmt not in ('tiff', 'jpeg'):
                 raise ValueError('Select TIFF or JPEG.')
             quality = number(data, 'quality', 95, 75, 100, True)
-            photo = frame.photo(settings, edge, tiff=fmt == 'tiff', camera_look=look, lighting=lighting, lens=lens)
+            photo = self.gpu.photo(frame, settings, edge, tiff=fmt == 'tiff',
+                                   camera_look=look, lighting=lighting, lens=lens)
             photo = output_finish(photo)
             if target:
                 photo = target.apply(photo)
@@ -887,7 +890,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(manual_document(), 'text/html; charset=utf-8')
         elif self.allowed() and self.path[len(self.server.prefix):] in (
                 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
-                'brush.css', 'brush.js', 'studio.css', 'studio.js', 'film_effects.css', 'film_effects.js', 'viewing.js', 'viewing.css', 'editor_api.css',
+                'brush.css', 'brush.js', 'studio.css', 'studio.js', 'film_effects.css', 'film_effects.js',
+                'gpu_settings.css', 'gpu_settings.js', 'viewing.js', 'viewing.css', 'editor_api.css',
                 'sessions.js', 'sessions.css', 'repairs.js', 'repairs.css', 'editor_api.js',
                 'darkroom.css', 'darkroom.js', 'color_tools.js', 'color_tools.css',
                 'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
@@ -989,6 +993,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send(photos.state())
             return
         data = self.read_json()
+        if action == 'gpu':
+            self.send(photos.gpu.handle(data))
+            return
         if action == 'export-folder':
             if data.get('default') is True:
                 photos.destination.change(None)

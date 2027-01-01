@@ -426,6 +426,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 <link rel="stylesheet" href="darkroom.css">
 <link rel="stylesheet" href="film_effects.css">
 <link rel="stylesheet" href="color_tools.css">
+<link rel="stylesheet" href="gpu_settings.css">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -440,6 +441,10 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
     <button class="plain" id="next" aria-label="Next photo"><svg><use href="#arrow"/></svg></button>
   </div>
   <div class="row" id="fileActions">
+    <button class="mono" id="gpuStatus" title="GPU acceleration" aria-label="GPU acceleration" aria-haspopup="dialog" aria-controls="gpuDialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>
+      <span id="gpuIndicator">CPU</span>
+    </button>
     <button id="browse" hidden title="Return to the photo browser (B)"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 15h18M9 15v5m6-5v5"/></svg>Browse</button>
     <button id="openFolder"><svg><use href="#folder"/></svg>Open folder</button>
     <button id="open">Open photo</button>
@@ -449,6 +454,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <a href="manual.html" target="_blank" rel="noopener noreferrer">User manual <span class="mono muted">F1</span></a>
         <a href="manual.html#shortcuts" target="_blank" rel="noopener noreferrer">Keyboard shortcuts</a>
         <a href="manual.html#cameras" target="_blank" rel="noopener noreferrer">Camera support</a>
+        <button id="gpuOpen" aria-haspopup="dialog" aria-controls="gpuDialog">GPU acceleration <span class="mono muted" id="gpuMenuMode"></span></button>
         <a href="manual.html#trouble" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
       </nav>
     </details>
@@ -943,6 +949,32 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
 </main>
 <dialog id="brushPanel" aria-label="Dodge and Burn"></dialog>
 <dialog id="studioPanel" aria-label="Studio lighting"></dialog>
+<dialog id="gpuDialog" aria-labelledby="gpuTitle">
+  <div class="row spread">
+    <h2 id="gpuTitle">GPU acceleration</h2>
+    <button id="gpuClose" autofocus>Done</button>
+  </div>
+  <p>Test your graphics card on this computer. Digital Film enables it if it cuts processing time by at least 5% and closely matches the CPU image.</p>
+  <div id="gpuResults">
+    <strong id="gpuMode">Checking settings…</strong>
+    <div id="gpuDevice" hidden></div>
+    <p id="gpuMessage" role="status"></p>
+    <div id="gpuTiming" hidden>
+      <dl>
+        <div><dt>CPU</dt><dd id="gpuCpuTime"></dd></div>
+        <div><dt>GPU</dt><dd id="gpuTime"></dd></div>
+        <div><dt>Max RGB error</dt><dd id="gpuError"></dd></div>
+      </dl>
+      <div class="muted">One Portra 400 image band including transfers. Full export times vary. The linear RGB error limit is 0.00001.</div>
+    </div>
+    <div id="gpuLast" hidden></div>
+  </div>
+  <p class="muted">For exports and full proofs of at least 2 MP before borders, the GPU can develop film, simulate stock grain and convert the scan. Editor previews and photos with no film effect use the CPU.</p>
+  <div class="row" id="gpuActions">
+    <button id="gpuCpu" disabled>CPU only</button>
+    <button id="gpuTest" class="primary" disabled>Test &amp; enable GPU</button>
+  </div>
+</dialog>
 <dialog id="folderProblem" aria-labelledby="folderProblemTitle">
   <h2 id="folderProblemTitle">Export paused</h2>
   <p id="folderReason"></p>
@@ -1096,7 +1128,8 @@ const $ = id => document.getElementById(id);
   const toggle = menu.querySelector('summary');
   const topics = {browseDialog:'browse', levelDialog:'crop', comparison:'film', brushPanel:'brush',
     studioPanel:'studio', outputProof:'proof', transferDialog:'sets', sessionDialog:'sessions',
-    setDialog:'sets', folderProblem:'export', codexPanel:'chat', cxWelcome:'chat', recipeDialog:'recipes'};
+    setDialog:'sets', folderProblem:'export', codexPanel:'chat', cxWelcome:'chat', recipeDialog:'recipes',
+    gpuDialog:'gpu'};
   function chapter() {
     const dialog = [...document.querySelectorAll('dialog[open]')].pop();
     if (dialog) return topics[dialog.id] || 'start';
@@ -1214,6 +1247,7 @@ function enableControls() {
   const unavailable = busy || photo === null;
   $('open').disabled = $('emptyOpen').disabled = $('photoList').disabled = busy;
   $('openFolder').disabled = $('emptyFolder').disabled = $('browse').disabled = busy;
+  $('gpuOpen').disabled = $('gpuStatus').disabled = busy;
   $('stockName').disabled = busy || !stocks.size;
   $('irFilter').disabled = unavailable;
   $('sourceMode').disabled = unavailable || !rawFile;
@@ -2351,6 +2385,7 @@ $('save').onclick = async () => {
   try {
     const result = await destination.save(settings);
     if (!result) return;
+    gpuSettings.refresh();
     notify('Saved ' + format.toUpperCase() + ' · ' + result.width + ' × ' + result.height + ' px\n' + result.path, false, result.folder);
   } catch (error) {
     notify(error.message,true);
@@ -2377,6 +2412,7 @@ const colorTools = initColorTools();
 <script src="studio.js"></script>
 <script src="brush.js"></script>
 <script src="viewing.js"></script>
+<script src="gpu_settings.js"></script>
 <script src="sessions.js"></script>
 <script src="editor_api.js"></script>
 <script src="codex_link.js"></script>

@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.20.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.21.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.20.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.21.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -219,8 +219,9 @@ th,td{padding:4px 7px}
 <a href="#recipes"><span>22</span>External Codex &amp; recipes</a>
 <div class="label">Reference</div>
 <a href="#cameras"><span>23</span>Camera support</a>
-<a href="#shortcuts"><span>24</span>Keyboard shortcuts</a>
-<a href="#trouble"><span>25</span>Troubleshooting</a>
+<a href="#gpu"><span>24</span>GPU acceleration</a>
+<a href="#shortcuts"><span>25</span>Keyboard shortcuts</a>
+<a href="#trouble"><span>26</span>Troubleshooting</a>
 </nav>
 <div id="results" hidden><div id="count" class="label" role="status"></div><nav id="matches" aria-label="Search results"></nav><p id="empty" hidden>Try a tool or a shorter phrase, such as “mask”, “grain” or “export”.</p></div>
 </div>
@@ -719,8 +720,24 @@ th,td{padding:4px 7px}
 <li>If a file fails, record the model, extension, RAW size, compression, editor version and the exact symptom. Share a sample only if you are comfortable sharing the photo and its metadata.</li>
 </ol>
 </section>
+<section id="gpu" data-group="Reference">
+<div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>GPU acceleration</h2>
+<p class="lead">The editor starts on CPU. Test your graphics card once on each computer to see if it can speed up large film renders.</p>
+<ol>
+<li>Open <b>Help → GPU acceleration</b> or click the CPU button in the top bar.</li>
+<li>Choose <b>Test &amp; enable GPU</b>. The editor tests synthetic image data locally. You can run the test without opening a photo.</li>
+<li>Compare the CPU and GPU times. A faster result takes fewer milliseconds. Each time covers a Portra 400 film band, including transfer time. It excludes decoding, finishing and saving the photo.</li>
+<li>Export a large film photo or run a full output proof. Reopen the dialog to check whether the last render used the GPU.</li>
+</ol>
+<h3>When will it run?</h3>
+<p>Digital Film enables a GPU if its processing time is at least 5% lower and the largest difference in any tested linear RGB channel is at most 0.00001, with white at 1. It saves the choice on this computer. <b>Auto</b> means the saved card and driver will be checked on the next eligible export. A card, driver or processing update can require a new test.</p>
+<p>Use <b>Film</b> with strength above zero and at least two million pixels in the exported photo before adding borders or platform margins. Stock response, detail, stock grain and scan conversion can run on the GPU for individual exports, batches and full proofs. The rest of the edit stays on CPU, including RAW decoding, masks, scan grain and file encoding. Fast, Fit and 100% previews keep their normal CPU rendering.</p>
+<h3>If the test stays on CPU</h3>
+<p>The installer includes the software needed to use a compatible OpenCL graphics driver. If the card is unavailable, check the manufacturer's driver and try again. Some GPUs lack the required double precision support. The CPU still runs the full simulation.</p>
+<p>If a GPU error interrupts an export, Digital Film restarts that image on CPU and switches acceleration off. Choose <b>CPU only</b> to remove the saved preference yourself. Changing this setting leaves your photo edits intact.</p>
+</section>
 <section id="shortcuts" data-group="Reference">
-<div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>Keyboard shortcuts</h2>
+<div class="cap">25 &nbsp;/&nbsp; Reference</div><h2>Keyboard shortcuts</h2>
 <p class="lead">Shortcuts depend on the active tool. Click outside a text or number field before using a letter key.</p>
 <h3>Editor</h3>
 <table>
@@ -758,7 +775,7 @@ th,td{padding:4px 7px}
 <p>Use <b>/</b> or <b>Ctrl+K</b> to focus search, <b>Enter</b> for the first result and <b>Esc</b> to clear. Click a screenshot or press Enter on it to enlarge. Press Esc to close it. Browser Back returns to the preceding chapter.</p>
 </section>
 <section id="trouble" data-group="Reference">
-<div class="cap">25 &nbsp;/&nbsp; Reference</div><h2>Troubleshooting</h2>
+<div class="cap">26 &nbsp;/&nbsp; Reference</div><h2>Troubleshooting</h2>
 <p class="lead">Start with the symptom. Save an editable session before closing the editor, updating or changing projects.</p>
 <h3>I can see only one photo</h3>
 <p>Press <b>B</b>. Pick at least two frames with <b>P</b>, highlight one marked Picked and press Enter. Check the filename list and expand the filmstrip. <a href="#browse">Browse &amp; pick photos</a></p>
@@ -777,7 +794,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.20.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.21.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

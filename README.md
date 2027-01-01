@@ -1,16 +1,28 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.20.0/Digital-Film-Setup-0.20.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.20.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.21.0/Digital-Film-Setup-0.21.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.21.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.20.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.21.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.21.0
+
+**Help → GPU acceleration → Test & enable GPU** runs a local speed and accuracy check. The toolbar also has a CPU/GPU button on wider screens. The editor starts on CPU. You can switch back with **CPU only** at any time.
+
+With an eligible GPU, full export proofs and single or batch exports with a film effect and at least 2 million photo pixels use OpenCL for the stock curves, spatial detail, interlayer response, stock grain and scan conversion. The size check excludes borders and platform margins. Fast, Fit, 100%, Clean RAW, Camera and small exports keep the CPU path. RAW decoding, optical effects, random field generation, the separate scan grain layer, finishing and file encoding remain on CPU.
+
+The Windows installer includes the OpenCL bindings. The graphics driver needs an available OpenCL 1.2 or newer GPU with a compiler, double precision (cl_khr_fp64) and at least 1 GiB of device memory. No separate CUDA toolkit is required. When several qualify, the editor prefers a discrete card and then the largest reported memory.
+
+The test uses synthetic bands with Portra 400 at the pixel scale of an 8256-pixel frame. It times three concurrent bands including transfers, averages per band and takes the median of three warmed runs. It also checks Classic grain, a slide stock and monochrome. The GPU must take at most 95% of the CPU time and stay within 0.00001 maximum absolute linear RGB error. Results describe the tested film stage. Whole-file speed depends on the photo, settings and computer.
+
+The preference is local to this computer. **Auto** means a previously tested device will be checked on the next eligible render. A changed driver, device or kernel requires a retest. If an accelerated render fails, the app retries the entire image on CPU and disables acceleration. Open the dialog to see which path handled the last export or full proof.
 
 ## What's new in 0.20.0
 
@@ -52,7 +64,7 @@ Light color follows the direction and softness of each source. The renderer comb
 
 **Help → User manual** opens the [illustrated manual](manual.html) in a separate browser tab or window. It ships with the Windows installer and works offline. Press **F1** in the editor for the current tool, or use the **?** in Browse. Help also links directly to keyboard shortcuts, camera support and troubleshooting.
 
-- Follow a first edit from folder to export, apply a look to a set, or find a specific control in 25 chapters.
+- Follow a first edit from folder to export, apply a look to a set, or find a specific control in 26 chapters.
 - Compare four renderings of the same GFX 50R photograph and inspect 100% grain samples at two film scales.
 - Press **/** to search, click an illustration to enlarge it, or choose **Print manual** for the complete guide.
 
@@ -324,6 +336,8 @@ python desktop.py
 ```
 
 With Node.js 20 or newer, run `node --test test_export_set.js` to check frame numbering in the batch exporter.
+
+To run the OpenCL integration checks on a compatible GPU, set `DIGITAL_FILM_TEST_OPENCL=gpu` and run `python -m unittest test_gpu_engine -v`. On Linux, a separate test environment with `pocl-binary-distribution` can use `DIGITAL_FILM_TEST_OPENCL=software` for kernel accuracy checks. The production selector ignores CPU OpenCL devices.
 
 ## Build the Windows installer
 

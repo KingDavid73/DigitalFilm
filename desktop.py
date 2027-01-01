@@ -254,8 +254,12 @@ def self_test(app):
     import tifffile
     from PIL import Image
     import chatgpt_auth, intent_client
+    if sys.platform == 'win32':
+        # Load the bundled bindings and ICD loader without probing for devices.
+        import pyopencl
     assets = ['manual.html', 'raw_formats.py', 'chatgpt_auth.py', 'intent_client.py', 'identity.py', 'film_mcp.py', 'codex_bridge.py', 'references.py', 'codex_link.js', 'codex_panel.js', 'codex_panel.css',
               'brush.py', 'brush.js', 'brush.css', 'film_effects.py', 'film_border.py', 'film_fog.py',
+              'gpu_manager.py', 'gpu_engine.py', 'film_kernels.cl', 'gpu_settings.js', 'gpu_settings.css',
               'film_effects.js', 'film_effects.css', 'studio.js', 'studio.css', 'viewing.css', 'viewing.js', 'output_finish.py', 'editor_api.css',
               'sessions.py', 'sessions.js', 'sessions.css', 'repairs.py', 'repairs.js', 'repairs.css', 'editor_api.js',
               'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',

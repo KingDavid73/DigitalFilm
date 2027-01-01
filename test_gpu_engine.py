@@ -1,0 +1,66 @@
+"""Opt-in OpenCL integration checks. See README for hardware and software test modes."""
+from dataclasses import replace
+import os
+import unittest
+
+import numpy as np
+
+from gpu_manager import MAX_ERROR
+from imaging import Frame
+from portra import Adjustments, STOCKS, render
+
+
+@unittest.skipUnless(os.environ.get('DIGITAL_FILM_TEST_OPENCL'), 'Requires an OpenCL test device')
+class OpenCLTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import pyopencl as cl
+        from gpu_engine import Engine
+        mode = os.environ['DIGITAL_FILM_TEST_OPENCL']
+        if mode == 'software':
+            device = next(d for p in cl.get_platforms() for d in p.get_devices()
+                          if d.type & cl.device_type.CPU and 'cl_khr_fp64' in d.extensions.split())
+            cls.engine = Engine(device)
+        elif mode == 'gpu':
+            cls.engine = Engine()
+        else:
+            raise ValueError('Set DIGITAL_FILM_TEST_OPENCL to software or gpu.')
+        cls.band = np.random.default_rng(38).uniform(.0001, 1.25, (133, 263, 3)).astype('f')
+
+    def compare(self, settings, edge=8256, band=None):
+        source = self.band if band is None else band
+        def run(engine):
+            return render(source.copy(), settings, 0., 56000/edge, (15, 72), 19,
+                          full_size=(edge, edge), accelerator=engine)
+        a, b = run(None), run(self.engine)
+        self.assertTrue(np.isfinite(b).all())
+        np.testing.assert_allclose(a, b, rtol=0, atol=MAX_ERROR)
+
+    def test_stocks_and_interlayer(self):
+        for key in STOCKS:
+            with self.subTest(stock=key):
+                self.compare(Adjustments(stock=key, emulsion='full', grain=.9,
+                                         interlayer=True, crossover=75), edge=6271)
+
+    def test_grain_and_small_odd_edges(self):
+        for edge in (2048, 8256):
+            for grain in (0., 1.):
+                for stock in ('portra400', 'velvia50', 'trix400'):
+                    with self.subTest(stock=stock, grain=grain, edge=edge):
+                        self.compare(Adjustments(stock=stock, grain=grain, emulsion='classic',
+                                                 film_scale='35mm'), edge)
+        self.compare(Adjustments(emulsion='full', film_scale='35mm'), band=self.band[:5, :3])
+        self.compare(Adjustments(development='push', spectral=True, strength=1.8,
+                                 emulsion='auto', film_scale='35mm'))
+
+    def test_native_detail_and_parallel_bands(self):
+        pixels = np.random.default_rng(12).integers(0, 65535, (1150, 2170, 3), dtype=np.uint16)
+        frame = Frame(pixels, 1.3, 'Test', 100, 72, 0.)
+        s = Adjustments(film_scale='35mm', grain=.6, emulsion='auto', scan_enabled=True,
+                        interlayer=True, highlight_color=35)
+        a = frame.photo(s, tiff=True, accelerator=self.engine)
+        b = frame.photo(replace(s, emulsion='full'), tiff=True, accelerator=self.engine)
+        np.testing.assert_array_equal(a, b)
+        np.testing.assert_allclose(frame.photo(s, tiff=True), a, rtol=0, atol=1)
+        detail = frame.photo(s, tiff=True, preview=True, detail=(.5, 735/1150, 380, 230))
+        np.testing.assert_allclose(a[620:850, 895:1275], detail, rtol=0, atol=1)

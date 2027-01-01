@@ -281,7 +281,7 @@ class Frame:
 
     def photo(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
               preview_limit=1600, camera_look=None, lighting=None, *,
-              proof_tiff=False, color_preview=None, lens=None):
+              proof_tiff=False, color_preview=None, lens=None, accelerator=None):
         """Render with overlap so filters see real neighbors at band and crop edges."""
         size = size_for(self.pixels.shape, edge)
         export_edge = max(size)
@@ -405,7 +405,8 @@ class Frame:
                 mask_proof = color_preview.mask_index, write_mask
             scan = render(band, settings, self.meter, pitch, (left, top), self.seed, before, size,
                           xe1_ir=self.ir is not None and self.ir.xe1, lighting=lighting,
-                          preview_proxy=bool(limit), lens=lens, mask_proof=mask_proof)
+                          preview_proxy=bool(limit), lens=lens, mask_proof=mask_proof,
+                          accelerator=accelerator)
             visible = scan[y-top:end-top, x0-left:x0-left+w]
             if self.ir and wb is not None:
                 visible = visible @ wb.T

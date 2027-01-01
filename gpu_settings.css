@@ -1,0 +1,45 @@
+#fileActions #gpuStatus {
+  border-color:transparent; background:none; color:var(--muted); padding:6px 8px; gap:6px;
+}
+#fileActions #gpuStatus.active { color:var(--amber); }
+#fileActions #gpuStatus:enabled:hover { background:var(--raised); color:var(--text); }
+@media (max-width:960px) { #gpuStatus { display:none; } }
+#helpMenu #gpuOpen {
+  display:flex; justify-content:space-between; width:100%; border:none;
+  padding:9px 10px; background:none; font-weight:400;
+}
+#helpMenu #gpuOpen:is(:enabled:hover,:focus-visible) { background:#393a37; color:var(--amber); }
+#gpuDialog {
+  width:min(465px,95vw); max-height:94dvh; overflow:auto; background:var(--surface);
+  color:var(--text); border:1px solid #484944; border-radius:10px;
+  font-size:13px; padding:18px 20px; box-shadow:0 16px 60px #0008;
+}
+#gpuDialog::backdrop { background:#000b; }
+#gpuDialog h2 { font-size:18px; font-weight:600; letter-spacing:-.35px; }
+#gpuDialog > p { margin:12px 0; line-height:1.5; }
+#gpuResults {
+  background:#141514; border:1px solid var(--line); border-radius:6px;
+  padding:12px; overflow-wrap:anywhere;
+}
+#gpuMode { color:var(--amber); }
+#gpuDevice { margin-top:3px; }
+#gpuMessage { color:var(--muted); margin-top:6px; }
+#gpuMessage.failed { color:#f69980; }
+#gpuResults[aria-busy=true] #gpuMessage::before {
+  content:''; display:inline-block; width:9px; height:9px; margin-right:7px;
+  border:2px solid #fff3; border-top-color:var(--amber);
+  border-radius:50%; vertical-align:-2px; animation:spin .8s linear infinite;
+}
+#gpuTiming { font-size:12px; }
+#gpuTiming dl {
+  display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:12px 0 8px;
+  padding-top:10px; border-top:1px solid var(--line);
+}
+#gpuTiming dt { color:var(--muted); }
+#gpuTiming dd { font:14px/1.5 var(--mono); margin:2px 0 0; }
+#gpuLast { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; }
+#gpuActions { flex-wrap:wrap; justify-content:flex-end; }
+@media(max-width:400px) {
+  #gpuActions button { flex:1 1 100%; }
+  #gpuDialog { padding:14px; }
+}

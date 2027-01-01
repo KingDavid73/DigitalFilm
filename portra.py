@@ -139,11 +139,16 @@ def exposure_adjust(rgb, settings, meter, track=False):
     return factor
 
 
-def develop(records, pitch, stock, boost=0., interlayer=False, settings=None):
-    """Interpolate the stock curves and approximate the measured MTF."""
+def film_exposure(records, pitch, stock, boost, settings):
+    """Share the log conversion to keep discrete grain indices stable across devices."""
     apply_optics(records, pitch, stock, boost, settings)
     ref = np.asarray(stock.reference, dtype='f') if isinstance(stock.reference, tuple) else stock.reference
-    log_h = np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
+    return np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
+
+
+def develop(records, pitch, stock, boost=0., interlayer=False, settings=None):
+    """Interpolate the stock curves and approximate the measured MTF."""
+    log_h = film_exposure(records, pitch, stock, boost, settings)
     density = []
     couple = interlayer and records.shape[2] == 3
     if couple:
@@ -231,9 +236,13 @@ def cloud_sigma(pitch, radius):
     return brentq(error, .01, max(3., 2 * radius / pitch))
 
 
-def add_grain(layers, pitch, xy, seed, strength, stock):
+def grain_count(stock, pitch):
     # At D=1, var(D)=(capacity-1)/N. N scales with sampled emulsion area.
-    n = max(1, round((stock.capacity - 1) / stock.rms**2 * pitch**2 / (np.pi * 24**2)))
+    return max(1, round((stock.capacity - 1) / stock.rms**2 * pitch**2 / (np.pi * 24**2)))
+
+
+def add_grain(layers, pitch, xy, seed, strength, stock):
+    n = grain_count(stock, pitch)
     # Use the large-population limit for smaller web images, where one pixel
     # collects many more developed sites than a native GFX pixel.
     normal = n > 1100
@@ -442,7 +451,7 @@ def scan_slopes(stock, crossover):
 
 
 def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
-           preview_proxy=False, lighting=None, lens=None, mask_proof=None):
+           preview_proxy=False, lighting=None, lens=None, mask_proof=None, accelerator=None):
     """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
     stock = STOCKS[settings.stock]
     exposure_scale = exposure_adjust(rgb, settings, meter, track=stock.infrared)
@@ -481,37 +490,41 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
     # IR noise cleanup works on the calibrated input grid. Only apply the
     # virtual enlargement to emulsion, lens-side reflections and grain.
     pitch = settings.film_pitch(pitch)
-    layers = develop(records, pitch, stock, reflection, settings.interlayer, settings)
-    del records
-    if settings.grain:
-        amount = settings.grain
-        if xe1_ir and settings.stock == 'ir590aero':
-            # The scan has stronger texture than the digital garden edit.
-            # Bias the emulsion grain moderately, without trying to duplicate
-            # compression artifacts or infer a film format from a web image.
-            amount *= {'river': 1.45, 'garden': .48}.get(settings.ir_filter, 1.)
-        if settings.emulsion == 'classic':
-            add_grain(layers, pitch, xy, seed, amount, stock)
-        else:
-            add_populations(layers, pitch, xy, seed, amount, stock,
-                            quick=preview_proxy and settings.emulsion == 'auto')
+    amount = settings.grain
+    if amount and xe1_ir and settings.stock == 'ir590aero':
+        # The scan has stronger texture than the digital garden edit.
+        amount *= {'river': 1.45, 'garden': .48}.get(settings.ir_filter, 1.)
     slopes = scan_slopes(stock, settings.crossover)
-    for c, layer in enumerate(layers):
-        # A scanner reads transmittance T=10**(-D). In log space its correction
-        # for the mid-gray patch is exactly D - D_gray, including mask removal.
-        if stock.reversal:
-            # Project the positive slide directly. Normalize clear film and
-            # balance the neutral reference at 18% above the black floor.
-            if settings.crossover and len(layers) == 3:
-                # Pivot at density for middle gray, not at clear film.
-                depth = np.maximum(1. + (layer - stock.gray[c]) / slopes[c], 0.)
+    if accelerator is not None and not preview_proxy:
+        exposure = film_exposure(records, pitch, stock, reflection, settings)
+        del records
+        scan = accelerator.simulate(exposure, pitch, stock, settings, slopes, xy, seed, amount)
+        del exposure
+    else:
+        layers = develop(records, pitch, stock, reflection, settings.interlayer, settings)
+        del records
+        if amount:
+            if settings.emulsion == 'classic':
+                add_grain(layers, pitch, xy, seed, amount, stock)
             else:
-                depth = np.maximum(layer - stock.base[c], 0) / slopes[c]
-            layers[c] = .001 + .992 * np.power(.18, depth)
-        else:
-            balanced = (layer - stock.gray[c]) / np.float32(slopes[c])
-            layers[c] = lookup(balanced * stock.contrast, -2., 3., SCAN_LUT)
-    scan = np.stack(layers, axis=2) @ stock.scanner.T
+                add_populations(layers, pitch, xy, seed, amount, stock,
+                                quick=preview_proxy and settings.emulsion == 'auto')
+        for c, layer in enumerate(layers):
+            # A scanner reads transmittance T=10**(-D). In log space its correction
+            # for the mid-gray patch is exactly D - D_gray, including mask removal.
+            if stock.reversal:
+                # Project the positive slide directly. Normalize clear film and
+                # balance the neutral reference at 18% above the black floor.
+                if settings.crossover and len(layers) == 3:
+                    # Pivot at density for middle gray, not at clear film.
+                    depth = np.maximum(1. + (layer - stock.gray[c]) / slopes[c], 0.)
+                else:
+                    depth = np.maximum(layer - stock.base[c], 0) / slopes[c]
+                layers[c] = .001 + .992 * np.power(.18, depth)
+            else:
+                balanced = (layer - stock.gray[c]) / np.float32(slopes[c])
+                layers[c] = lookup(balanced * stock.contrast, -2., 3., SCAN_LUT)
+        scan = np.stack(layers, axis=2) @ stock.scanner.T
     if xe1_ir and settings.stock == 'ir590aero' and settings.ir_filter != 'classic':
         # E-6 reference scans show much purer reds at medium density than
         # in pale pink highlights. Suppress scanner cross-talk smoothly

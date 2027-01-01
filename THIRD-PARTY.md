@@ -9,6 +9,10 @@ The installer includes unmodified Windows binaries from the sources below. The b
 - [PyJWT 2.13.0](https://pypi.org/project/PyJWT/2.13.0/), [cryptography 50.0.0](https://pypi.org/project/cryptography/50.0.0/), [CFFI 2.1.1](https://pypi.org/project/cffi/2.1.1/) and [pycparser 3.0](https://pypi.org/project/pycparser/3.0/) support ChatGPT sign-in. Their license files are included under their respective `.dist-info/licenses` folders.
 - [NSIS](https://nsis.sourceforge.io/) builds the installer and small Windows launcher.
 
+Optional GPU processing uses [PyOpenCL 2026.1.5](https://pypi.org/project/pyopencl/2026.1.5/) and the Khronos OpenCL ICD loader supplied in its Windows wheel. The graphics driver supplies the OpenCL device implementation. The wheel’s MIT license, component notices and Apache License 2.0 are in `runtime/Lib/site-packages/pyopencl-2026.1.5.dist-info/licenses/LICENSE`.
+
+PyOpenCL also uses [platformdirs 4.16.0](https://pypi.org/project/platformdirs/4.16.0/), [pytools 2026.1.1](https://pypi.org/project/pytools/2026.1.1/) and [typing_extensions 4.16.0](https://pypi.org/project/typing-extensions/4.16.0/). Their license files are in the respective `.dist-info/licenses` folders. [siphash24 1.9](https://pypi.org/project/siphash24/1.9/) is distributed under the Apache License 2.0, included in the PyOpenCL license file above.
+
 The optional Portra daylight table was computed offline from Kodak spectral sensitivity curves and CIE observer and illuminant data obtained via [Colour 0.4.7](https://pypi.org/project/colour-science/0.4.7/). See the [processing notes](PROCESS.md#optional-daylight-response) for sources. The installer contains the resulting film response table. The generator's extra tools are only needed to rebuild that table.
 
 Film and camera names identify the intended visual references. Digital Film is an independent project.
