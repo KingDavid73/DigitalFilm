@@ -22,6 +22,8 @@ from infrared import IRCalibration
 from gradation import grade_tones
 from monochrome import MONO_STOCKS, tone_print
 from optics import extra_padding
+from film_response import LIGHTS, uses_light
+from stocks import COLOR_RESPONSE
 from optical_print import PAPERS, SILVER, paper_padding, print_fraction, silver_print
 from virtual_scanner import SCANNERS, scanner_padding
 from print_curve import apply_print
@@ -601,9 +603,16 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
                         'under': 'EI800-Normal', 'over': 'EI200-Normal'}[color.development]
                 slug += '-' + mode
                 description += ' / ' + mode
-            if color.spectral:
+            if color.spectral and not (uses_light(color) and color.spectral_amount == 100):
                 slug += '-D65'
                 description += ' / daylight spectral model'
+        if strength and color.stock in COLOR_RESPONSE:
+            if color.chemistry:
+                slug += f'-Chem{color.chemistry:g}'
+                description += f' / color interaction {color.chemistry:g}%'
+            if uses_light(color):
+                slug += f'-{color.spectral_light.title()}{color.spectral_amount:g}'
+                description += f' / spectral light {LIGHTS[color.spectral_light]} {color.spectral_amount:g}%'
         if strength and color.crossover and stock.sensitivity.shape[0] == 3:
             slug += f'-Cross{color.crossover:g}'
             description += f' / color crossover {color.crossover:g}%'

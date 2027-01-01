@@ -29,7 +29,7 @@ function paperMix(s) {
   return s.strength && s.base==='film' && s.paper_on!==false && s.paper!=='off' ? s.paper_amount : 0;
 }
 function printProcess(s) {
-  const amount = paperMix(s), labels = [];
+  const amount = paperMix(s), labels = responseLabels(s);
   if (s.strength && amount<100 && s.scanner!=='original' && s.scanner_amount)
     labels.push(scannerProfiles[s.scanner][0]+' '+s.scanner_amount+'%');
   if (amount) labels.push(paperProfiles[s.paper][0]+' '+amount+'%');

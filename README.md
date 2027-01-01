@@ -1,16 +1,26 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.23.0/Digital-Film-Setup-0.23.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.23.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.24.0/Digital-Film-Setup-0.24.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.24.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.23.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.24.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.24.0
+
+**Color → Film** adds two optional controls for Portra 400, Gold 200, Pro 400H, Ektar 100, Ektachrome E100, Velvia 50 and CineStill 800T. Select **Film color** beneath the stock to jump there. Existing edits open with their original rendering.
+
+- **Chemistry** lets neighboring color records influence development, even in a solid color. Start at 100% or try 200% for an exaggerated comparison. The separate Interlayer effect still controls edges.
+- **Scene light** estimates how the selected film would respond under daylight, shade, tungsten, fluorescent or LED light. The model integrates a plausible spectrum against each record’s sensitivity and preserves the stock’s neutral balance. Choose **Original** to bypass it. The earlier Portra option is still available as **Legacy daylight**.
+- **6× diff target** isolates Chemistry, Spectrum or both together. Look for the brighter areas, then return to the normal preview to judge the result. **Apply to… → Film color · light & chemistry** transfers the new controls. They also work in AI drafts, sessions, proofs, individual exports and sets.
+
+The models are estimates. Spectra cannot be uniquely recovered from RGB, and the interaction strengths have yet to be calibrated against paired negatives. See [model notes and references](PROCESS.md#film-color-in-0240).
 
 ## What's new in 0.23.0
 

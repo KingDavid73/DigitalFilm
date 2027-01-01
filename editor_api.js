@@ -31,6 +31,7 @@
   };
   const standard={glare:pct,defringe_green:pct,defringe_purple:pct,
     development:['normal','under','push','over','pull'],spectral:bool,
+    chemistry:range(0,200),spectral_light:Array.from($('spectralLight').options,o=>o.value),spectral_amount:pct,
     mono_filter:['none','yellow','orange','red','green','blue'],filter_strength:pct,
     filter_compensate:bool,print_tone:['neutral','warm','selenium'],tone_amount:pct};
   const infrared={ir_filter:['15','16','21','river','garden','classic'],ir_balance:signed,
@@ -122,7 +123,9 @@
       if (Object.keys(fields).some(k=>Object.hasOwn(patch,k))) out[group+'_on']=true;
     }
     guard(!(patch.development||patch.spectral) || out.base==='film' && profile.stock==='portra400',
-      'Development and the daylight model need Portra 400.');
+      'Development and the legacy daylight model need Portra 400.');
+    guard(!Object.keys(colorGroups.response).some(k=>Object.hasOwn(patch,k)) || supportsResponse(out) && out.strength>0,
+      'Film color needs a supported color stock and a positive film strength.');
     guard(!Object.keys(roomGroups.scanner).some(k=>Object.hasOwn(patch,k)) || out.base==='film' && out.strength>0,
       'A virtual scanner needs Film and a positive film strength.');
     guard(!Object.keys(roomGroups.paper).some(k=>Object.hasOwn(patch,k)) || out.base==='film' && out.strength>0,
@@ -144,7 +147,7 @@
     const revision=current();
     const flat={...edit,...currentProfile()};
     const keys=[...Object.keys(keysOf()),'tone_curve','grade_hues','grade_amounts','hsl','studio',
-      'grainEnabled','retention_on','grade_on','mixer_on','glow_on','scanner_on','paper_on','print_on','mono_on'];
+      'grainEnabled','response_on','retention_on','grade_on','mixer_on','glow_on','scanner_on','paper_on','print_on','mono_on'];
     const opt=options();
     return structuredClone({version:1,revision,mode:edit.infrared?'590nm':'visible',raw:rawFile,
       asShot,settings:Object.fromEntries(keys.map(k=>[k,flat[k]])),
@@ -153,7 +156,11 @@
       output:{format,quality,edge:opt.edge,preset:opt.preset,...viewing.settings()}});
   }
   function capabilities() {
+    const responsive=availableStocks().filter(s=>s.color_response).map(s=>s.id);
     return structuredClone({version:1,settings:keysOf(),studio,add_masks:{linear,radial,local},add_brush:{layer,stroke},
+      response_guidance:responsive.length ?
+        'Film color requires Film strength above zero and one of '+responsive.join(', ')+'. chemistry 0 is off, 100 standard, 200 exaggerated. It interacts across solid colors during development. interlayer acts at edges. spectral_light estimates the scene lighting independently of white balance. original bypasses it and spectral_amount blends it at 0–100%. spectral is the legacy Portra 400 daylight switch.' :
+        'Film color controls are unavailable in infrared mode.',
       scanner_guidance:'Virtual scanners need Film with strength above zero. original keeps the stock response, frontier deepens blacks, noritsu opens shadows, drum emphasizes fine detail, minilab adds punch and neutral leaves room to edit. scanner_amount blends 0–100% independently of scan grain.',
       paper_guidance:'Optical printing needs Film with strength above zero. Set paper to endura, crystal or pearl for color, fiber or rc for B&W, off for scan only. paper_amount 100 replaces the scanner, lower values mix it back in. Positive paper_ev darkens the print. Positive paper_yellow makes color prints bluer and positive paper_magenta makes them greener. paper_contrast adjusts the paper response before the Print curve. paper_enlargement 1 gives a contact print and 6 is the default.',
       effects_guidance:'Add film effects only when requested. film_border wraps the photo in perforated 35mm or unperforated 120 film with optional stock and frame markings, independent of film_scale. leak_style selects amber, ruby or prism light from leak_side. roll_side covers roll_cut percent from one edge. Use roll_finish burn for a bright edge or blank for dark unexposed film. Keep important details visible. Use off on the relevant selector to remove an effect.',
@@ -298,7 +305,7 @@
       'Optional color arrays. '+[c.grade_hues,c.grade_amounts,c.hsl,c.tone_curve].map((d,i)=>['grade_hues','grade_amounts','hsl','tone_curve'][i]+' '+d).join('. '),
       'Coordinates are 0..1 from top left within the cropped photograph, excluding export margins. Angles clockwise. Protect highlights. Local controls go inside settings.',
       'studio (object, set amount above zero to enable, place ellipse on subject, angle rotates the oval; key_angle and rim_angle rotate their lighting directions clockwise relative to the preset side; key_softness and rim_softness 0 hard, 50 preset, 100 soft) '+JSON.stringify(schema(c.studio)),
-      c.studio_guidance,c.effects_guidance,c.scanner_guidance,c.paper_guidance,
+      c.studio_guidance,c.effects_guidance,c.response_guidance,c.scanner_guidance,c.paper_guidance,
       'add_masks (array, 8 total including existing). Each has type radial or linear, with corresponding fields '+JSON.stringify({radial:schema(c.add_masks.radial),linear:schema(c.add_masks.linear),either:schema(c.add_masks.local)}),
       'add_brush (array, 12 total layers including existing). Use descriptive short names and sparse normalized point paths. Radius r is relative to the short side. Example '+JSON.stringify([{name:'Ridge',ev:.3,range:'midtones',strokes:[{r:.04,feather:85,flow:45,points:[[.2,.45],[.45,.3]]}]}])+' Each layer '+JSON.stringify(schema(c.add_brush.layer))+' each stroke '+JSON.stringify(schema(c.add_brush.stroke))
     ].join('\n');

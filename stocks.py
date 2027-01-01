@@ -70,7 +70,13 @@ class Stock:
     def metadata(self, key):
         return dict(id=key, name=self.name, description=self.description, color=self.color, box=self.box,
                     experimental=self.experimental, monochrome=self.sensitivity.shape[0] == 1,
-                    hint=self.hint, infrared=self.infrared, reversal=self.reversal)
+                    hint=self.hint, infrared=self.infrared, reversal=self.reversal,
+                    color_response=key in COLOR_RESPONSE)
+
+
+# Only these stocks have both color interaction and spectral response profiles.
+COLOR_RESPONSE = frozenset(('portra400', 'gold200', 'pro400h', 'ektar100',
+                            'ektachrome100', 'velvia50', 'cinestill800t'))
 
 
 def separation(inverse, amount):

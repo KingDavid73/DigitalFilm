@@ -15,7 +15,8 @@ from infrared import sensor_records
 from monochrome import filter_records
 from optics import apply_optics
 from optical_print import SILVER, expose_paper, print_fraction, silver_print
-from stocks import STOCKS
+from stocks import STOCKS, COLOR_RESPONSE
+from film_response import couple_records, spectral_exposure, uses_light
 from virtual_scanner import apply_scanner
 
 # A virtual scan, expressed as linear output vs. balanced negative log exposure.
@@ -120,6 +121,9 @@ class Adjustments:
     paper_yellow: int = 0
     paper_magenta: int = 0
     paper_enlargement: int = 6
+    chemistry: int = 0
+    spectral_light: str = 'original'
+    spectral_amount: int = 100
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -155,7 +159,10 @@ def film_exposure(records, pitch, stock, boost, settings):
     """Share the log conversion to keep discrete grain indices stable across devices."""
     apply_optics(records, pitch, stock, boost, settings)
     ref = np.asarray(stock.reference, dtype='f') if isinstance(stock.reference, tuple) else stock.reference
-    return np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
+    log_h = np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
+    if settings and settings.chemistry and settings.stock in COLOR_RESPONSE:
+        couple_records(log_h, stock, settings)
+    return log_h
 
 
 def develop(records, pitch, stock, boost=0., interlayer=False, settings=None):
@@ -536,6 +543,8 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
         records = sensor_records(rgb, settings, pitch, exposure_scale, xe1=xe1_ir)
     elif settings.stock in ('aerochrome', 'hie'):
         records = infrared_records(rgb, settings.stock == 'hie')
+    elif uses_light(settings):
+        records = spectral_exposure(rgb, stock, settings)
     elif settings.stock == 'portra400' and settings.spectral:
         records = spectral_records(rgb)
     else:

@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.23.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.24.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.23.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.24.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -379,7 +379,17 @@ th,td{padding:4px 7px}
 <p><b>Film strength</b> moves in 5% steps. <b>Stock</b> is 100%. <b>Creative</b> at 200% and <b>Bold</b> at 300% use stronger print and saturation treatments. <b>Clean</b> at 0% bypasses the stock and Stock grain. Scan grain can still be on. If every tile looks identical, check this slider first.</p>
 <h3>Try a push or pull on Portra</h3>
 <p><b>Development</b> is specific to Kodak Portra 400. Start at <b>EI 400 · Normal</b>. EI 800 gives one stop less virtual exposure and EI 200 gives one stop more. Keep the Light panel fixed. Compare EI 800 · Normal with <b>EI 800 · Push +1</b> to see only the development change. For the opposite experiment compare EI 200 · Normal with <b>EI 200 · Pull −1</b>.</p>
-<p>These combinations estimate a film response from recorded color. The optional <b>Daylight spectral model</b> gives another interpretation. Neither setting changes the ISO used for the capture.</p>
+<p>These settings estimate a film response from recorded color. The ISO used at capture stays the same.</p>
+<h3 id="film-color">How light and development change color</h3>
+<p>Choose <b>Film</b> and a strength above zero. Select <b>Film color</b> below your stock, or open <b>Color → Film</b>. This panel appears with Portra 400, Gold 200, Pro 400H, Ektar 100, Ektachrome E100, Velvia 50 and CineStill 800T. Other stocks keep their own rendering.</p>
+<ol>
+<li>Start with <b>Scene light → Original</b>. Set <b>Chemistry</b> to <b>100%</b>. Compare skin, painted surfaces or foliage. Each color layer now influences development in the others, including flat areas. Use <b>200%</b> to exaggerate the change. The separate Interlayer effect acts at edges.</li>
+<li>Choose the light that illuminated your subject. Try <b>Daylight</b> outdoors, <b>Shade</b> under a blue sky or <b>Tungsten</b> under incandescent lamps. <b>Fluorescent</b> and <b>LED</b> each represent one example lamp. For mixed light, choose the main source and reduce <b>Amount</b> if the effect looks too strong. Use white balance separately for a global cast.</li>
+<li>Choose <b>Combined</b>, <b>Chemistry</b> or <b>Spectrum</b> under <b>6× diff target</b> and press <b>6× diff</b>. Black marks unchanged pixels. Press again to judge the direction of the change in the photo. The amplified view stays out of exports.</li>
+</ol>
+<p>To compare a single change, leave the other control fixed. For example, select <b>Chemistry</b> as the target to compare the same daylight rendering with and without chemical interaction. The group checkbox temporarily bypasses both changes.</p>
+<p><b>Legacy daylight</b> keeps the earlier Portra 400 experiment available. Select <b>Original</b> to see it on its own. The new light replaces it at 100% Amount. Lower amounts mix from that starting point. To return to the default Portra rendering, clear Legacy daylight, select Original and turn Chemistry off.</p>
+<p><b>Apply to… → Film color · light &amp; chemistry</b> copies the new settings independently of the stock. Use Film &amp; development as well to copy the stock and its legacy setting. These controls estimate a response. A single photograph cannot reveal every wavelength present in the original scene.</p>
 <h3>Color crossover</h3>
 <p>In <b>Color → Basic</b>, look at a white object with both lit and shaded surfaces. Color layers can gain contrast at different rates, so their balance can shift across that object. <b>Off</b> keeps the stock response. <b>Shared slope</b> at 100% aligns the slopes. <b>Strong</b> at 200% takes the adjustment further. All 21 color stocks offer this at positive strength. The separate <b>Interlayer effect</b> in Grain makes a subtler change near edges.</p>
 </section>
@@ -770,7 +780,7 @@ th,td{padding:4px 7px}
 </ol>
 <h3>When will it run?</h3>
 <p>Digital Film enables a GPU if its processing time is at least 5% lower and the largest difference in any tested linear RGB channel is at most 0.00001, with white at 1. It saves the choice on this computer. <b>Auto</b> means the saved card and driver will be checked on the next eligible export. A card, driver or processing update can require a new test.</p>
-<p>Use <b>Film</b> with strength above zero and at least two million pixels before borders or margins. Direct uses the output size. Master negative uses the cropped native size, even for a smaller export. Stock response, detail, stock grain and scan conversion can run on the GPU for individual exports, batches and full proofs. With Paper active, the GPU can develop the negative and the CPU handles optical printing and any scan blend. RAW decoding, masks, scan grain and file encoding also run on CPU. Fast, Fit and 100% previews keep their normal CPU rendering.</p>
+<p>Use <b>Film</b> with strength above zero and at least two million pixels before borders or margins. Direct uses the output size. Master negative uses the cropped native size, even for a smaller export. Stock response, detail, stock grain and scan conversion can run on the GPU for individual exports, batches and full proofs. The new spectral response and chemical interaction run on the CPU before the accelerated density calculation. With Paper active, the GPU can develop the negative and the CPU handles optical printing and any scan blend. RAW decoding, masks, scan grain and file encoding also run on CPU. Fast, Fit and 100% previews keep their normal CPU rendering.</p>
 <h3>If the test stays on CPU</h3>
 <p>The installer includes the software needed to use a compatible OpenCL graphics driver. If the card is unavailable, check the manufacturer's driver and try again. Some GPUs lack the required double precision support. The CPU still runs the full simulation.</p>
 <p>If a GPU error interrupts an export, Digital Film restarts that image on CPU and switches acceleration off. Choose <b>CPU only</b> to remove the saved preference yourself. Changing this setting leaves your photo edits intact.</p>
@@ -833,7 +843,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.23.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.24.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

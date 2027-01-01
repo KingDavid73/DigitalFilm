@@ -1,12 +1,28 @@
 // Each edit gets its own arrays. Only active values go to the renderer.
 const colorGroups = {
+  response:{chemistry:0,spectral_light:'original',spectral_amount:100},
   retention:{highlight_color:0},
   grade:{grade_hues:[220,35,45], grade_amounts:[0,0,0], grade_balance:0, grade_overlap:50, grade_strength:100},
   mixer:{hsl:Array.from({length:8},()=>[0,0,0])}
 };
-const colorDefaults = Object.assign({retention_on:true,grade_on:true,mixer_on:true}, ...Object.values(colorGroups));
-const colorLabels = {retention:'Highlights', grade:'Grading', mixer:'HSL'};
+const colorDefaults = Object.assign({response_on:true,retention_on:true,grade_on:true,mixer_on:true}, ...Object.values(colorGroups));
+const colorLabels = {response:'Film color', retention:'Highlights', grade:'Grading', mixer:'HSL'};
 const bandNames = ['Red','Orange','Yellow','Green','Aqua','Blue','Purple','Magenta'];
+
+function supportsResponse(s) {
+  return s.base==='film' && !s.infrared && stocks.get(s.stock ?? s.standard?.stock)?.color_response;
+}
+function responseLabels(s) {
+  const labels = [];
+  if (s.strength && supportsResponse(s) && s.response_on!==false) {
+    if (s.spectral_light!=='original' && s.spectral_amount) {
+      const label = Array.from($('spectralLight').options).find(o=>o.value===s.spectral_light).text;
+      labels.push(label+' '+s.spectral_amount+'%');
+    }
+    if (s.chemistry) labels.push('Chemistry '+s.chemistry+'%');
+  }
+  return labels;
+}
 
 function initColorTools() {
   const tabs = $('colorTabs');
@@ -27,7 +43,7 @@ function initColorTools() {
   function preview(settings) {
     if ($('colorPanel').hidden || settings.before) return;
     if (checking()) settings.check_lows = settings.check_highs = true;
-    if (proof==='difference') settings.difference = tool;
+    if (proof==='difference') settings.difference = tool==='response' ? $('responseDiff').value : tool;
     if (proof==='highs') settings.show_highs = true;
     if (proof==='lows') settings.show_lows = true;
     if (proof==='mask') settings.show_band = band;
@@ -61,8 +77,47 @@ function initColorTools() {
       sampleToken ? 'Click a color or drag vertically. The range is locked during a drag. Esc exits.' :
       'Preparing the color sample…';
   }
+  function syncResponse() {
+    const available = supportsResponse(edit), active = available && edit.strength && edit.response_on;
+    $('responseTab').hidden = $('filmColorLine').hidden = !available;
+    if (!available && tool==='response') tool = 'basic';
+    const color = responseLabels(edit);
+    $('openResponse').textContent = color.length ? 'Film color · On ›' : 'Film color ›';
+    $('responseFields').disabled = !edit.strength;
+    $('spectralLight').value = edit.spectral_light;
+    const original = edit.spectral_light==='original';
+    $('spectrumSliders').hidden = original;
+    const portra = edit.standard.stock==='portra400', legacy = portra && edit.spectral;
+    $('spectralLabel').hidden = !portra;
+    $('spectral').disabled = !edit.strength || Boolean(active && !original && edit.spectral_amount===100);
+    $('spectralLabel').title = $('spectral').disabled && edit.strength ?
+      'At 100% the selected spectrum replaces the original. Lower Amount to blend the legacy model.' :
+      'Use the earlier Portra 400 daylight model as the starting point for spectral blending.';
+    $('spectrumNote').textContent = original ?
+      (legacy ? 'Legacy daylight is active. Choose a light to blend in the new spectral model.' :
+        'Choose the light in your scene to estimate spectral response while keeping your white balance.') :
+      (legacy && edit.spectral_amount<100 ? 'Blending from the legacy daylight model.' :
+        'Estimates how this film responds to the light. White balance stays separate.');
+    for (const b of $('chemistryLevels').children)
+      b.setAttribute('aria-pressed',Number(b.dataset.value)===edit.chemistry);
+    const target = $('responseDiff');
+    target.querySelector('[value="chemistry"]').disabled = !edit.chemistry;
+    target.querySelector('[value="spectrum"]').disabled = original || !edit.spectral_amount;
+    target.disabled = !color.length;
+    if (target.selectedOptions[0].disabled) {
+      // Avoid silently substituting a different comparison during a slider drag.
+      if (tool==='response') proof = '';
+      target.value = 'response';
+    }
+    const hint = !edit.strength ? 'Raise Film strength to use Film color.' :
+      !edit.response_on ? 'Film color bypassed. Your settings are saved.' : '';
+    $('responseHint').hidden = !hint;
+    $('responseHint').textContent = hint;
+    return color.length>0;
+  }
   function sync() {
     const changed = {
+      response:syncResponse(),
       retention:edit.retention_on && edit.highlight_color,
       grade:edit.grade_on && edit.grade_strength && edit.grade_amounts.some(Boolean),
       mixer:edit.mixer_on && edit.hsl.some(row=>row.some(Boolean))
@@ -77,7 +132,8 @@ function initColorTools() {
     $('colorAdjust').hidden = tool==='basic';
     $('colorGroup').textContent = colorLabels[tool] || '';
     $('colorEnabled').checked = Boolean(enabled());
-    $('colorDiff').disabled = !enabled();
+    $('colorDiff').disabled = !enabled() || (tool==='response' && !changed.response);
+    if (proof==='difference' && $('colorDiff').disabled) proof = '';
     $('colorAdjust').classList.toggle('bypassed',!enabled());
     pressed('colorDiff',proof==='difference');
     pressed('showHighs',proof==='highs');
@@ -143,6 +199,16 @@ function initColorTools() {
     if (checking()) setView(view,false);
     if (matchMedia('(min-width:801px)').matches) $('colorPanel').scrollIntoView({block:'nearest'});
   };
+  $('openResponse').onclick = () => {
+    showPanel('color');
+    $('responseTab').click();
+    $('responseTab').focus({preventScroll:true});
+    $('colorPanel').scrollIntoView({block:'nearest'});
+  };
+  $('spectralLight').onchange = () => change(()=>edit.spectral_light=$('spectralLight').value);
+  $('responseDiff').onchange = () => { if (proof==='difference') schedule(0); };
+  for (const b of $('chemistryLevels').children)
+    b.onclick = () => change(()=>edit.chemistry=Number(b.dataset.value));
   $('colorEnabled').onchange = () => {
     const checked = $('colorEnabled').checked;
     if (proof==='difference') endProof();
@@ -169,6 +235,9 @@ function initColorTools() {
   function scalar(parent,key,name,min,unit,help) {
     add(parent,key,name,min,100,unit,help,()=>edit[key],v=>edit[key]=v,()=>colorDefaults[key]);
   }
+  scalar('spectrumSliders','spectral_amount','Amount',0,'%','Blend from the original exposure response to the selected spectrum');
+  add('chemistrySliders','chemistry','Chemistry',0,200,'%','0% off · 100% standard · 200% exaggerated',
+      ()=>edit.chemistry,v=>edit.chemistry=v,()=>colorDefaults.chemistry);
   scalar('retentionSlider','highlight_color','Retention',0,'%','Smooth bright colors before output clipping');
   add('wheelSliders','wheelHue','Hue',0,359,'°','Choose the tint of this tonal range',
       ()=>edit.grade_hues[zone],v=>edit.grade_hues[zone]=v,()=>colorDefaults.grade_hues[zone]);
@@ -287,6 +356,6 @@ function initColorTools() {
   frame.addEventListener('pointercancel',()=>{ gesture = null; });
   pickerHint();
   sync();
-  return {normalize,preview,display,endProof,checking,panel,startPick,
+  return {normalize,preview,display,endProof,checking,panel,startPick,sync,
           stockChanged() { endProof(); sync(); }};
 }

@@ -20,6 +20,11 @@
 #colorAdjust .slider input[type=number] { width: 48px; padding-inline: 4px; }
 #colorAdjust .slider input[type=range] { background-size: 100% 3px; margin: 0; }
 #retentionLevels { margin-top: 7px; }
+#responseColors select { padding: 5px 8px; font-size: 12px; width: 47%; }
+#chemistrySliders, #responseCompare { border-top: 1px solid var(--line); padding-top: 7px; }
+#chemistryLevels { margin-top: 5px; }
+#responseHint { color: var(--amber); }
+#responseCompare { font-size: 12px; }
 #clipReadout,#gradeControls,#pickerTools { border-top: 1px solid var(--line); margin-top: 9px; padding-top: 6px; }
 :is(#lowCounts,#highCounts) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; padding: 8px 10px; background: var(--bg); border-radius: 4px; font: 12px var(--mono); }
 :is(#lowCounts,#highCounts):empty { display: none; }

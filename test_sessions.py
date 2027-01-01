@@ -140,6 +140,39 @@ class SessionTests(unittest.TestCase):
                     rememberIntent=True, intents={self.lib.current: brief}))
         self.assertFalse(self.folder.exists())
 
+    def test_film_color_preserves_bypassed_settings_legacy_daylight_and_pin(self):
+        payload = self.recipe()
+        first, second, legacy = payload['edits'].values()
+        first.update(chemistry=200, spectral_light='led', spectral_amount=76, response_on=False)
+        second.update(chemistry=53, spectral_light='shade', spectral_amount=100,
+                      response_on=True, spectral=True, interlayer=True)
+        legacy.update(spectral=True, interlayer=False)
+        brief = self.intent()
+        brief['pinned'][0]['settings'].update(
+            chemistry=100, spectral_light='fluorescent', spectral_amount=44)
+        payload.update(rememberIntent=True, intents={self.lib.current: brief})
+        saved = self.handle('session-save', payload)
+        restarted = Library([self.paths[1]], self.scratch, preference=self.preference)
+        result = restarted.sessions.handle('session-open', saved)
+        self.assertEqual(list(result['edits'].values()), [first, second, legacy])
+        self.assertEqual(result['intents'][result['current']], brief)
+
+    def test_invalid_film_color_rejected_in_edits_and_pinned_drafts(self):
+        for fields in (dict(chemistry=-1), dict(chemistry=201), dict(chemistry=True),
+                       dict(chemistry=50.5), dict(spectral_light='sun'), dict(spectral_light=['led']),
+                       dict(spectral_amount=-1), dict(spectral_amount=101), dict(spectral_amount=4.5),
+                       dict(spectral_amount=False), dict(response_on='off')):
+            payload = self.recipe()
+            payload['edits'][self.lib.current].update(fields)
+            with self.subTest(edit=fields), self.assertRaises(ValueError):
+                self.handle('session-save', payload)
+            brief = self.intent()
+            brief['pinned'][0]['settings'] = fields
+            with self.subTest(pin=fields), self.assertRaises(ValueError):
+                self.handle('session-save', self.recipe() | dict(
+                    rememberIntent=True, intents={self.lib.current: brief}))
+        self.assertFalse(self.folder.exists())
+
     @staticmethod
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',

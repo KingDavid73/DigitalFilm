@@ -177,7 +177,10 @@ fieldset { min-width: 0; }
 #portraControls { margin-top: 8px; font-size: 12px; }
 #portraControls label { gap: 6px; cursor: pointer; }
 #development { padding: 3px 5px; }
-#spectralLabel { margin-top: 4px; }
+#filmColorLine { margin-top: 5px; font-size: 12px; gap: 6px; flex-wrap: wrap; }
+#spectralLabel { cursor: pointer; gap: 6px; }
+#spectralLabel:has(input:disabled) { cursor: default; color: var(--muted); }
+#openResponse { color: var(--amber); padding: 4px 0; margin-left: auto; }
 #developmentHint { margin-top: 2px; }
 #look { margin-top: 12px; }
 #grainControl { margin-top: 10px; }
@@ -572,11 +575,14 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
               <option value="pull">EI 200 · Pull −1</option>
             </select>
           </label>
-          <label class="row" id="spectralLabel" title="Estimate film response under daylight from the colors in the photo.">
-            <input type="checkbox" id="spectral"> Daylight spectral model
-          </label>
           <p id="developmentHint" class="muted">EI sets exposure. Push and pull are estimates.</p>
         </fieldset>
+        <div id="filmColorLine" class="row spread" hidden>
+          <label class="row" id="spectralLabel" title="Use the earlier Portra 400 daylight model as the starting point for spectral blending.">
+            <input type="checkbox" id="spectral"> Legacy daylight
+          </label>
+          <button id="openResponse" class="plain" aria-controls="responseColors" title="Open Color → Film to adjust spectral response and chemical color interaction">Film color ›</button>
+        </div>
         <div id="look"></div>
         <div id="strengthScale" role="group" aria-label="Film strength presets">
           <button class="plain" data-percent="0" title="0% · Bypass the stock and its grain. Scan grain stays independent.">Clean</button>
@@ -808,6 +814,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <div id="colorPanel" hidden>
           <div id="colorTabs" role="group" aria-label="Color tools">
             <button data-tool="basic" aria-pressed="true" aria-controls="basicColors">Basic</button>
+            <button id="responseTab" data-tool="response" aria-pressed="false" aria-controls="responseColors" title="Film color · Scene light and chemistry" hidden>Film</button>
             <button data-tool="retention" aria-pressed="false" aria-controls="retentionColors">Highlights</button>
             <button data-tool="grade" aria-pressed="false" aria-controls="gradeColors">Grade</button>
             <button data-tool="mixer" aria-pressed="false" aria-controls="mixerColors">HSL</button>
@@ -833,6 +840,39 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
               <label class="row" title="Toggle only this group"><input id="colorEnabled" type="checkbox" checked><span id="colorGroup"></span></label>
               <button id="colorDiff" aria-pressed="false" title="Show the absolute change from this group alone at 6×">6× diff</button>
               <button id="colorReset" class="plain" title="Restore this group’s original values">Reset group</button>
+            </div>
+            <div id="responseColors" hidden>
+              <fieldset id="responseFields" aria-label="Film color">
+                <div class="row spread">
+                  <label for="spectralLight"><strong>Scene light</strong></label>
+                  <select id="spectralLight" aria-describedby="spectrumNote">
+                    <option value="original">Original</option>
+                    <option value="daylight">Daylight</option>
+                    <option value="shade">Shade</option>
+                    <option value="tungsten">Tungsten</option>
+                    <option value="fluorescent">Fluorescent</option>
+                    <option value="led">LED</option>
+                  </select>
+                </div>
+                <div id="spectrumSliders"></div>
+                <p id="spectrumNote"></p>
+                <div id="chemistrySliders"></div>
+                <div class="segment" id="chemistryLevels" role="group" aria-label="Chemical interaction presets">
+                  <button data-value="0">Off</button>
+                  <button data-value="100">100%</button>
+                  <button data-value="200">200%</button>
+                </div>
+                <p>Let the film’s color layers affect one another during development, even in areas of solid color.</p>
+                <div class="row spread" id="responseCompare">
+                  <label for="responseDiff">6× diff target</label>
+                  <select id="responseDiff" title="Choose what the 6× diff button isolates. This affects the preview only.">
+                    <option value="response">Combined</option>
+                    <option value="chemistry">Chemistry</option>
+                    <option value="spectrum">Spectrum</option>
+                  </select>
+                </div>
+              </fieldset>
+              <p id="responseHint" role="status" hidden></p>
             </div>
             <div id="retentionColors" hidden>
               <div id="retentionSlider"></div>
@@ -1396,7 +1436,7 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',paper:'Paper',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', ...colorLabels}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',paper:'Paper',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', chemistry:'Chemistry',spectrum:'Spectrum', ...colorLabels}[settings.difference];
   } else if (settings.dust_view) {
     $('originalFlag').hidden = false;
     $('originalFlag').textContent = 'Visualize dust · Preview only';
@@ -1592,7 +1632,7 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
       if (inDarkroom) darkroom.changed();
       const inEffects = parent.closest('#effectsPanel');
       if (inEffects) filmEffects.sync();
-      if (key === 'strength') darkroom.sync();
+      if (key === 'strength') { darkroom.sync(); colorTools.sync(); }
       if (key === 'grain') $('grainEnabled').checked = edit.grainEnabled = edit.grain > 0;
       if (key === 'grain' || key === 'strength') syncEmulsion();
       if (key.startsWith('scan_')) {
@@ -1653,6 +1693,7 @@ $('development').onchange = event => {
 };
 $('spectral').onchange = event => {
   edit.spectral = event.target.checked;
+  colorTools.sync();
   setView(view, false);
 };
 $('filmScale').onchange = event => {
@@ -1950,7 +1991,7 @@ async function showComparison() {
     settings.vignette, ...Object.keys(lensDefaults).map(key=>settings[key]), settings.masks, settings.repairs, settings.studio, settings.brush,
     settings.shadows, settings.highlights, settings.grain, settings.emulsion, settings.film_scale,
     settings.interlayer, settings.strength, settings.variation, settings.edge,
-    !edit.infrared && [settings.development, settings.spectral],
+    !edit.infrared && [settings.development, settings.spectral, settings.chemistry, settings.spectral_light, settings.spectral_amount],
     hasScanGrain(settings) && [settings.scan_amount, settings.scan_size, settings.scan_roughness, settings.scan_color, settings.scan_seed],
     settings.temperature, settings.tint, settings.vibrance, settings.saturation, settings.crossover, settings.sharpen, settings.denoise,
     edit.infrared && [settings.ir_filter, settings.ir_separation, settings.ir_gain, settings.ir_balance, settings.ir_x, settings.ir_y]]);
@@ -2058,7 +2099,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('colorTabs'), $('roomTabs'), $('scannerChoices'), $('paperChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
+for (const group of [$('colorTabs'), $('chemistryLevels'), $('roomTabs'), $('scannerChoices'), $('paperChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();

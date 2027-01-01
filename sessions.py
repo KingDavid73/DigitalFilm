@@ -12,6 +12,7 @@ from imaging import FORMATS
 from film_effects import EFFECT_CHOICES, EFFECT_RANGES, effect_settings
 from local_light import LocalLight, Mask
 from optical_print import PAPERS, paper_settings
+from film_response import LIGHTS, response_settings
 from print_curve import parse_points
 from repairs import parse_repairs
 from stocks import STOCKS
@@ -52,6 +53,7 @@ def _validate_edit(edit):
     """Reject malformed nested controls before they can be saved and restored."""
     if not isinstance(edit, dict) or edit.get('base', 'film') not in ('film', 'clean', 'camera'):
         raise ValueError('Invalid photo edit.')
+    response_settings(edit)
     scanner_settings(edit)
     if type(edit.get('scanner_on', True)) is not bool:
         raise ValueError('Choose whether to use the virtual scanner.')
@@ -95,6 +97,7 @@ _PIN_SCALARS = frozenset("""
     auto exposure shadows highlights contrast clarity texture gradation microcontrast
     temperature tint vibrance saturation sharpen denoise strength grain crossover
     interlayer variation scan_enabled scan_amount scan_color scan_size scan_roughness scanner_amount
+    chemistry spectral_amount
     paper_amount paper_ev paper_yellow paper_magenta paper_contrast paper_enlargement
     vignette vignette_midpoint vignette_roundness vignette_feather vignette_protect
     post_vignette post_midpoint post_roundness post_feather highlight_color
@@ -106,7 +109,7 @@ _PIN_SCALARS = frozenset("""
 _PIN_CHOICES = {
     **EFFECT_CHOICES,
     'base': ('film', 'clean', 'camera'), 'stock': STOCKS,
-    'scanner': SCANNERS, 'paper': PAPERS,
+    'scanner': SCANNERS, 'paper': PAPERS, 'spectral_light': LIGHTS,
     'film_scale': ('35mm', '645'), 'emulsion': ('classic', 'auto', 'full'),
     'halation': ('stock', 'custom', 'off'), 'development': ('normal', 'under', 'push', 'over', 'pull'),
     'mono_filter': ('none', 'yellow', 'orange', 'red', 'green', 'blue'),

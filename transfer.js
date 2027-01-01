@@ -52,6 +52,7 @@ const editTransfer = (() => {
 
   const groups = [
     ['look', 'Film & development', ['base','strength','development','spectral','variation','crossover','interlayer','film_scale']],
+    ['response', 'Film color · light & chemistry', ['response_on',...Object.keys(colorGroups.response)]],
     ['grain', 'Stock & scan grain', ['grainEnabled','grain','emulsion','scan_enabled','scan_amount','scan_size','scan_roughness','scan_color']],
     ['effects', 'Film borders, leaks & roll ends', Object.keys(filmEffectDefaults)],
     ['tone', 'Contrast, shadows & highlights', ['contrast','shadows','highlights']],
@@ -96,6 +97,7 @@ const editTransfer = (() => {
   const countText = n => n+' photo'+(n===1?'':'s');
   const current = () => ({id:photo,name:$('photoList').selectedOptions[0].text,edit:structuredClone(edit)});
   const available = (key, s) => (!['grain','glow','scanner','paper'].includes(key)||s.base==='film') &&
+    (key!=='response'||supportsResponse(s)) &&
     (key!=='dust'||s.repairs.some(r=>r.enabled!==false && r.kind==='dust')) &&
     (key!=='cleanup'||!s.infrared) && (key!=='mono'||silverFilm(s)) && (key!=='ir'||s.infrared);
   const globalGroups = s => new Set(groups.map(([k])=>k).filter(k=>!local.has(k)&&available(k,s)));

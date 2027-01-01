@@ -27,6 +27,7 @@ import numpy as np
 from imaging import display_rgb, ColorPreview, FORMATS, Frame, jpeg, save_photo, size_for
 from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
+from film_response import response_settings
 from export_sizes import PRESETS, plan
 from film_effects import effect_settings, film_layout
 from virtual_scanner import scanner_settings
@@ -185,6 +186,12 @@ def without_group(settings, group):
         return replace(settings, hsl=Adjustments.hsl)
     if group == 'glow':
         return replace(settings, halation='stock', bloom=0, diffusion=0)
+    if group == 'chemistry':
+        return replace(settings, chemistry=0)
+    if group == 'spectrum':
+        return replace(settings, spectral_light='original')
+    if group == 'response':
+        return replace(settings, spectral_light='original', chemistry=0)
     if group == 'paper':
         return replace(settings, paper='off')
     if group == 'scanner':
@@ -596,7 +603,7 @@ class Library:
         settings = Adjustments(
             **darkroom_settings(data), **color_settings(data), **effect_settings(data),
             **scanner_settings(data), **paper_settings(data), master_negative=data.get('master_negative', False),
-            development=development,
+            development=development, **response_settings(data),
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),
             vibrance=number(data, 'vibrance', 0, -100, 100, True),

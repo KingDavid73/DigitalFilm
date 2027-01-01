@@ -97,6 +97,44 @@ class CodexRenderTests(unittest.TestCase):
         self.render(400, **dict(print_job, paper_ev=3))
         self.assertFalse((self.root / 'Developed').exists())
 
+    def test_film_color_changes_uniform_patches_and_isolates_each_difference(self):
+        # Broad color swatches reveal interactions far from any edges.
+        chart = Image.new('RGB', (320, 192), (213, 62, 38))
+        chart.paste((41, 121, 203), (160, 0, 320, 192))
+        chart.save(self.root / 'selected.png')
+        film = dict(self.base, base='film', stock='portra400', grain=0)
+        chemistry = dict(film, chemistry=100)
+        spectrum = dict(film, spectral_light='daylight', spectral_amount=100)
+        combined = dict(spectrum, chemistry=100)
+        for group, reference in [('chemistry', spectrum), ('spectrum', chemistry), ('response', film)]:
+            with self.subTest(group=group):
+                isolated, _ = self.render(**combined, difference=group)
+                expected, _ = self.render(**combined, comparison=reference)
+                self.assertEqual(isolated.tobytes(), expected.tobytes())
+                self.assertTrue(any(max(isolated.getpixel((x, 96))) > 0 for x in (80, 240)))
+
+        legacy = dict(film, spectral=True)
+        for variant, baseline in [(dict(combined, response_on=False), film),
+                                  (dict(spectrum, spectral=True, spectral_amount=0), legacy),
+                                  (dict(combined, spectral=True, response_on=False), legacy),
+                                  (dict(combined, stock='trix400'), dict(film, stock='trix400')),
+                                  (dict(combined, strength=0), dict(film, strength=0)),
+                                  (dict(combined, base='clean'), self.base)]:
+            with self.subTest(variant=variant):
+                bypass, _ = self.render(**variant, comparison=baseline)
+                self.assertIsNone(bypass.getbbox())
+        self.assertFalse((self.root / 'Developed').exists())
+
+    def test_rejects_invalid_film_color_on_both_sides_of_comparison(self):
+        film = dict(self.base, base='film', stock='portra400')
+        for fields in (dict(chemistry=201), dict(chemistry=-1), dict(chemistry=3.5),
+                       dict(spectral_light='unknown'), dict(spectral_light=['led']),
+                       dict(spectral_amount=True), dict(spectral_amount=101),
+                       dict(spectral_amount=-1), dict(response_on=0)):
+            with self.subTest(fields=fields):
+                self.render(400, **film, **fields)
+                self.render(400, **film, comparison=film | fields)
+
     def test_rejects_other_photos_and_incompatible_comparisons(self):
         other = next(key for key in self.server.photos.items if key != self.base['id'])
         self.render(400, id=other)

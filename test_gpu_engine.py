@@ -61,6 +61,13 @@ class OpenCLTests(unittest.TestCase):
                                          paper_enlargement=1, emulsion='full', scanner='frontier',
                                          grain=.8, film_scale='35mm', interlayer=True))
 
+    def test_chemical_and_spectral_response(self):
+        for stock, light in (('portra400', 'daylight'), ('velvia50', 'shade'), ('cinestill800t', 'led')):
+            with self.subTest(stock=stock, light=light):
+                self.compare(Adjustments(stock=stock, spectral_light=light, chemistry=137,
+                                         emulsion='full', interlayer=True, grain=.8, film_scale='35mm',
+                                         paper='endura' if stock == 'velvia50' else 'off'))
+
     def test_native_detail_and_parallel_bands(self):
         pixels = np.random.default_rng(12).integers(0, 65535, (1150, 2170, 3), dtype=np.uint16)
         frame = Frame(pixels, 1.3, 'Test', 100, 72, 0.)
