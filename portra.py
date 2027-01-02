@@ -11,6 +11,7 @@ from scipy.special import gammaln, xlogy
 
 from corrections import LUMA, SRGB_LUMA, saturate
 from development import portra_variant, spectral_records
+from emulsion import clump_field, grain_geometry, grain_modulation, shape_detail
 from infrared import sensor_records
 from monochrome import filter_records
 from optics import apply_optics
@@ -124,6 +125,11 @@ class Adjustments:
     chemistry: int = 0
     spectral_light: str = 'original'
     spectral_amount: int = 100
+    grain_size: int = 100
+    grain_clump: int = 0
+    grain_tone: int = 0
+    dye_spread: int = 0
+    film_detail: int = 0
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -180,7 +186,10 @@ def develop(records, pitch, stock, boost=0., interlayer=False, settings=None):
         fine = gaussian_filter(layer, stock.blur / pitch, truncate=3.5)
         wide = gaussian_filter(layer, stock.spread / pitch, truncate=3.5)
         edge = layer - wide
-        density.append(layer + soften * (fine - layer) + acutance * edge)
+        developed = layer + soften * (fine - layer) + acutance * edge
+        if settings and (settings.film_detail or settings.dye_spread):
+            shape_detail(developed, layer, edge, wide, stock.base[c], stock.capacity, settings)
+        density.append(developed)
         if couple:
             edges.append(edge / scales[c])
     if couple:
@@ -216,19 +225,19 @@ def count_table(n, capacity):
     return deviations
 
 
-def latent_field(shape, xy, seed, normal):
+def latent_field(shape, xy, seed, normal, planes=4):
     """Coordinates refer to the whole output, including when viewing a small crop."""
     x0, y0 = xy
     h, w = shape
-    field = np.empty((4, h, w), np.float32 if normal else np.uint16)
+    field = np.empty((planes, h, w), np.float32 if normal else np.uint16)
     tile = 256
     for y in range(y0 // tile * tile, y0 + h, tile):
         for x in range(x0 // tile * tile, x0 + w, tile):
             rng = np.random.default_rng([seed, x, y])
             if normal:
-                block = rng.standard_normal((4, tile, tile), dtype=np.float32)
+                block = rng.standard_normal((planes, tile, tile), dtype=np.float32)
             else:
-                block = rng.integers(QUANTILES, size=(4, tile, tile), dtype=np.uint16)
+                block = rng.integers(QUANTILES, size=(planes, tile, tile), dtype=np.uint16)
             top, left = max(y, y0), max(x, x0)
             bottom, right = min(y + tile, y0 + h), min(x + tile, x0 + w)
             field[:, top-y0:bottom-y0, left-x0:right-x0] = block[:, top-y:bottom-y, left-x:right-x]
@@ -260,7 +269,18 @@ def grain_count(stock, pitch):
     return max(1, round((stock.capacity - 1) / stock.rms**2 * pitch**2 / (np.pi * 24**2)))
 
 
-def add_grain(layers, pitch, xy, seed, strength, stock):
+def grain_clusters(shape, stock, settings, pitch, xy, seed):
+    if not settings.grain_clump:
+        return None
+    noise = latent_field(shape, xy, seed ^ 0x7C91668B, True, planes=1)[0]
+    return clump_field(noise, stock, pitch, settings.grain_clump)
+
+
+def add_grain(layers, pitch, xy, seed, strength, stock, *, radius=None, gains=None):
+    if radius is None:
+        radius = stock.cloud
+    if gains is None:
+        gains = [None] * len(layers)
     n = grain_count(stock, pitch)
     # Use the large-population limit for smaller web images, where one pixel
     # collects many more developed sites than a native GFX pixel.
@@ -277,7 +297,9 @@ def add_grain(layers, pitch, xy, seed, strength, stock):
             fluctuation = .96 * table[idx, field[0]] + .28 * table[idx, field[c+1]]
         # Dye spread averages spatially adjacent clouds. The shared component
         # represents the luminance-dominant scanner texture after color filtering.
-        layer += strength * gaussian_filter(fluctuation, cloud_sigma(pitch, stock.cloud), truncate=3.5)
+        if gains[c] is not None:
+            fluctuation *= gains[c]
+        layer += strength * gaussian_filter(fluctuation, cloud_sigma(pitch, radius), truncate=3.5)
 
 
 # Three speed groups are an experiment. These parameters are hypotheses,
@@ -327,8 +349,12 @@ def preview_field(shape, xy, seed):
     return .28 * planes[1:] + .96 * planes[0]
 
 
-def add_populations(layers, pitch, xy, seed, amount, stock, quick):
-    key = stock.capacity, stock.rms, stock.cloud, pitch, stock.reversal
+def add_populations(layers, pitch, xy, seed, amount, stock, quick, *, radius=None, gains=None):
+    if radius is None:
+        radius = stock.cloud
+    if gains is None:
+        gains = [None] * len(layers)
+    key = stock.capacity, stock.rms, radius, pitch, stock.reversal
     # Evaluate all groups at the same underlying density, never at a noisy result.
     indices = [np.clip(np.rint((d - stock.base[c]) * (8192 / stock.capacity)),
                        0, 8192).astype(np.int32) for c, d in enumerate(layers)]
@@ -336,7 +362,10 @@ def add_populations(layers, pitch, xy, seed, amount, stock, quick):
         table = preview_population_table(*key)
         field = preview_field(layers[0].shape, xy, seed)
         for c, layer in enumerate(layers):
-            layer += amount * table[indices[c]] * field[c]
+            dose = amount * table[indices[c]] * field[c]
+            if gains[c] is not None:
+                dose *= gains[c]
+            layer += dose
         return
     # Stream each speed group separately so a 51 MP frame need not keep
     # nine extra full-size planes in memory. Use absolute image coordinates.
@@ -347,6 +376,8 @@ def add_populations(layers, pitch, xy, seed, amount, stock, quick):
             v *= .28
             v += noise[0] * .96
             v *= table[indices[c]]
+            if gains[c] is not None:
+                v *= gains[c]
             layer += amount * gaussian_filter(v, sigma, truncate=3.5)
         del noise, v
 
@@ -577,11 +608,15 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
         layers = develop(records, pitch, stock, reflection, settings.interlayer, settings)
         del records
         if amount:
+            spacing, radius = grain_geometry(stock, settings, pitch)
+            field = grain_clusters(layers[0].shape, stock, settings, spacing, xy, seed)
+            gains = grain_modulation(layers, stock, settings, field)
             if settings.emulsion == 'classic':
-                add_grain(layers, pitch, xy, seed, amount, stock)
+                add_grain(layers, spacing, xy, seed, amount, stock, radius=radius, gains=gains)
             else:
-                add_populations(layers, pitch, xy, seed, amount, stock,
+                add_populations(layers, spacing, xy, seed, amount, stock, radius=radius, gains=gains,
                                 quick=preview_proxy and settings.emulsion == 'auto')
+            del field, gains
     if fraction:
         paper = expose_paper(layers, stock, slopes, settings, pitch)
     if fraction == 1.:

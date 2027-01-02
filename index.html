@@ -201,6 +201,24 @@ fieldset { min-width: 0; }
 #filmScale { padding: 3px 4px; }
 #interlayerLabel:has(input:disabled) { color: var(--muted); cursor: default; }
 #interlayer:disabled { cursor: default; }
+#structureFields { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+#structureFields .row { gap: 6px; }
+#structureFields :is(button,select) { font-size: 12px; padding: 4px 7px; }
+#structureFields button.plain { padding-inline: 0; }
+#structureActions label { font-weight: 600; cursor: pointer; }
+#structurePresets { margin: 5px 0 7px; }
+#structurePresets button[aria-pressed=true] { color: var(--amber); }
+#structureFields:has(#structureEnabled:not(:checked)) #structureSliders { opacity: .7; }
+#structureFields .slider { display: grid; grid-template-columns: 78px minmax(0,1fr) auto; align-items: center; gap: 6px; margin: 3px 0 0; }
+#structureFields .slider > .row { display: contents; }
+#structureFields .slider .value { order: 1; gap: 3px; }
+#structureFields input[type=number] { width: 44px; padding-inline: 4px; }
+#structureFields input[type=range] { margin: 0; }
+#structureFields input:disabled { cursor: default; }
+#structureHint { color: var(--muted); font-size: 12px; margin: 3px 0 7px; }
+#structureCompare { margin-top: 8px; }
+#structureTarget { min-width: 0; flex: 1; }
+#structureDiff[aria-pressed=true] { background: #342d22; color: var(--amber); border-color: var(--amber); }
 #scanLine label { cursor: pointer; gap: 7px; font-weight: 600; }
 #patternControls { gap: 4px; }
 #newPattern { padding: 2px; font-size: 12px; color: var(--amber); gap: 4px; }
@@ -953,6 +971,32 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
             </label>
             <label id="interlayerLabel" class="row"><input id="interlayer" type="checkbox">Interlayer effect</label>
           </div>
+          <fieldset id="structureFields" aria-labelledby="structureLabel">
+            <div class="row spread" id="structureActions">
+              <label class="row" title="Bypass all five controls while keeping your settings">
+                <input id="structureEnabled" type="checkbox" checked><span id="structureLabel">Emulsion structure</span>
+              </label>
+              <button id="structureReset" class="plain" aria-label="Reset emulsion structure" title="Restore the stock’s grain and fine detail">Reset</button>
+            </div>
+            <div id="structurePresets" class="segment" role="group" aria-label="Emulsion structure presets">
+              <button data-structure="Fine" aria-pressed="false" title="Finer grain with crisp edges">Fine</button>
+              <button data-structure="Organic" aria-pressed="false" title="Soft edges and clustered grain, stronger in shadows">Organic</button>
+              <button data-structure="Coarse" aria-pressed="false" title="Bold, uneven grain and more dye spread">Coarse</button>
+            </div>
+            <div id="structureSliders">
+              <fieldset id="grainShape" aria-label="Stock grain structure" aria-describedby="structureHint"></fieldset>
+              <p id="structureHint"></p>
+              <div id="filmDetail"></div>
+            </div>
+            <div id="structureCompare" class="row">
+              <select id="structureTarget" aria-label="Emulsion structure comparison">
+                <option value="structure">All structure</option>
+                <option value="morphology">Grain only</option>
+                <option value="film_detail">Detail only</option>
+              </select>
+              <button id="structureDiff" aria-pressed="false" title="Show the selected changes at 6× against the stock defaults. Preview only. Press Escape to exit.">6× diff</button>
+            </div>
+          </fieldset>
           <div class="row spread" id="scanLine">
             <label class="row" title="Add texture after developing the image. Stock grain has its own switch."><input id="scanEnabled" type="checkbox">Scan grain</label>
             <div class="row" id="patternControls">
@@ -1241,7 +1285,11 @@ if (location.hash === '#desktop') {
   addEventListener('pagehide', () => session?.close());
 }
 const frame = $('frame');
+const grainDefaults = {grain_size:100, grain_clump:0, grain_tone:0};
+const detailDefaults = {dye_spread:0, film_detail:0};
+const structureDefaults = {...grainDefaults,...detailDefaults};
 const defaults = {
+  structure_on:true, ...structureDefaults,
   ...roomDefaults, ...filmEffectDefaults,
   base:'film', angle:0, crop:null,
   vignette:0, ...lensDefaults,
@@ -1380,6 +1428,7 @@ function options(id=photo, state=edit, raw=rawFile) {
   colorTools.normalize(settings);
   if (!infrared) settings.ir_x = settings.ir_y = null;
   if (!grainEnabled) settings.grain = 0;
+  structure.normalize(settings);
   if (state.base !== 'film') Object.assign(settings,{grain:0, strength:0, scan_enabled:false});
   settings.sharpen ??= raw;
   settings.denoise ??= raw;
@@ -1436,7 +1485,7 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',paper:'Paper',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', chemistry:'Chemistry',spectrum:'Spectrum', ...colorLabels}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',paper:'Paper',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', structure:'Emulsion structure',morphology:'Stock grain',film_detail:'Film detail', chemistry:'Chemistry',spectrum:'Spectrum', ...colorLabels}[settings.difference];
   } else if (settings.dust_view) {
     $('originalFlag').hidden = false;
     $('originalFlag').textContent = 'Visualize dust · Preview only';
@@ -1475,6 +1524,7 @@ async function render() {
   darkroom.preview(settings);
   filmEffects.preview(settings);
   colorTools.preview(settings);
+  structure.preview(settings);
   lensTools.preview(settings);
   subject.preview(settings);
   retouch.preview(settings);
@@ -1603,9 +1653,14 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
     }
     if (key === 'ir_separation' || key === 'ir_gain' || key.startsWith('scan_') ||
         key === 'vibrance' || key === 'saturation') range.setAttribute('aria-valuetext', current + ' ' + unit);
+    if (Object.hasOwn(structureDefaults,key)) {
+      const direction = key === 'grain_tone' ? ['shadows','highlights'] : key === 'film_detail' ? ['softer','crisper'] : null;
+      range.setAttribute('aria-valuetext', direction ? current === 0 ? 'Stock balance' :
+        Math.abs(current)+'% '+direction[Number(current>0)] : current+'%');
+    }
     range.value = current;
     number.value = current.toFixed(digits);
-    const origin = key === 'strength' || key === 'ir_separation' ? initial : Math.max(min, 0);
+    const origin = key === 'strength' || key === 'ir_separation' || key === 'grain_size' ? initial : Math.max(min, 0);
     if (presets) {
       let text = range.value + '%';
       for (const preset of presets.children) {
@@ -1655,7 +1710,95 @@ function slider(parent, key, name, min, max, step, initial, unit, digits, help =
 }
 slider($('look'),'strength','Film strength',0,300,5,100,'%',0);
 slider($('grainControl'),'grain','Stock grain',0,200,5,100,'%',0);
+const structure = (() => {
+  const looks = {
+    Fine:    {grain_size:70,  grain_clump:10, grain_tone:0,   dye_spread:10, film_detail:20},
+    Organic: {grain_size:130, grain_clump:50, grain_tone:-25, dye_spread:35, film_detail:-20},
+    Coarse:  {grain_size:180, grain_clump:80, grain_tone:-45, dye_spread:45, film_detail:10}
+  };
+  const target = $('structureTarget');
+  let difference = false;
+  const matches = (s,look) => Object.keys(look).every(key => s[key] === look[key]);
+  const grainOn = s => s.grainEnabled !== false && s.grain > 0;
+  function changes(s) {
+    const active = s.base === 'film' && s.strength > 0 && s.structure_on !== false;
+    const grain = active && grainOn(s) && !matches(s, grainDefaults);
+    const detail = active && !matches(s, detailDefaults);
+    const preset = grain && Object.keys(looks).find(name => matches(s,looks[name]));
+    const label = preset ? preset+' structure' : grain && detail ? 'Custom structure' :
+      grain ? 'Custom stock grain' : detail ? 'Film detail' : '';
+    return {grain,detail,preset,label};
+  }
+  function normalize(s) {
+    if (s.structure_on === false || s.base !== 'film' || !s.strength) Object.assign(s,structureDefaults);
+    else if (!grainOn(s)) Object.assign(s,grainDefaults);
+    delete s.structure_on;
+  }
+  function sync() {
+    const {grain,detail,preset,label} = changes(edit);
+    $('structureFields').disabled = !edit.strength;
+    $('grainShape').disabled = !grainOn(edit);
+    $('structureEnabled').checked = edit.structure_on;
+    $('structureHint').textContent = !edit.structure_on ? 'Bypassed. Adjust a slider to turn it back on.' :
+      !grainOn(edit) ? 'Stock grain is off. Detail still applies.' : 'Grain tone    − Shadows  /  + Highlights';
+    for (const button of $('structurePresets').children)
+      button.setAttribute('aria-pressed',button.dataset.structure === preset);
+    target.querySelector('[value="morphology"]').disabled = !grain;
+    target.querySelector('[value="film_detail"]').disabled = !detail;
+    target.disabled = $('structureDiff').disabled = !label;
+    if (!label || target.selectedOptions[0].disabled) {
+      difference = false;
+      target.value = 'structure';
+    }
+    pressed('structureDiff',difference);
+    syncGrainTab(label);
+  }
+  function endProof() {
+    if (!difference) return;
+    difference = false;
+    pressed('structureDiff',false);
+    schedule(0);
+  }
+  function preview(s) {
+    if (difference && !$('scanPanel').hidden && !s.before) s.difference = target.value;
+  }
+  function update(values) {
+    Object.assign(edit,{structure_on:true},values);
+    refresh.forEach(fn => fn());
+    setView(view,false);
+  }
+  function control(group,key,name,min,max,help) {
+    return slider($(group),key,name,min,max,1,structureDefaults[key],'%',0,help,{
+      get: () => edit[key],
+      set: value => {
+        edit[key] = value;
+        edit.structure_on = true;
+        sync();
+        if (before) setView(view,false);
+        else schedule();
+      }
+    });
+  }
+  const refresh = [
+    control('grainShape','grain_size','Grain size',50,200,'100% keeps the stock grain size for the chosen film scale. Move right for larger grains.'),
+    control('grainShape','grain_clump','Clumping',0,100,'Group the stock grain into irregular clusters.'),
+    control('grainShape','grain_tone','Grain tone',-100,100,'Emphasize grain in shadows on the left, highlights on the right. Zero keeps the stock balance.'),
+    control('filmDetail','dye_spread','Dye spread',0,100,'Soften fine texture through simulated light scatter and dye spread, even with grain off.'),
+    control('filmDetail','film_detail','Edge detail',-100,100,'Move left for softer edges or right for crisper edges, even with grain off.')
+  ];
+  for (const button of $('structurePresets').children)
+    button.onclick = () => update(looks[button.dataset.structure]);
+  $('structureEnabled').onchange = e => update({structure_on:e.target.checked});
+  $('structureReset').onclick = () => update(structureDefaults);
+  $('structureDiff').onclick = () => {
+    difference = !difference;
+    setView(view,false);
+  };
+  target.onchange = () => { if (difference) schedule(0); };
+  return {normalize,sync,preview,endProof,changes};
+})();
 function syncEmulsion() {
+  structure.sync();
   for (const button of $('emulsionModes').children) {
     button.setAttribute('aria-pressed', button.dataset.emulsion === edit.emulsion);
   }
@@ -1725,10 +1868,15 @@ const scanSliders = [
 function hasScanGrain(settings) {
   return settings.scan_enabled && settings.scan_amount > 0;
 }
+function syncGrainTab(label) {
+  const scan = hasScanGrain(edit);
+  $('scan').classList.toggle('active',Boolean(label || scan));
+  $('scan').title = [label, scan && 'Scan grain '+edit.scan_amount+'%'].filter(Boolean).join(' · ') ||
+    'Choose an emulsion model, adjust film structure or add separate scan grain';
+}
 function syncScanGrain() {
   const on = hasScanGrain(edit);
-  $('scan').classList.toggle('active',on);
-  $('scan').title = on ? 'Emulsion settings · Scan grain on at ' + edit.scan_amount + '%' : 'Choose a stock emulsion model or add separate scan grain';
+  syncGrainTab(structure.changes(edit).label);
   $('scanEnabled').checked = on;
   $('scanSeed').value = edit.scan_seed;
   for (const button of $('scanPresets').children) {
@@ -1860,6 +2008,7 @@ function syncStock() {
   if (!stock) return;
   profile.stock = stock.id;
   darkroom.stockChanged();
+  structure.endProof();
   filmEffects.endProof();
   filmEffects.sync();
   colorTools.stockChanged();
@@ -1986,6 +2135,7 @@ async function showComparison() {
   const signature = JSON.stringify([settings.id, settings.auto, settings.exposure, settings.preset, settings.angle, settings.crop,
     ...Object.keys(roomDefaults).map(key=>settings[key]),
     ...Object.keys(filmEffectDefaults).map(key=>settings[key]),
+    ...Object.keys(structureDefaults).map(key=>settings[key]),
     ...Object.keys(colorDefaults).map(key=>settings[key]), settings.format,
     settings.contrast, settings.texture, settings.clarity, settings.gradation, settings.microcontrast,
     settings.vignette, ...Object.keys(lensDefaults).map(key=>settings[key]), settings.masks, settings.repairs, settings.studio, settings.brush,
@@ -2084,6 +2234,7 @@ comparison.onclick = event => {
 };
 
 function showPanel(mode) {
+  structure.endProof();
   darkroom.endProof();
   filmEffects.endProof();
   colorTools.panel(mode);
@@ -2099,7 +2250,7 @@ for (const button of $('adjustModes').children) button.onclick = () => {
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('colorTabs'), $('chemistryLevels'), $('roomTabs'), $('scannerChoices'), $('paperChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
+for (const group of [$('colorTabs'), $('chemistryLevels'), $('roomTabs'), $('scannerChoices'), $('paperChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('structurePresets'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -2276,7 +2427,7 @@ function setView(mode, original = before) {
   view = mode;
   if (mode !== 'detail') overview = mode;
   before = original;
-  if (before) { darkroom.endProof(); filmEffects.endProof(); colorTools.endProof(); lensTools.endProof(); subject.endProof(); retouch.endProof(); }
+  if (before) { structure.endProof(); darkroom.endProof(); filmEffects.endProof(); colorTools.endProof(); lensTools.endProof(); subject.endProof(); retouch.endProof(); }
   syncEmulsion();
   filmEffects.sync();
   pressed('fast',view === 'fast');
@@ -2338,7 +2489,7 @@ $('irPicker').onclick = () => {
 const fractional = v => Math.max(0, Math.min(1, v));
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || busy || photo === null || document.querySelector('dialog[open]')) return;
-  if (event.key === 'Escape') { colorTools.endProof(); lensTools.endProof(); }
+  if (event.key === 'Escape') { structure.endProof(); colorTools.endProof(); lensTools.endProof(); }
   if (pickingNeutral && event.key === 'Escape') return cancelPicker();
   if (pickingNeutral && event.target === $('irPicker')) {
     const offset = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[event.key];

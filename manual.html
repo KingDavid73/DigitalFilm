@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.24.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.25.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.24.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.25.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -450,6 +450,18 @@ th,td{padding:4px 7px}
 <tr><td>Original</td><td>Uses the earlier texture throughout. Try it if you like more defined grain.</td></tr>
 </table>
 <p><b>Film scale</b> starts at 645. The 35 mm setting also affects optical spread and halos when Stock grain is off. Select <b>Full size → 100%</b> to judge native detail. Check a smaller export again at its actual size.</p>
+<h3>Shape the emulsion</h3>
+<p>Open <b>Grain → Emulsion structure</b> with a film stock selected. Look at a smooth area beside a sharp edge at 100%. Try <b>Organic</b> for uneven grain and a softer edge, <b>Fine</b> for small grains with crisper edges or <b>Coarse</b> for bolder texture. The presets change these five sliders only. Your choice of film, Stock grain amount and Scan grain stay in place.</p>
+<table>
+<tr><th>Control</th><th>What to look for</th></tr>
+<tr><td>Grain size</td><td>100% keeps the stock scale. Move right for a larger texture without changing halation. Move left if the grain competes with detail.</td></tr>
+<tr><td>Clumping</td><td>Higher values give neighboring areas different amounts of grain. Check even tones such as sky or skin.</td></tr>
+<tr><td>Grain tone</td><td>Move left for stronger grain in shadows, right for stronger grain in highlights. Zero keeps the stock balance.</td></tr>
+<tr><td>Dye spread</td><td>Blend fine detail into nearby tones. Higher values also soften the grain. On black and white film this models a similar spread in the image density.</td></tr>
+<tr><td>Edge detail</td><td>Move left for gentler transitions or right for stronger separation at edges. Watch for overly sharp outlines.</td></tr>
+</table>
+<p>The first three sliders need <b>Stock grain</b> on with an amount above zero. Dye spread and Edge detail still work with it off. These adjustments happen before the scanner and photographic paper. To judge a resized Master negative, use <b>Render proof</b>. The 100% view at reduced sizes uses Direct rendering. If you want more texture in a small JPEG, try a small amount of <b>Scan grain</b>.</p>
+<p>Uncheck <b>Emulsion structure</b> to temporarily bypass the sliders. <b>Reset</b> restores the stock defaults. Use <b>6× diff</b> to show what changed against those defaults. Choose <b>Grain only</b> for the first three sliders, <b>Detail only</b> for the last two or <b>All structure</b> for both. The other controls stay fixed. Black means no visible change at this preview size. Press Escape to return. The difference view never exports.</p>
 <h3>Add an independent scan texture</h3>
 <p>Try <b>Fine</b>, <b>Aerochrome</b> or <b>Coarse</b>. Picking one enables Scan grain. Tune Amount for visibility, Size for scale, Roughness for irregularity and Color grain for colored texture. A monochrome image keeps neutral grain. <b>New pattern</b> turns it on and varies the pattern. Reuse the number to repeat it on the same photo.</p>
 <div class="tip"><b>One layer at a time.</b> Switch off Stock grain while tuning Scan grain. Turn it back on only if the combined result works at your intended viewing size. Both layers become part of the finished JPEG or TIFF.</div>
@@ -771,7 +783,7 @@ th,td{padding:4px 7px}
 </section>
 <section id="gpu" data-group="Reference">
 <div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>GPU acceleration</h2>
-<p class="lead">The editor starts on CPU. Test your graphics card once on each computer to see if it can speed up large film renders.</p>
+<p class="lead">The editor starts on CPU. Test your graphics card once on each computer to see if it can speed up large film renders. The processing code changed in 0.25.0, so repeat the test after upgrading from an earlier version.</p>
 <ol>
 <li>Open <b>Help → GPU acceleration</b> or click the CPU button in the top bar.</li>
 <li>Choose <b>Test &amp; enable GPU</b>. The editor tests synthetic image data locally. You can run the test without opening a photo.</li>
@@ -843,7 +855,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.24.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.25.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

@@ -14,7 +14,8 @@ from PIL import Image, ImageCms, ImageOps
 import rawpy
 import tifffile
 
-from portra import CLOUD_RATIOS, FILM_WIDTH_UM, render
+from portra import CLOUD_RATIOS, FILM_WIDTH_UM, cloud_sigma, render
+from emulsion import clump_sigma, grain_geometry
 from repairs import active_sensor, raf_identity
 from raw_formats import FORMATS, RAW_FORMATS
 from scan_grain import apply_scan_grain
@@ -394,6 +395,17 @@ class Frame:
         film_pitch = settings.film_pitch(pitch) if settings.strength and not before else pitch
         pad = int(np.ceil(3.5 * (stock.halo + max(stock.spread, stock.blur) + cloud) / film_pitch)) + 3
         if settings.strength and not before:
+            if settings.grain and (settings.grain_size != 100 or settings.grain_clump or settings.dye_spread):
+                spacing, radius = grain_geometry(stock, settings, film_pitch)
+                if settings.emulsion != 'classic':
+                    radius *= max(CLOUD_RATIOS)
+                # The cluster field and density develop in parallel. Both
+                # contribute to the same subsequent cloud convolution.
+                support = int(3.5 * cloud_sigma(spacing, radius) + .5)
+                source = int(np.ceil(3.5 * (stock.halo + max(stock.blur, stock.spread)) / film_pitch))
+                if settings.grain_clump:
+                    source = max(source, int(3.5 * clump_sigma(stock, spacing) + .5))
+                pad = max(pad, source + support + 3)
             pad += extra_padding(settings, stock, film_pitch)
             # A blend draws two parallel enlargements of the same developed band.
             scan_pad = scanner_padding(settings, film_pitch) if print_fraction(settings) < 1. else 0
@@ -581,6 +593,13 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
         slug += '-ThreeSpeed'
         description += ' / three-speed stock grain'
     if color is not None:
+        if strength and color.grain and (color.grain_size != 100 or color.grain_clump or color.grain_tone):
+            slug += '-Grain'
+            description += (f' / grain size {color.grain_size:g}% clump {color.grain_clump:g}%'
+                            f' tone {color.grain_tone:+g}%')
+        if strength and (color.dye_spread or color.film_detail):
+            slug += '-Detail'
+            description += f' / dye spread {color.dye_spread:g}% edge contrast {color.film_detail:+g}%'
         printed = print_fraction(color) if strength else 0.
         if printed:
             slug += '-' + color.paper.capitalize()

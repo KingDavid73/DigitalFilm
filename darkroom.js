@@ -30,6 +30,8 @@ function paperMix(s) {
 }
 function printProcess(s) {
   const amount = paperMix(s), labels = responseLabels(s);
+  const {label} = structure.changes(s);
+  if (label) labels.push(label);
   if (s.strength && amount<100 && s.scanner!=='original' && s.scanner_amount)
     labels.push(scannerProfiles[s.scanner][0]+' '+s.scanner_amount+'%');
   if (amount) labels.push(paperProfiles[s.paper][0]+' '+amount+'%');

@@ -1,5 +1,17 @@
 # Digital Film · RAW editor
 
+## Emulsion structure in 0.25.0
+
+All film stocks accept five optional controls. At 100% Grain size and zero on the other four sliders, the existing film model and seed sequence stay unchanged. Bypass returns those defaults to the renderer while preserving the slider positions in the edit. Clean RAW, Camera, Before and 0% film strength skip the simulation.
+
+**Developed detail.** The film already has a narrow and a broad scatter response. Positive Edge detail adds a fraction of the difference between the layer and its broad response, strongest at middle densities. Negative values blend toward that response. Dye spread then blends in more of the broad response as layer density increases. It also increases the effective cloud radius by combining the original radius and a fraction of the stock blur radius in quadrature. On monochrome stocks this approximates image spread in silver. Flat, grainless areas retain the original curve.
+
+**Grain.** Grain size divides the sampling pitch by the selected scale for grain alone. At 200% a pixel samples around a quarter as many sites and the grain spans more pixels. Size can change both the visibility and the spatial scale of grain. The film format, optical halos, scanner and paper keep their original pitch. Clumping uses a separate, spatially correlated random field shared across layers. For a normalized field z clipped to ±3 and s = 0.007 × Clumping, the gain is exp(s × z − s²). This approximately preserves mean grain power before cloud integration. Grain tone uses each developed layer’s distance from its gray density to weight fluctuations and reverses direction on positive film. The tone multiplier is limited to 0.1–1.9.
+
+**Rendering.** Stock grain comes before scanning and printing. Absolute coordinates and padded bands keep the pattern aligned across native crops and full renders. Auto uses a faster variance estimate in reduced previews. Master negative renders native texture before resizing, so fine grain can drop out at small sizes. Use a rendered proof to judge this. Scan grain is an independent finishing effect at delivery resolution. The three 6× views compare against neutral settings for only the selected controls, holding the others fixed. Changes interact, so their absolute differences do not add up to the combined view.
+
+These are artistic controls on a statistical model. Their percentages describe relative changes within Digital Film. They have no calibration to a measured grain size, laboratory process or individual film batch.
+
 ## Film color in 0.24.0
 
 The new controls are optional for Portra 400, Gold 200, Pro 400H, Ektar 100, Ektachrome E100, Velvia 50 and CineStill 800T. Original and 0% Chemistry preserve the previous pipeline. Monochrome, experimental and converted-camera stocks bypass this model. Clean RAW, Camera, Before and zero film strength also bypass it.

@@ -9,7 +9,8 @@ from time import perf_counter
 import numpy as np
 import pyopencl as cl
 
-from portra import (Adjustments, SCAN_LUT, cloud_sigma, count_table, grain_count,
+from emulsion import grain_geometry, tone_scale
+from portra import (Adjustments, SCAN_LUT, cloud_sigma, count_table, grain_count, grain_clusters,
                     latent_field, population_tables, render)
 
 F = np.float32
@@ -102,7 +103,8 @@ class Engine:
         scales = stock.gray - stock.base if stock.reversal else np.asarray(stock.gamma, 'f')
         interaction = [.18 * a * s for a, s in zip(stock.acutance, scales)]
         params = self._upload(np.column_stack((stock.base, stock.softening, stock.acutance,
-                                               scales, interaction, stock.gray, slopes)).astype('f'))
+                                               scales, interaction, stock.gray, slopes,
+                                               tone_scale(stock, settings.grain_tone))).astype('f'))
         layers, fine, wide = plane(), plane(), plane()
         lo, hi = float(stock.curves[0, 0]), float(stock.curves[-1, 0])
         last = stock.density_table.shape[1] - 1
@@ -110,7 +112,9 @@ class Engine:
             layers, pixels, I(last), F(lo), F(last / (hi-lo)))
         blur(layers, fine, stock.blur / pitch)
         blur(layers, wide, stock.spread / pitch)
-        run('shape_layers', layers, fine, wide, params, pixels)
+        contrast = settings.film_detail * (.0038 if settings.film_detail > 0 else .005)
+        run('shape_layers', layers, fine, wide, params, pixels, F(1. / stock.capacity),
+            F(.0065 * settings.dye_spread), F(contrast))
         if settings.interlayer and channels == 3:
             run('couple', layers, wide, params, pixels, F(stock.capacity))
 
@@ -118,23 +122,34 @@ class Engine:
         # blur buffers for fluctuations. No full-image device allocation.
         result = layers
         if amount:
+            spacing, radius = grain_geometry(stock, settings, pitch)
+            field = grain_clusters((h, w), stock, settings, spacing, xy, seed)
+            # No extra allocation for tone alone. The device reads the field
+            # argument only when the flag is set.
+            envelope = self._upload(field) if field is not None else self.scan_lut
+
+            def integrate(sigma):
+                if field is not None or settings.grain_tone:
+                    run('modulate_grain', layers, fine, envelope, params, pixels, I(field is not None))
+                blur(fine, wide, sigma)
+
             if settings.emulsion == 'classic':
-                n = grain_count(stock, pitch)
+                n = grain_count(stock, spacing)
                 normal = n > 1100
                 noise = self._upload(latent_field((h, w), xy, seed, normal))
                 table = self.scan_lut if normal else self._counts(n, stock.capacity)
                 run('classic', layers, noise, table, fine, params, pixels, F(stock.capacity), I(n))
-                blur(fine, wide, cloud_sigma(pitch, stock.cloud))
+                integrate(cloud_sigma(spacing, radius))
                 run('accumulate', layers, wide, layers, F(amount))
             else:
-                groups = population_tables(stock.capacity, stock.rms, stock.cloud, pitch, stock.reversal)
+                groups = population_tables(stock.capacity, stock.rms, radius, spacing, stock.reversal)
                 accumulated = plane()
                 for j, (table, sigma) in enumerate(groups):
                     key = seed ^ (0x3141592 * (j+1))
                     noise = self._upload(latent_field((h, w), xy, key, True))
                     run('speeds', layers, noise, self._upload(table), fine, params, pixels,
                         F(8192 / stock.capacity))
-                    blur(fine, wide, sigma)
+                    integrate(sigma)
                     run('accumulate', result, wide, accumulated, F(amount))
                     result = accumulated
         # Optical printing needs the developed records before scan inversion.
@@ -179,6 +194,11 @@ class Engine:
             args = (0, Adjustments(stock=stock, film_scale='35mm', crossover=67),
                     source[:111, :317], edge)
             peak = max(peak, difference(band(None, *args), band(self, *args)))
+
+        structure = Adjustments(film_scale='35mm', emulsion='full', grain_tone=-25,
+                                grain_size=130, grain_clump=50, dye_spread=35, film_detail=-20)
+        args = (0, structure, source[:111, :317], 8256)
+        peak = max(peak, difference(band(None, *args), band(self, *args)))
 
         times = ([], [])
         with ThreadPoolExecutor(max_workers=3) as workers:

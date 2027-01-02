@@ -135,6 +135,47 @@ class CodexRenderTests(unittest.TestCase):
                 self.render(400, **film, **fields)
                 self.render(400, **film, comparison=film | fields)
 
+    def test_emulsion_structure_isolates_grain_and_detail(self):
+        # A long strip keeps edges resolved while keeping Fit previews small.
+        chart = Image.linear_gradient('L').resize((1536, 96)).convert('RGB')
+        for x in range(0, chart.width, 8):
+            chart.paste((187, 104, 63), (x, 0, x+3, chart.height))
+        chart.save(self.root / 'selected.png')
+        film = dict(self.base, preset='', base='film', stock='portra400', grain=1,
+                    emulsion='auto', film_scale='35mm')
+        texture = dict(grain_size=160, grain_clump=70, grain_tone=-50)
+        detail = dict(dye_spread=65, film_detail=-80)
+        combined = film | texture | detail
+        for group, reference in [('morphology', film | detail), ('film_detail', film | texture),
+                                 ('structure', film)]:
+            with self.subTest(group=group):
+                isolated, _ = self.render(**combined, difference=group)
+                expected, _ = self.render(**combined, comparison=reference)
+                self.assertEqual(isolated.tobytes(), expected.tobytes())
+                self.assertIsNotNone(isolated.getbbox())
+
+        # Film detail remains available with stock grain disabled.
+        grainless = dict(combined, grain=0)
+        detail_only, _ = self.render(**grainless, comparison=dict(film, grain=0))
+        self.assertIsNotNone(detail_only.getbbox())
+        for variant, baseline in [(dict(combined, structure_on=False), film),
+                                  (grainless, dict(film, grain=0) | detail),
+                                  (dict(combined, strength=0), dict(film, strength=0)),
+                                  (dict(combined, base='clean'), dict(film, base='clean'))]:
+            with self.subTest(variant=variant):
+                bypass, _ = self.render(**variant, comparison=baseline)
+                self.assertIsNone(bypass.getbbox())
+        self.assertFalse((self.root / 'Developed').exists())
+
+    def test_rejects_invalid_structure_on_both_sides_of_comparison(self):
+        film = dict(self.base, base='film', stock='portra400')
+        for fields in (dict(grain_size=True), dict(grain_size=201), dict(grain_clump=7.5),
+                       dict(grain_tone='50'), dict(dye_spread=-1), dict(film_detail=-101),
+                       dict(structure_on=1)):
+            with self.subTest(fields=fields):
+                self.render(400, **film, **fields)
+                self.render(400, **film, comparison=film | fields)
+
     def test_rejects_other_photos_and_incompatible_comparisons(self):
         other = next(key for key in self.server.photos.items if key != self.base['id'])
         self.render(400, id=other)

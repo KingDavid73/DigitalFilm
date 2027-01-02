@@ -48,14 +48,25 @@ __kernel void gaussian(__global const float *src, __global float *dst,
 #define INTERACTION 4
 #define GRAY 5
 #define SLOPE 6
-#define PARAMS 7
+#define GRAIN_TONE 7
+#define PARAMS 8
 
 __kernel void shape_layers(__global float *layer, __global const float *fine,
-                           __global float *wide, __constant const float *params, int pixels) {
+                           __global float *wide, __constant const float *params, int pixels,
+                           float inverse_capacity, float dye, float detail) {
     int i = get_global_id(0);
     __constant const float *p = params + PARAMS * (i / pixels);
     float a = layer[i], edge = a - wide[i];
-    layer[i] = a + p[SOFT] * (fine[i] - a) + p[ACUTANCE] * edge;
+    float d = a + p[SOFT] * (fine[i] - a) + p[ACUTANCE] * edge;
+    if (detail != 0.f || dye != 0.f) {
+        float x = clamp((a - p[BASE]) * inverse_capacity, 0.f, 1.f);
+        if (detail > 0.f)
+            d += detail * (4.f * x * (1.f - x)) * edge;
+        else if (detail < 0.f)
+            d += -detail * (wide[i] - d);
+        d += dye * (.55f + .45f * x) * (wide[i] - d);
+    }
+    layer[i] = d;
     wide[i] = quotient(edge, p[SCALE]);
 }
 
@@ -93,6 +104,17 @@ __kernel void classic(__global const float *layer, __global const float *noise,
         int offset = convert_int_rte(p * 2048.f) * 4096;
         variation[i] = .96f * table[offset + q[i % pixels]] + .28f * table[offset + q[pixels+i]];
     }
+}
+
+// Use the untouched developed densities for every speed population.
+__kernel void modulate_grain(__global const float *layer, __global float *variation,
+                             __global const float *field, __constant const float *params,
+                             int pixels, int has_field) {
+    int i = get_global_id(0);
+    __constant const float *p = params + PARAMS * (i / pixels);
+    float gain = 1.f + clamp((layer[i] - p[GRAY]) * p[GRAIN_TONE], -.9f, .9f);
+    if (has_field) gain *= field[i % pixels];
+    variation[i] *= gain;
 }
 
 __kernel void accumulate(__global const float *source, __global const float *cloud,

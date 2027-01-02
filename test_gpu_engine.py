@@ -68,6 +68,18 @@ class OpenCLTests(unittest.TestCase):
                                          emulsion='full', interlayer=True, grain=.8, film_scale='35mm',
                                          paper='endura' if stock == 'velvia50' else 'off'))
 
+    def test_emulsion_structure(self):
+        for key in ('portra400', 'velvia50', 'hp5plus'):
+            for mode, clump, tone, detail in [('classic', 80, -45, 10), ('full', 50, -25, -20),
+                                               ('auto', 0, 100, 60), ('full', 95, 0, -60)]:
+                with self.subTest(stock=key, emulsion=mode, clump=clump):
+                    self.compare(Adjustments(stock=key, film_scale='35mm', emulsion=mode,
+                                             grain_size=130, grain_tone=tone, grain_clump=clump,
+                                             dye_spread=35, film_detail=detail, interlayer=True))
+        self.compare(Adjustments(grain_size=50, grain_tone=50, grain_clump=50,
+                                 emulsion='classic', dye_spread=80, film_detail=100), 2048)
+        self.compare(Adjustments(grain=0., dye_spread=100, film_detail=80, paper='fiber'))
+
     def test_native_detail_and_parallel_bands(self):
         pixels = np.random.default_rng(12).integers(0, 65535, (1150, 2170, 3), dtype=np.uint16)
         frame = Frame(pixels, 1.3, 'Test', 100, 72, 0.)

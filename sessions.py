@@ -8,6 +8,7 @@ import re
 import secrets
 from tempfile import NamedTemporaryFile
 
+from emulsion import structure_settings
 from imaging import FORMATS
 from film_effects import EFFECT_CHOICES, EFFECT_RANGES, effect_settings
 from local_light import LocalLight, Mask
@@ -53,6 +54,7 @@ def _validate_edit(edit):
     """Reject malformed nested controls before they can be saved and restored."""
     if not isinstance(edit, dict) or edit.get('base', 'film') not in ('film', 'clean', 'camera'):
         raise ValueError('Invalid photo edit.')
+    structure_settings(edit)
     response_settings(edit)
     scanner_settings(edit)
     if type(edit.get('scanner_on', True)) is not bool:
@@ -96,6 +98,7 @@ def _validate_edit(edit):
 _PIN_SCALARS = frozenset("""
     auto exposure shadows highlights contrast clarity texture gradation microcontrast
     temperature tint vibrance saturation sharpen denoise strength grain crossover
+    grain_size grain_clump grain_tone dye_spread film_detail
     interlayer variation scan_enabled scan_amount scan_color scan_size scan_roughness scanner_amount
     chemistry spectral_amount
     paper_amount paper_ev paper_yellow paper_magenta paper_contrast paper_enlargement

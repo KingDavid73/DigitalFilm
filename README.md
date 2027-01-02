@@ -1,16 +1,27 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.24.0/Digital-Film-Setup-0.24.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.24.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.25.0/Digital-Film-Setup-0.25.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.25.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.24.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.25.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.25.0
+
+Open **Grain → Emulsion structure** on any film stock. Try **Organic** on a smooth sky next to a hard edge. Switch to **Fine** for a cleaner texture or **Coarse** for more visible clusters. Existing edits keep the previous rendering by default.
+
+- **Grain size**, **Clumping** and **Grain tone** change the stock grain before scanning or printing. Favor shadows by moving Grain tone left, or highlights by moving it right.
+- **Dye spread** and **Edge detail** change how the film renders fine detail. Both work with Stock grain off.
+- Toggle the section to compare with the stock defaults. **6× diff** can isolate the first three sliders, the last two or all five. Check **100%** and a proof at your intended export size.
+- These settings work in sessions, selective copy, batch exports, AI recipes and the optional OpenCL path. If you used GPU acceleration, repeat the test under **Help → GPU acceleration** after upgrading.
+
+The model uses estimated stock properties and reproducible random patterns. See [how it works](PROCESS.md) for details.
 
 ## What's new in 0.24.0
 

@@ -173,6 +173,40 @@ class SessionTests(unittest.TestCase):
                     rememberIntent=True, intents={self.lib.current: brief}))
         self.assertFalse(self.folder.exists())
 
+    def test_emulsion_structure_preserves_disabled_sliders_legacy_edits_and_pins(self):
+        payload = self.recipe()
+        first, second, legacy = payload['edits'].values()
+        first.update(grain_size=200, grain_clump=85, grain_tone=-40, dye_spread=45,
+                     film_detail=-20, structure_on=False, scan_size=60)
+        second.update(grain_size=50, grain_clump=10, grain_tone=40, dye_spread=15,
+                      film_detail=75, structure_on=True, grainEnabled=False)
+        legacy.update(emulsion='classic', grain=.6, scan_enabled=True, scan_size=150)
+        brief = self.intent()
+        brief['pinned'][0]['settings'].update(grain_size=130, grain_clump=50, grain_tone=-25,
+                                              dye_spread=35, film_detail=-20)
+        payload.update(rememberIntent=True, intents={self.lib.current: brief})
+        saved = self.handle('session-save', payload)
+        restarted = Library([self.paths[1]], self.scratch, preference=self.preference)
+        result = restarted.sessions.handle('session-open', saved)
+        self.assertEqual(list(result['edits'].values()), [first, second, legacy])
+        self.assertEqual(result['intents'][result['current']], brief)
+
+    def test_invalid_structure_rejected_even_when_disabled_or_pinned(self):
+        for fields in (dict(grain_size=49), dict(grain_size=201), dict(grain_size=100.5),
+                       dict(grain_clump=101), dict(grain_clump=False), dict(grain_tone=-101),
+                       dict(grain_tone=101), dict(dye_spread=-1), dict(dye_spread=101),
+                       dict(film_detail=101), dict(film_detail=-101), dict(structure_on='no')):
+            payload = self.recipe()
+            payload['edits'][self.lib.current].update(dict(structure_on=False) | fields)
+            with self.subTest(edit=fields), self.assertRaises(ValueError):
+                self.handle('session-save', payload)
+            brief = self.intent()
+            brief['pinned'][0]['settings'] = fields
+            with self.subTest(pin=fields), self.assertRaises(ValueError):
+                self.handle('session-save', self.recipe() | dict(
+                    rememberIntent=True, intents={self.lib.current: brief}))
+        self.assertFalse(self.folder.exists())
+
     @staticmethod
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',

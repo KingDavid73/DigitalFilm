@@ -54,6 +54,7 @@ const editTransfer = (() => {
     ['look', 'Film & development', ['base','strength','development','spectral','variation','crossover','interlayer','film_scale']],
     ['response', 'Film color · light & chemistry', ['response_on',...Object.keys(colorGroups.response)]],
     ['grain', 'Stock & scan grain', ['grainEnabled','grain','emulsion','scan_enabled','scan_amount','scan_size','scan_roughness','scan_color']],
+    ['structure', 'Emulsion structure', ['structure_on',...Object.keys(structureDefaults)]],
     ['effects', 'Film borders, leaks & roll ends', Object.keys(filmEffectDefaults)],
     ['tone', 'Contrast, shadows & highlights', ['contrast','shadows','highlights']],
     ['color', 'Vibrance & saturation', ['vibrance','saturation']],
@@ -96,7 +97,7 @@ const editTransfer = (() => {
   let copied = null, history = [], group = [], reference, source, live, targets = [], selected = new Set(), lastClick;
   const countText = n => n+' photo'+(n===1?'':'s');
   const current = () => ({id:photo,name:$('photoList').selectedOptions[0].text,edit:structuredClone(edit)});
-  const available = (key, s) => (!['grain','glow','scanner','paper'].includes(key)||s.base==='film') &&
+  const available = (key, s) => (!['grain','structure','glow','scanner','paper'].includes(key)||s.base==='film') &&
     (key!=='response'||supportsResponse(s)) &&
     (key!=='dust'||s.repairs.some(r=>r.enabled!==false && r.kind==='dust')) &&
     (key!=='cleanup'||!s.infrared) && (key!=='mono'||silverFilm(s)) && (key!=='ir'||s.infrared);
