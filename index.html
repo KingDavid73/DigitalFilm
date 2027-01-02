@@ -632,7 +632,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
               </svg>Grain
             </button>
             <button id="darkroom" aria-pressed="false" aria-controls="darkroomPanel"
-                    title="Halation, bloom, diffusion, virtual scanners, optical printing, print curves and black-and-white filters">Darkroom</button>
+                    title="Halation, bloom, diffusion, film density, virtual scanners, optical printing, print curves and black-and-white filters">Darkroom</button>
             <button id="effects" aria-pressed="false" aria-controls="effectsPanel" aria-label="Film effects"
                     title="Film borders, light leaks and partial frames">FX</button>
           </div>
@@ -706,6 +706,7 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
         <div id="darkroomPanel" hidden>
           <div id="roomTabs" role="group" aria-label="Darkroom tools">
             <button id="glowTab" data-group="glow" aria-pressed="true" aria-controls="glowTools">Glow</button>
+            <button id="densityTab" data-group="density" aria-pressed="false" aria-controls="densityTools" title="Film density, color and microcontrast">Density</button>
             <button id="scannerTab" data-group="scanner" aria-pressed="false" aria-controls="scannerTools">Scanner</button>
             <button id="paperTab" data-group="paper" aria-pressed="false" aria-controls="paperTools">Paper</button>
             <button data-group="print" aria-pressed="false" aria-controls="printTools">Print</button>
@@ -720,6 +721,34 @@ input[type=range]:enabled:hover::-webkit-slider-thumb { background: var(--amber)
           </div>
           <p id="roomStrength" hidden>Raise Film strength to see this effect.</p>
           <fieldset id="roomControls">
+            <div id="densityTools" hidden>
+              <div id="densityLooks" class="roomLooks" role="group" aria-label="Film density presets"></div>
+              <figure id="densityGraph" hidden>
+                <figcaption class="row spread">
+                  <span>Relative density</span><span class="densityKey">Stock</span><span class="densityKey">Edit</span>
+                </figcaption>
+                <svg viewBox="0 0 320 80" preserveAspectRatio="none" role="img" aria-label="Relative film density over ten stops centered on middle gray. Only the first three sliders affect these curves.">
+                  <path d="M0 20H320M0 40H320M0 60H320M80 0V80M240 0V80"/>
+                  <path d="M160 0V80" stroke-dasharray="3 3"/>
+                  <polyline id="stockDensity"/>
+                  <polyline id="editDensity"/>
+                </svg>
+                <div class="row spread"><span>−5 EV</span><span>Middle gray</span><span>+5 EV</span></div>
+              </figure>
+              <div id="densityCurve"></div>
+              <fieldset id="densityChroma" aria-label="Density color"></fieldset>
+              <div id="densityDetail"></div>
+              <p id="densityHint"></p>
+              <div class="row spread" id="densityCompare">
+                <label for="densityTarget">6× diff target</label>
+                <select id="densityTarget" title="Show the selected changes against stock defaults. Press Escape to leave the 6× view.">
+                  <option value="density">All density</option>
+                  <option value="film_curve">Film curve</option>
+                  <option value="density_color">Density color</option>
+                  <option value="density_detail">Microcontrast</option>
+                </select>
+              </div>
+            </div>
             <div id="scannerTools" hidden>
               <div id="scannerPause" hidden>
                 <p>Paper at 100% replaces the scan. Reduce the paper amount to blend in your scanner.</p>
@@ -1454,6 +1483,7 @@ function ev(value) {
 }
 function displayPreview(image, url, headers, settings) {
   darkroom.plot(headers.get('X-Print-Curve'));
+  darkroom.plotDensity(headers.get('X-Film-Density'));
   colorTools.display(headers,settings);
   photoArea = (headers.get('X-Photo-Rect') || ('0 0 '+image.naturalWidth+' '+image.naturalHeight)).split(' ').map(Number);
   const kelvin = Number(headers.get('X-As-Shot'));
@@ -1485,7 +1515,8 @@ function displayPreview(image, url, headers, settings) {
   $('originalFlag').textContent = settings.before ? 'Before' : 'Grain off';
   if (settings.difference) {
     $('originalFlag').hidden = false;
-    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',paper:'Paper',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', structure:'Emulsion structure',morphology:'Stock grain',film_detail:'Film detail', chemistry:'Chemistry',spectrum:'Spectrum', ...colorLabels}[settings.difference];
+    $('originalFlag').textContent = '6× difference · ' + {glow:'Glow',scanner:'Scanner',paper:'Paper',print:'Print',mono:'B&W', effects:'Leak & roll end', mask:'Mask '+(settings.diff_mask+1), lens:'Lens corrections', repairs:'Repair', structure:'Emulsion structure',morphology:'Stock grain',film_detail:'Film detail', chemistry:'Chemistry',spectrum:'Spectrum',
+      density:'Film density',film_curve:'Film curve',density_color:'Density color',density_detail:'Film microcontrast',...colorLabels}[settings.difference];
   } else if (settings.dust_view) {
     $('originalFlag').hidden = false;
     $('originalFlag').textContent = 'Visualize dust · Preview only';
@@ -2244,13 +2275,14 @@ function showPanel(mode) {
     $(button.id + 'Panel').hidden = button.id !== mode;
     pressed(button.id, button.id === mode);
   }
+  if (mode==='darkroom') darkroom.openDensity();
 }
 for (const button of $('adjustModes').children) button.onclick = () => {
   showPanel(button.id);
   // Keep the active sliders above the sticky Export button on short screens.
   if (matchMedia('(min-width: 801px)').matches) $(button.id + 'Panel').scrollIntoView({block:'nearest'});
 };
-for (const group of [$('colorTabs'), $('chemistryLevels'), $('roomTabs'), $('scannerChoices'), $('paperChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('structurePresets'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
+for (const group of [$('colorTabs'), $('chemistryLevels'), $('roomTabs'), $('densityLooks'), $('scannerChoices'), $('paperChoices'), $('lensPresets'), $('sourceMode'), $('adjustModes'), $('emulsionModes'), $('structurePresets'), $('scanPresets'), $('filmBorder'), $('leakStyle'), $('rollFinish')]) {
   group.onkeydown = event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.stopPropagation();
@@ -2489,7 +2521,7 @@ $('irPicker').onclick = () => {
 const fractional = v => Math.max(0, Math.min(1, v));
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || busy || photo === null || document.querySelector('dialog[open]')) return;
-  if (event.key === 'Escape') { structure.endProof(); colorTools.endProof(); lensTools.endProof(); }
+  if (event.key === 'Escape') { darkroom.endProof(); structure.endProof(); colorTools.endProof(); lensTools.endProof(); }
   if (pickingNeutral && event.key === 'Escape') return cancelPicker();
   if (pickingNeutral && event.target === $('irPicker')) {
     const offset = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[event.key];

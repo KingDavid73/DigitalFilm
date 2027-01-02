@@ -1,5 +1,19 @@
 # Digital Film · RAW editor
 
+## Film density in 0.26.0
+
+These optional controls modify development before stock grain, the scanner and photographic paper. They work across negative, positive, infrared and monochrome profiles. The color control has no effect on a single record. Clean RAW, Camera, Before, zero strength and a bypassed group keep their previous rendering. With all sliders at zero the CPU and OpenCL paths use the original curve tables.
+
+**Relative density.** Each record has its own stock curve, minimum, maximum and density at the stock’s gray reference. Portra development choices use their corresponding curves and reference exposures. On each side of gray, let t be distance from gray divided by the available density range on that side. First replace t with t + 0.006 × Midtones × t × (1 − t)². This changes separation around gray and preserves a common slope at the join.
+
+Shadow rolloff acts on low exposures and Highlight rolloff on high exposures. These sides swap in density space for positive film. For a nonnegative rolloff r, subtract 0.0038 × r × t² from the adjusted distance. For a negative r, add 0.009 × |r| × t² × (1 − t). Both functions are monotone on [0, 1] for the entire slider range. Restore the side’s density range and sign. The graph shows the mean relative density of all records, each normalized to its original range, at 81 points from −5 through +5 EV. It plots the first three adjustments only.
+
+**Color.** After optics and any chemical interaction, subtract each layer’s reference and neutral response from log exposure. Meter the result using 1:2:1 weights on the three records. For metering, limit each record to within 1.5 log exposure units of the strongest so a nearly missing record cannot dominate. Look up the relative density of a neutral exposure at that level on the adjusted curves. A smooth transition changes color separation from a boost near the gray reference to a reduction near the extremes, with reversed behavior at negative settings. The original neutral response stays in place. A soft limit derived from the steepest interval of the weight curve preserves increasing exposure for each record on fixed-color ramps. The scanner matrix, gamut conversion and clipping can still change the response of extreme colors.
+
+**Microcontrast.** Use the difference of the stock’s narrow and broad optical scatter responses to isolate a band of detail. The broader response estimates local density for each layer. Positive values boost separation in middle densities and reduce it toward both ends. Negative values invert that behavior. A smooth limiter reduces the effect on hard edges. Flat fields do not change. This acts on the emulsion before adding grain, independently of the earlier lens and later print controls.
+
+The three presets are creative adjustments. Neither the slider percentages nor the preview graph represent new laboratory measurements. Use a rendered proof to judge how cropping, resizing and print choices interact with the result.
+
 ## Emulsion structure in 0.25.0
 
 All film stocks accept five optional controls. At 100% Grain size and zero on the other four sliders, the existing film model and seed sequence stay unchanged. Bypass returns those defaults to the renderer while preserving the slider positions in the edit. Clean RAW, Camera, Before and 0% film strength skip the simulation.

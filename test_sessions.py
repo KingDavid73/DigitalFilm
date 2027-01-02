@@ -207,6 +207,38 @@ class SessionTests(unittest.TestCase):
                     rememberIntent=True, intents={self.lib.current: brief}))
         self.assertFalse(self.folder.exists())
 
+    def test_film_density_restores_per_photo_bypass_and_pinned_draft(self):
+        payload = self.recipe()
+        first, second, legacy = payload['edits'].values()
+        first.update(film_toe=-100, film_midtones=35, film_shoulder=100, density_color=70,
+                     density_detail=-35, density_on=False, print_toe=40, print_shoulder=-30)
+        second.update(film_toe=100, film_midtones=-65, film_shoulder=-100, density_color=-100,
+                      density_detail=100, density_on=True, microcontrast=10, film_detail=15)
+        legacy.update(print_toe=25, print_contrast=50, print_shoulder=20, microcontrast=30)
+        brief = self.intent()
+        brief['pinned'][0]['settings'].update(film_toe=20, film_midtones=45, film_shoulder=40,
+                                              density_color=55, density_detail=60)
+        payload.update(rememberIntent=True, intents={self.lib.current: brief})
+        saved = self.handle('session-save', payload)
+        restarted = Library([self.paths[1]], self.scratch, preference=self.preference)
+        result = restarted.sessions.handle('session-open', saved)
+        self.assertEqual(list(result['edits'].values()), [first, second, legacy])
+        self.assertEqual(result['intents'][result['current']], brief)
+
+    def test_invalid_density_rejected_even_when_disabled_or_pinned(self):
+        for fields in (dict(film_toe=-101), dict(film_midtones=101), dict(film_shoulder=True),
+                       dict(density_color=12.5), dict(density_detail='45'), dict(density_on=1)):
+            payload = self.recipe()
+            payload['edits'][self.lib.current].update(dict(density_on=False) | fields)
+            with self.subTest(edit=fields), self.assertRaises(ValueError):
+                self.handle('session-save', payload)
+            brief = self.intent()
+            brief['pinned'][0]['settings'] = fields
+            with self.subTest(pin=fields), self.assertRaises(ValueError):
+                self.handle('session-save', self.recipe() | dict(
+                    rememberIntent=True, intents={self.lib.current: brief}))
+        self.assertFalse(self.folder.exists())
+
     @staticmethod
     def intent():
         pin = dict(title='Quiet field', rationale='Draw attention to the fuselage.',
@@ -277,6 +309,7 @@ class SessionTests(unittest.TestCase):
         for values in (dict(path='/a.jpg'), dict(contrast='password'), dict(stock='fake'),
                        dict(scanner='unknown'), dict(scanner_amount=101), dict(scanner_amount=False),
                        dict(master_negative=True), dict(scanner_on=False), dict(paper_on=False),
+                       dict(density_on=False),
                        dict(studio=dict(jwt='no')), dict(studio=dict(key_temperature=1900)),
                        dict(studio=dict(rim_gel_hue=361)), dict(studio=dict(key_gel_strength=101)),
                        dict(add_masks=[dict(type='radial', path='file')]),

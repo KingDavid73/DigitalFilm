@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.25.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.26.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.25.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.26.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -475,6 +475,19 @@ th,td{padding:4px 7px}
 <li><b>Bloom</b> spreads light around bright areas. <b>Diffusion</b> reduces contrast more broadly. Try <b>Neon</b> or <b>Mist</b> and use <b>Hold solo</b> when Bloom or Diffusion is active.</li>
 <li><b>Glow</b> requires a film or infrared stock above 0% strength. Monochrome omits Warmth.</li>
 </ul>
+<h3>Shape the film response</h3>
+<p>Choose a film stock and open <b>Darkroom → Density</b>. Try <b>Gentle</b> for soft transitions across a sunlit face, <b>Depth</b> for a landscape with layers of light and shade, or <b>Bold</b> for deeper shadows and more color in the middle tones. Each preset changes only these five sliders.</p>
+<table>
+<tr><th>Control</th><th>How to judge it</th></tr>
+<tr><td>Shadow rolloff</td><td>Move right to open the darker parts of the image gradually, left to deepen them. Watch the folds in dark fabric.</td></tr>
+<tr><td>Midtones</td><td>Move right to separate similar tones around middle gray, left to soften the transition. Middle gray stays anchored.</td></tr>
+<tr><td>Highlight rolloff</td><td>Move right for a gentler transition into bright areas, left for brighter whites. This cannot restore detail clipped in the source.</td></tr>
+<tr><td>Density color</td><td>Move right to enrich middle tones and restrain color near both extremes. Move left to reverse that balance. This control needs a color stock.</td></tr>
+<tr><td>Microcontrast</td><td>Move right to emphasize texture in middle tones and soften it in deep shadows and highlights. Move left to reverse the effect. Compare fine texture at 100%.</td></tr>
+</table>
+<p>The graph shows the stock and edited curves from five stops below to five stops above the film’s gray reference. Relative density rises with exposure on negative film and falls on slide film. Only the first three sliders change the graph. The last two depend on color and local detail in the photo.</p>
+<p>Use the checkbox to temporarily bypass the group. Choose <b>All density</b>, <b>Film curve</b>, <b>Density color</b> or <b>Microcontrast</b> as the <b>6× diff</b> target. Press Escape to leave the difference view. <b>Reset group</b> restores the stock settings. At zero the image keeps its original rendering.</p>
+<p>Density affects the film before grain, scanning and photographic paper. For final black and white points or a custom curve after the scan, use <b>Print</b>. Clean RAW, Camera and zero film strength bypass Density.</p>
 <h3>Choose a virtual scanner</h3>
 <p>Select <b>Film</b> with strength above zero, then open <b>Darkroom → Scanner</b>. Start with <b>Original</b> to keep the stock’s usual scan. The other profiles approximate lab styles through optical sampling, tone, edge detail and color separation. They have no device calibration.</p>
 <table>
@@ -783,7 +796,7 @@ th,td{padding:4px 7px}
 </section>
 <section id="gpu" data-group="Reference">
 <div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>GPU acceleration</h2>
-<p class="lead">The editor starts on CPU. Test your graphics card once on each computer to see if it can speed up large film renders. The processing code changed in 0.25.0, so repeat the test after upgrading from an earlier version.</p>
+<p class="lead">The editor starts on CPU. Test your graphics card once on each computer to see if it can speed up large film renders. The processing code changed in 0.26.0, so repeat the test after upgrading from an earlier version.</p>
 <ol>
 <li>Open <b>Help → GPU acceleration</b> or click the CPU button in the top bar.</li>
 <li>Choose <b>Test &amp; enable GPU</b>. The editor tests synthetic image data locally. You can run the test without opening a photo.</li>
@@ -855,7 +868,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.25.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.26.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

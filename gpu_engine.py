@@ -10,6 +10,7 @@ import numpy as np
 import pyopencl as cl
 
 from emulsion import grain_geometry, tone_scale
+from film_density import density_scales, density_table
 from portra import (Adjustments, SCAN_LUT, cloud_sigma, count_table, grain_count, grain_clusters,
                     latent_field, population_tables, render)
 
@@ -104,17 +105,19 @@ class Engine:
         interaction = [.18 * a * s for a, s in zip(stock.acutance, scales)]
         params = self._upload(np.column_stack((stock.base, stock.softening, stock.acutance,
                                                scales, interaction, stock.gray, slopes,
-                                               tone_scale(stock, settings.grain_tone))).astype('f'))
+                                               tone_scale(stock, settings.grain_tone),
+                                               *density_scales(stock))).astype('f'))
         layers, fine, wide = plane(), plane(), plane()
         lo, hi = float(stock.curves[0, 0]), float(stock.curves[-1, 0])
-        last = stock.density_table.shape[1] - 1
-        run('density', self._upload(exposure.astype('f', copy=False)), self._upload(stock.density_table),
+        table = density_table(stock, settings)
+        last = table.shape[1] - 1
+        run('density', self._upload(exposure.astype('f', copy=False)), self._upload(table),
             layers, pixels, I(last), F(lo), F(last / (hi-lo)))
         blur(layers, fine, stock.blur / pitch)
         blur(layers, wide, stock.spread / pitch)
         contrast = settings.film_detail * (.0038 if settings.film_detail > 0 else .005)
         run('shape_layers', layers, fine, wide, params, pixels, F(1. / stock.capacity),
-            F(.0065 * settings.dye_spread), F(contrast))
+            F(.0065 * settings.dye_spread), F(contrast), F(.006 * settings.density_detail))
         if settings.interlayer and channels == 3:
             run('couple', layers, wide, params, pixels, F(stock.capacity))
 
@@ -196,7 +199,9 @@ class Engine:
             peak = max(peak, difference(band(None, *args), band(self, *args)))
 
         structure = Adjustments(film_scale='35mm', emulsion='full', grain_tone=-25,
-                                grain_size=130, grain_clump=50, dye_spread=35, film_detail=-20)
+                                grain_size=130, grain_clump=50, dye_spread=35, film_detail=-20,
+                                film_toe=20, film_midtones=45, film_shoulder=40,
+                                density_color=55, density_detail=60)
         args = (0, structure, source[:111, :317], 8256)
         peak = max(peak, difference(band(None, *args), band(self, *args)))
 

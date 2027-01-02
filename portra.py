@@ -12,6 +12,7 @@ from scipy.special import gammaln, xlogy
 from corrections import LUMA, SRGB_LUMA, saturate
 from development import portra_variant, spectral_records
 from emulsion import clump_field, grain_geometry, grain_modulation, shape_detail
+from film_density import density_color, density_detail, density_scales, density_table
 from infrared import sensor_records
 from monochrome import filter_records
 from optics import apply_optics
@@ -130,6 +131,11 @@ class Adjustments:
     grain_tone: int = 0
     dye_spread: int = 0
     film_detail: int = 0
+    film_toe: int = 0
+    film_midtones: int = 0
+    film_shoulder: int = 0
+    density_color: int = 0
+    density_detail: int = 0
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -168,12 +174,17 @@ def film_exposure(records, pitch, stock, boost, settings):
     log_h = np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
     if settings and settings.chemistry and settings.stock in COLOR_RESPONSE:
         couple_records(log_h, stock, settings)
+    if settings and settings.density_color and log_h.shape[2] == 3:
+        density_color(log_h, settings)
     return log_h
 
 
 def develop(records, pitch, stock, boost=0., interlayer=False, settings=None):
     """Interpolate the stock curves and approximate the measured MTF."""
     log_h = film_exposure(records, pitch, stock, boost, settings)
+    table = density_table(stock, settings)
+    if settings and settings.density_detail:
+        left, right = density_scales(stock)
     density = []
     couple = interlayer and records.shape[2] == 3
     if couple:
@@ -182,13 +193,15 @@ def develop(records, pitch, stock, boost=0., interlayer=False, settings=None):
         edges = []
     for c, (soften, acutance) in enumerate(zip(stock.softening, stock.acutance)):
         layer = lookup(log_h[..., c], float(stock.curves[0, 0]), float(stock.curves[-1, 0]),
-                       stock.density_table[c])
+                       table[c])
         fine = gaussian_filter(layer, stock.blur / pitch, truncate=3.5)
         wide = gaussian_filter(layer, stock.spread / pitch, truncate=3.5)
         edge = layer - wide
         developed = layer + soften * (fine - layer) + acutance * edge
         if settings and (settings.film_detail or settings.dye_spread):
             shape_detail(developed, layer, edge, wide, stock.base[c], stock.capacity, settings)
+        if settings and settings.density_detail:
+            density_detail(developed, fine, wide, stock.gray[c], left[c], right[c], settings.density_detail)
         density.append(developed)
         if couple:
             edges.append(edge / scales[c])

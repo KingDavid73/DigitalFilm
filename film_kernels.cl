@@ -49,11 +49,13 @@ __kernel void gaussian(__global const float *src, __global float *dst,
 #define GRAY 5
 #define SLOPE 6
 #define GRAIN_TONE 7
-#define PARAMS 8
+#define LOW_SCALE 8
+#define HIGH_SCALE 9
+#define PARAMS 10
 
 __kernel void shape_layers(__global float *layer, __global const float *fine,
                            __global float *wide, __constant const float *params, int pixels,
-                           float inverse_capacity, float dye, float detail) {
+                           float inverse_capacity, float dye, float detail, float micro) {
     int i = get_global_id(0);
     __constant const float *p = params + PARAMS * (i / pixels);
     float a = layer[i], edge = a - wide[i];
@@ -65,6 +67,13 @@ __kernel void shape_layers(__global float *layer, __global const float *fine,
         else if (detail < 0.f)
             d += -detail * (wide[i] - d);
         d += dye * (.55f + .45f * x) * (wide[i] - d);
+    }
+    if (micro != 0.f) {
+        float delta = wide[i] - p[GRAY];
+        float t = fmin(1.f, 1.5f * fmax(-delta * p[LOW_SCALE], delta * p[HIGH_SCALE]));
+        float weight = 1.f - 2.f * t*t*(3.f - 2.f*t);
+        float band = fine[i] - wide[i], limit = 10.f * band;
+        d += quotient(micro * weight * band, 1.f + limit * limit);
     }
     layer[i] = d;
     wide[i] = quotient(edge, p[SCALE]);

@@ -80,6 +80,17 @@ class OpenCLTests(unittest.TestCase):
                                  emulsion='classic', dye_spread=80, film_detail=100), 2048)
         self.compare(Adjustments(grain=0., dye_spread=100, film_detail=80, paper='fiber'))
 
+    def test_film_density(self):
+        for stock, paper in [('portra400', 'endura'), ('velvia50', 'crystal'),
+                             ('trix400', 'fiber'), ('ir590aero', 'off')]:
+            for amount, mode in [(60, 'full'), (-100, 'classic')]:
+                with self.subTest(stock=stock, amount=amount):
+                    self.compare(Adjustments(stock=stock, film_toe=20, film_midtones=45, film_shoulder=40,
+                                             density_color=-amount, density_detail=amount,
+                                             film_scale='35mm', emulsion=mode, grain_clump=50,
+                                             dye_spread=35, film_detail=-20, interlayer=True,
+                                             paper=paper, paper_amount=50, scanner='noritsu'))
+
     def test_native_detail_and_parallel_bands(self):
         pixels = np.random.default_rng(12).integers(0, 65535, (1150, 2170, 3), dtype=np.uint16)
         frame = Frame(pixels, 1.3, 'Test', 100, 72, 0.)

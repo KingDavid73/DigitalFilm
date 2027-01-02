@@ -1,16 +1,27 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.25.0/Digital-Film-Setup-0.25.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.25.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.26.0/Digital-Film-Setup-0.26.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.26.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.25.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.26.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.26.0
+
+**Darkroom → Density** changes how your film responds to light before grain, scanning and paper. Leave the sliders at zero to keep your existing look. Try **Gentle** for sunlit faces, **Depth** for layered landscapes or **Bold** for strong shapes and colors.
+
+- **Shadow rolloff**, **Midtones** and **Highlight rolloff** shape the selected film's density curve around its existing gray reference. A live graph compares the stock and edited curves over ten stops.
+- **Density color** varies color separation with exposure. Move right for richer midtones and gentler shadows and highlights. Single-layer black and white stocks skip this adjustment.
+- **Microcontrast** changes fine detail according to local density. Check midtone texture against bright or shaded areas at 100%.
+- Use **6× diff** for the whole group, curve, color or microcontrast. Changes work with sessions, selective copy, batch exports, AI recipes and Master negative.
+
+These controls are creative variations of each stock's response. See the [model and limitations](PROCESS.md). If you use acceleration, repeat the test in **Help → GPU acceleration** after upgrading.
 
 ## What's new in 0.25.0
 

@@ -9,6 +9,7 @@ import secrets
 from tempfile import NamedTemporaryFile
 
 from emulsion import structure_settings
+from film_density import DENSITY_FIELDS, density_settings
 from imaging import FORMATS
 from film_effects import EFFECT_CHOICES, EFFECT_RANGES, effect_settings
 from local_light import LocalLight, Mask
@@ -55,6 +56,7 @@ def _validate_edit(edit):
     if not isinstance(edit, dict) or edit.get('base', 'film') not in ('film', 'clean', 'camera'):
         raise ValueError('Invalid photo edit.')
     structure_settings(edit)
+    density_settings(edit)
     response_settings(edit)
     scanner_settings(edit)
     if type(edit.get('scanner_on', True)) is not bool:
@@ -108,7 +110,7 @@ _PIN_SCALARS = frozenset("""
     halo_tint bloom diffusion black_point white_point print_contrast print_fade
     print_shoulder print_toe glare defringe_green defringe_purple spectral
     filter_strength filter_compensate tone_amount ir_balance ir_gain ir_separation
-""".split()) | frozenset(EFFECT_RANGES) | {'border_labels'}
+""".split()) | frozenset(DENSITY_FIELDS) | frozenset(EFFECT_RANGES) | {'border_labels'}
 _PIN_CHOICES = {
     **EFFECT_CHOICES,
     'base': ('film', 'clean', 'camera'), 'stock': STOCKS,

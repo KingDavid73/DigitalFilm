@@ -593,6 +593,13 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
         slug += '-ThreeSpeed'
         description += ' / three-speed stock grain'
     if color is not None:
+        density_color = color.density_color if stock.sensitivity.shape[0] == 3 else 0
+        if strength and (color.film_toe or color.film_midtones or color.film_shoulder
+                         or density_color or color.density_detail):
+            slug += '-Density'
+            description += (f' / film density toe {color.film_toe:+g} midtones {color.film_midtones:+g}'
+                            f' shoulder {color.film_shoulder:+g} color {density_color:+g}'
+                            f' microcontrast {color.density_detail:+g}')
         if strength and color.grain and (color.grain_size != 100 or color.grain_clump or color.grain_tone):
             slug += '-Grain'
             description += (f' / grain size {color.grain_size:g}% clump {color.grain_clump:g}%'

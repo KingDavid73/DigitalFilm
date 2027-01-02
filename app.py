@@ -29,6 +29,7 @@ from browse_preview import preview as browse_preview
 from development import DEVELOPMENT
 from film_response import response_settings
 from emulsion import structure_settings
+from film_density import density_graph, density_settings
 from export_sizes import PRESETS, plan
 from film_effects import effect_settings, film_layout
 from virtual_scanner import scanner_settings
@@ -187,6 +188,14 @@ def without_group(settings, group):
         return replace(settings, hsl=Adjustments.hsl)
     if group == 'glow':
         return replace(settings, halation='stock', bloom=0, diffusion=0)
+    if group == 'density':
+        return replace(settings, **density_settings({}))
+    if group == 'film_curve':
+        return replace(settings, film_toe=0, film_midtones=0, film_shoulder=0)
+    if group == 'density_color':
+        return replace(settings, density_color=0)
+    if group == 'density_detail':
+        return replace(settings, density_detail=0)
     if group == 'structure':
         return replace(settings, **structure_settings({}))
     if group == 'morphology':
@@ -611,6 +620,7 @@ class Library:
             **darkroom_settings(data), **color_settings(data), **effect_settings(data),
             **scanner_settings(data), **paper_settings(data), master_negative=data.get('master_negative', False),
             development=development, **response_settings(data), **structure_settings(data),
+            **density_settings(data),
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),
             vibrance=number(data, 'vibrance', 0, -100, 100, True),
@@ -775,6 +785,8 @@ class Library:
             proof.mask_index = -1 - number(data, 'show_brush', None, 0, len(data.get('brush', []))-1, True)
         photo = frame.photo(settings, edge, color_preview=proof, **preview)
         headers = {}
+        if inspect and settings.strength and data.get('density_graph') is True:
+            headers['X-Film-Density'] = json.dumps(density_graph(settings), separators=(',', ':'))
         if not thumb and not data.get('trial'):
             self.color_sample = None
         if picking:
