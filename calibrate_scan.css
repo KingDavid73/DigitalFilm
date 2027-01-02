@@ -1,0 +1,75 @@
+#scanMatchDialog {
+  width:min(1140px,96vw); max-width:96vw; max-height:96dvh; overflow:auto;
+  padding:18px 20px; border:1px solid #484944; border-radius:10px;
+  background:var(--surface); color:var(--text); box-shadow:0 16px 60px #0008;
+  font-size:13px;
+}
+#scanMatchDialog::backdrop { background:#080908cf; }
+#scanMatchDialog :is(.smHead,.smLabel,.smToolbar,.smFoot) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:9px;
+}
+#scanMatchTitle { font-size:19px; font-weight:600; letter-spacing:-.35px; margin-right:auto; }
+#smHelp { margin:7px 0 12px; }
+#smPanels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#scanMatchDialog .smPanel { background:var(--bg); border-radius:6px; border:1px solid var(--line); }
+#scanMatchDialog .smLabel {
+  min-height:36px; padding:7px 10px; border-bottom:1px solid var(--line);
+}
+#scanMatchDialog .smLabel strong { font-weight:600; margin-right:auto; }
+#smFileName { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:63%; }
+#scanMatchDialog .smLabel label { display:flex; gap:6px; align-items:center; cursor:pointer; }
+#scanMatchDialog .smStage {
+  container-type:size; display:grid; grid-template:100% / 100%; justify-items:center; align-items:center;
+  height:clamp(175px,calc(96dvh - 355px),560px); margin:6px;
+}
+#scanMatchDialog .smStage > span { padding:12px; text-align:center; overflow-wrap:anywhere; color:var(--muted); }
+#scanMatchDialog .smImage { position:relative; width:min(100%,calc(100cqh * var(--smRatio))); }
+#scanMatchDialog .smImage canvas {
+  display:block; width:100%; height:auto; user-select:none; cursor:crosshair; touch-action:manipulation;
+}
+#scanMatchDialog canvas[aria-disabled=true] { cursor:default; }
+#scanMatchDialog :where(.smPins span,.smCursor) {
+  position:absolute; transform:translate(-50%,-50%); pointer-events:none;
+  border:1px solid #161616; box-shadow:0 0 0 1px #ffffffae,0 1px 4px #0008;
+  border-radius:50%; background:var(--amber); color:#171713;
+  font:bold 11px var(--mono); width:18px; height:18px; display:grid; place-items:center;
+}
+#scanMatchDialog .smCursor {
+  background:transparent; box-shadow:0 0 0 1px #fff,inset 0 0 0 1px #fff;
+  display:none; left:50%; top:50%; width:24px; height:24px;
+}
+#scanMatchDialog canvas:focus-visible ~ .smCursor { display:block; }
+#scanMatchDialog .smToolbar { margin:10px 0 5px; }
+#smCount { min-width:48px; font-weight:600; }
+#smUndo { padding:4px 9px; }
+#smError { margin-left:auto; color:var(--amber); font:12px var(--mono); }
+#smPairs { display:flex; flex-wrap:wrap; gap:6px; max-height:84px; overflow:auto; }
+#smPairs button { gap:5px; padding:3px 7px; color:var(--muted); font:12px var(--mono); }
+#smPairs button:focus-visible { outline-offset:-2px; }
+#smPairs i { width:15px; height:15px; border-radius:3px; box-shadow:0 0 0 1px #ffffff33 inset; }
+#smPairs i + i { margin-left:-4px; }
+#smStatus { margin:6px 0 1px; color:var(--amber); min-height:1.4em; }
+#smKeyboard, #smFileName, #scanMatchDialog .smFoot span { color:var(--muted); font-size:12px; }
+#scanMatchDialog .smFoot {
+  padding-top:12px; margin-top:12px; border-top:1px solid var(--line); justify-content:flex-end;
+}
+#scanMatchDialog .smFoot span { margin-right:auto; }
+@media(min-width:691px) and (max-width:1110px) {
+  #scanMatchDialog .smStage { height:clamp(175px,calc(96dvh - 385px),560px); }
+}
+@media(max-width:690px) {
+  #scanMatchDialog { padding:12px; }
+  #smPanels { gap:7px; }
+  #scanMatchDialog .smLabel { font-size:12px; min-height:59px; flex-direction:column; align-items:flex-start; gap:4px; }
+  #smFileName { max-width:100%; }
+  #smError { margin:0; }
+  #scanMatchDialog .smStage { height:clamp(155px,44vw,300px); }
+  #scanMatchDialog .smFoot span { width:100%; }
+}
+@media(max-width:430px) {
+  #scanMatchTitle { font-size:17px; }
+  #smChoose { padding:6px 8px; font-size:12px; }
+  #scanMatchDialog .smLabel { padding:5px; }
+  #smPanels .smImage { min-width:0; }
+  #scanMatchDialog .smStage { margin:3px; }
+}

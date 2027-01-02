@@ -46,7 +46,7 @@ TOOLS = [
           'details, output destination and current revision. Start here.'),
     _tool('film_controls', 'Read stock IDs, emulsion structure, grain, film detail, density curves, '
           'density-dependent color and microcontrast, chemical interaction, spectral light, scanner '
-          'and paper controls, adjustment ranges and local adjustment shapes.'),
+          'and paper controls, light scatter, lab processing, calibration, adjustment ranges and local adjustment shapes.'),
     _tool('film_preview', 'Create a preview draft from the shared edit. Give it a short title and '
           'explain how it serves the intended result. Draft handles belong to this shared revision.',
           revision=HANDLE, **EDIT),

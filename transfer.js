@@ -64,6 +64,9 @@ const editTransfer = (() => {
     ['detail', 'Texture & clarity', ['texture','clarity']],
     ['lens', 'Lens rendering', ['gradation','microcontrast']],
     ['glow', 'Halation, bloom & diffusion', ['glow_on',...Object.keys(roomGroups.glow)]],
+    ['scatter', 'Light scatter', ['scatter_on',...Object.keys(roomGroups.scatter)]],
+    ['lab', 'Film lab', ['lab_on',...Object.keys(roomGroups.lab)]],
+    ['calibration', 'Calibration', ['calibration_on',...Object.keys(roomGroups.calibration)]],
     ['density', 'Film density', ['density_on',...Object.keys(roomGroups.density)]],
     ['scanner', 'Virtual scanner', ['scanner_on',...Object.keys(roomGroups.scanner)]],
     ['paper', 'Photographic paper', ['paper_on',...Object.keys(roomGroups.paper)]],
@@ -98,7 +101,7 @@ const editTransfer = (() => {
   let copied = null, history = [], group = [], reference, source, live, targets = [], selected = new Set(), lastClick;
   const countText = n => n+' photo'+(n===1?'':'s');
   const current = () => ({id:photo,name:$('photoList').selectedOptions[0].text,edit:structuredClone(edit)});
-  const available = (key, s) => (!['grain','structure','glow','density','scanner','paper'].includes(key)||s.base==='film') &&
+  const available = (key, s) => (!['grain','structure','glow','scatter','density','lab','calibration','scanner','paper'].includes(key)||s.base==='film') &&
     (key!=='response'||supportsResponse(s)) &&
     (key!=='dust'||s.repairs.some(r=>r.enabled!==false && r.kind==='dust')) &&
     (key!=='cleanup'||!s.infrared) && (key!=='mono'||silverFilm(s)) && (key!=='ir'||s.infrared);

@@ -68,3 +68,25 @@
 @media(max-width:355px) {
   #adjustModes button, #darkroomPanel #glowSolo button, #reset { font-size: 11px; padding-inline: 2px; }
 }
+
+#filmRow { gap: 6px; }
+#filmRow #stock { flex: 1; min-width: 0; gap: 6px; }
+#filmRow #filmLibrary { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 6px; }
+#filmRow #filmLibrary svg { width: 15px; height: 15px; flex-shrink: 0; }
+#filmRow:has(#stock[hidden]) #filmLibrary { margin-left: auto; margin-bottom: 6px; }
+#roomTabs:has(#glowTab:not([hidden])) { display:grid; grid-template-columns:repeat(5,minmax(0,1fr));gap:1px 3px;padding-block:0 4px; }
+#roomTabs:has(#glowTab:not([hidden])) button { min-width:0; padding:5px 0; border-radius:4px; border:0; }
+#roomTabs button[aria-pressed=true] { background:#332c21; color:var(--amber); }
+#roomTabs #calibrationTab { grid-column:span 2; }
+#labModes,#labLights,#cardControl { margin-top:9px; }
+#labLights { padding-top:7px; border-top:var(--rule); }
+#labLights summary { cursor:pointer; font-size:13px; }
+#labLights[open] summary { margin-bottom:6px; }
+#cardControl { padding-bottom:8px; margin-bottom:10px; border-bottom:var(--rule); }
+#labModes button[aria-pressed=true] { color:var(--amber); background:#332c21; }
+#darkroomPanel :is(#calibrationTools,#scatterTools,#labTools) .slider { grid-template-columns:88px minmax(0,1fr) auto; }
+#darkroomPanel :is(#labTools,#scatterTools,#calibrationTools) label { font-size:12px; }
+#lab_redSlider { --bar:linear-gradient(90deg,#72d5df,#fd7966); }
+#lab_greenSlider { --bar:linear-gradient(90deg,#bd85c7,#92db95); }
+#lab_blueSlider { --bar:linear-gradient(90deg,#f8da69,#87c5fc); }
+#referenceMix:disabled,#labColor:disabled,#scatterChroma:disabled { opacity:.55; }

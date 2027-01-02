@@ -14,6 +14,11 @@
     emulsion:['classic','auto','full'],crossover:range(0,200),interlayer:bool,variation:range(1,12),
     grain_size:range(50,200),grain_clump:pct,grain_tone:signed,dye_spread:pct,film_detail:signed,
     film_toe:signed,film_midtones:signed,film_shoulder:signed,density_color:signed,density_detail:signed,
+    scatter_amount:range(0,200),scatter_radius:range(25,200),scatter_color:pct,
+    scatter_backing:pct,scatter_threshold:range(-2,4),
+    lab_mode:['off','auto','locked'],lab_ei:range(-2,2,.1),lab_process:range(-2,2),
+    lab_red:range(-25,25),lab_green:range(-25,25),lab_blue:range(-25,25),
+    lab_compensation:pct,lab_balance:pct,calibration_stock:pct,calibration_amount:pct,
     scanner:Object.keys(scannerProfiles),scanner_amount:pct,
     paper:Object.keys(paperProfiles),paper_amount:pct,paper_ev:range(-2,2,.1),
     paper_yellow:range(-50,50),paper_magenta:range(-50,50),paper_contrast:signed,paper_enlargement:range(1,16),
@@ -99,7 +104,7 @@
   function candidate(settings) {
     const out = structuredClone(edit), patch=structuredClone(settings);
     const extra={studio:'object',add_masks:'array',add_brush:'array',hsl:'array',
-      grade_hues:'array',grade_amounts:'array',tone_curve:'array'};
+      grade_hues:'array',grade_amounts:'array',tone_curve:'array',lab_lock:'array',calibration_curve:'array'};
     validate(patch,{...keysOf(),...extra});
     const profile = out.infrared ? out.ir : out.standard;
     for (const [key,value] of Object.entries(patch)) {
@@ -132,6 +137,16 @@
       'Emulsion structure needs Film and a positive film strength.');
     guard(!Object.keys(grainDefaults).some(k=>Object.hasOwn(patch,k)) || out.grainEnabled && out.grain>0,
       'Enable stock grain to adjust its size, clumping or tone.');
+    for (const group of ['scatter','lab','calibration'])
+      guard(!Object.keys(roomGroups[group]).some(k=>Object.hasOwn(patch,k)) || out.base==='film' && out.strength>0,
+        'Light scattering, lab and calibration need Film and a positive film strength.');
+    guard([0,3].includes(out.lab_lock.length) && out.lab_lock.every(x=>Number.isFinite(x) && Math.abs(x)<=4) &&
+          (out.lab_mode!=='locked'||out.lab_lock.length===3),'Use a measured RGB reading to lock a roll.');
+    guard([0,15].includes(out.calibration_curve.length) &&
+          out.calibration_curve.every((x,i,a)=>Number.isInteger(x)&&x>=0&&x<=255&&(i%5===0||x>=a[i-1])),
+          'Use an ordered scan match with five points per channel.');
+    guard(!patch.calibration_stock || stocks.get(profile.stock)?.gray_card,'Select Portra 400, Gold 200 or Ektar 100 first.');
+    guard(!patch.calibration_amount || out.calibration_curve.length,'Match a reference scan before adjusting its strength.');
     guard(!Object.keys(roomGroups.density).some(k=>Object.hasOwn(patch,k)) || out.base==='film' && out.strength>0,
       'Film density needs Film and a positive film strength.');
     guard(!patch.density_color || !stocks.get(profile.stock)?.monochrome,
@@ -157,7 +172,7 @@
     const revision=current();
     const flat={...edit,...currentProfile()};
     const keys=[...Object.keys(keysOf()),'tone_curve','grade_hues','grade_amounts','hsl','studio',
-      'grainEnabled','structure_on','response_on','retention_on','grade_on','mixer_on','glow_on','density_on','scanner_on','paper_on','print_on','mono_on'];
+      'grainEnabled','structure_on','response_on','retention_on','grade_on','mixer_on','glow_on','scatter_on','lab_on','lab_lock','calibration_on','calibration_curve','density_on','scanner_on','paper_on','print_on','mono_on'];
     const opt=options();
     return structuredClone({version:1,revision,mode:edit.infrared?'590nm':'visible',raw:rawFile,
       asShot,settings:Object.fromEntries(keys.map(k=>[k,flat[k]])),
@@ -172,6 +187,7 @@
         'Film color requires Film strength above zero and one of '+responsive.join(', ')+'. chemistry 0 is off, 100 standard, 200 exaggerated. It interacts across solid colors during development. interlayer acts at edges. spectral_light estimates the scene lighting independently of white balance. original bypasses it and spectral_amount blends it at 0–100%. spectral is the legacy Portra 400 daylight switch.' :
         'Film color controls are unavailable in infrared mode.',
       structure_guidance:'Emulsion structure requires Film strength above zero. With stock grain on, grain_size is a percent of the stock size (100 default), grain_clump adds irregular clusters and grain_tone favors shadows below 0 or highlights above 0. Even with grain off, dye_spread softens fine texture and film_detail adjusts edge contrast (negative softer, positive crisper). Scan grain stays independent. Inspect at 100%.',
+      lab_guidance:'Film only. scatter_amount 100 enables stock-sensitive scattering. Lower scatter_backing for warmer returns. lab_ei adds exposure in stops. lab_process pushes (+) or pulls (−) development. lab_mode off allows manual printer lights, auto meters per frame, locked requires the exact lab_lock array of 3 measured RGB EV values. Never invent readings. Positive RGB points brighten that channel (12 per stop). calibration_stock aligns a gray card on portra400, gold200 or ektar100. Only adjust calibration_amount if a 15-point calibration_curve is already fitted.',
       density_guidance:'Film density needs Film with positive strength. These signed controls default to 0. Positive film_toe opens shadows, film_midtones separates middle tones and film_shoulder compresses highlights. Positive density_color enriches midtones and softens color at both extremes (color stocks only). Positive density_detail emphasizes midtone texture and eases it at the extremes. Negative values reverse each effect. This happens before grain and printing.',
       scanner_guidance:'Virtual scanners need Film with strength above zero. original keeps the stock response, frontier deepens blacks, noritsu opens shadows, drum emphasizes fine detail, minilab adds punch and neutral leaves room to edit. scanner_amount blends 0–100% independently of scan grain.',
       paper_guidance:'Optical printing needs Film with strength above zero. Set paper to endura, crystal or pearl for color, fiber or rc for B&W, off for scan only. paper_amount 100 replaces the scanner, lower values mix it back in. Positive paper_ev darkens the print. Positive paper_yellow makes color prints bluer and positive paper_magenta makes them greener. paper_contrast adjusts the paper response before the Print curve. paper_enlargement 1 gives a contact print and 6 is the default.',
@@ -317,7 +333,7 @@
       'Optional color arrays. '+[c.grade_hues,c.grade_amounts,c.hsl,c.tone_curve].map((d,i)=>['grade_hues','grade_amounts','hsl','tone_curve'][i]+' '+d).join('. '),
       'Coordinates are 0..1 from top left within the cropped photograph, excluding export margins. Angles clockwise. Protect highlights. Local controls go inside settings.',
       'studio (object, set amount above zero to enable, place ellipse on subject, angle rotates the oval; key_angle and rim_angle rotate their lighting directions clockwise relative to the preset side; key_softness and rim_softness 0 hard, 50 preset, 100 soft) '+JSON.stringify(schema(c.studio)),
-      c.studio_guidance,c.effects_guidance,c.response_guidance,c.structure_guidance,c.density_guidance,c.scanner_guidance,c.paper_guidance,
+      c.studio_guidance,c.effects_guidance,c.response_guidance,c.structure_guidance,c.density_guidance,c.lab_guidance,c.scanner_guidance,c.paper_guidance,
       'add_masks (array, 8 total including existing). Each has type radial or linear, with corresponding fields '+JSON.stringify({radial:schema(c.add_masks.radial),linear:schema(c.add_masks.linear),either:schema(c.add_masks.local)}),
       'add_brush (array, 12 total layers including existing). Use descriptive short names and sparse normalized point paths. Radius r is relative to the short side. Example '+JSON.stringify([{name:'Ridge',ev:.3,range:'midtones',strokes:[{r:.04,feather:85,flow:45,points:[[.2,.45],[.45,.3]]}]}])+' Each layer '+JSON.stringify(schema(c.add_brush.layer))+' each stroke '+JSON.stringify(schema(c.add_brush.stroke))
     ].join('\n');

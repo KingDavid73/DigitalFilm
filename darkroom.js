@@ -1,6 +1,10 @@
 // The stored edit keeps dormant choices. A preview or export gets a snapshot
 // with bypassed groups restored to their defaults, leaving the edit untouched.
 const roomGroups = {
+  scatter: {scatter_amount:0, scatter_radius:100, scatter_color:60, scatter_backing:100, scatter_threshold:0},
+  lab: {lab_mode:'off', lab_lock:[], lab_compensation:75, lab_balance:35,
+        lab_red:0, lab_green:0, lab_blue:0, lab_ei:0, lab_process:0},
+  calibration: {calibration_stock:0, calibration_curve:[], calibration_amount:0},
   glow: {halation:'stock', halo_amount:70, halo_radius:55, halo_threshold:1.5, halo_tint:85, bloom:0, diffusion:0},
   density: {film_toe:0, film_midtones:0, film_shoulder:0, density_color:0, density_detail:0},
   scanner: {scanner:'original', scanner_amount:100},
@@ -8,7 +12,7 @@ const roomGroups = {
   print: {tone_curve:[], black_point:0, white_point:0, print_toe:0, print_contrast:0, print_shoulder:0, print_fade:0},
   mono: {mono_filter:'none', filter_strength:100, filter_compensate:true, print_tone:'neutral', tone_amount:60}
 };
-const roomDefaults = Object.assign({glow_on:true, density_on:true, scanner_on:true, paper_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
+const roomDefaults = Object.assign({glow_on:true, scatter_on:true, lab_on:true, calibration_on:true, density_on:true, scanner_on:true, paper_on:true, print_on:true, mono_on:true}, ...Object.values(roomGroups));
 const densityLooks = {
   Gentle: {film_toe:45, film_midtones:-10, film_shoulder:60, density_color:35, density_detail:25},
   Depth:  {film_toe:20, film_midtones:45, film_shoulder:40, density_color:55, density_detail:60},
@@ -41,10 +45,18 @@ const paperProfiles = {
 function paperMix(s) {
   return s.strength && s.base==='film' && s.paper_on!==false && s.paper!=='off' ? s.paper_amount : 0;
 }
+function labActive(s) {
+  return Boolean(s.lab_ei || s.lab_process || s.lab_red || s.lab_green || s.lab_blue ||
+      (s.lab_mode && s.lab_mode!=='off' && (s.lab_compensation || s.lab_balance)));
+}
 function printProcess(s) {
   const amount = paperMix(s), labels = responseLabels(s);
   const {label} = structure.changes(s);
   if (label) labels.push(label);
+  if (s.strength && s.scatter_amount) labels.push('Scatter '+s.scatter_amount+'%');
+  if (s.strength && labActive(s)) labels.push(s.lab_mode==='locked'?'Lab locked':s.lab_mode==='auto'?'Auto lab':'Film lab');
+  if (s.strength && s.calibration_stock && stocks.get(s.stock)?.gray_card) labels.push('Gray card');
+  if (s.strength && s.calibration_amount && s.calibration_curve?.length) labels.push('Scan match');
   const mono = stocks.get(s.stock)?.monochrome;
   if (densityChanges(s,mono).density) {
     const look = Object.keys(densityLooks).find(name => Object.entries(densityLooks[name])
@@ -64,6 +76,42 @@ function initDarkroom() {
   const tabs = $('roomTabs');
   const refresh = [];
   let active = 'glow', solo = null, difference = false;
+  let meter = null;
+  const meterStamp = () => JSON.stringify([photo,edit]);
+  function labReading(data) {
+    meter = null;
+    if (active!=='lab' || $('darkroomPanel').hidden) return;
+    if (data) {
+      const ev = JSON.parse(data);
+      if (ev.length===3 && ev.every(Number.isFinite)) meter={ev,stamp:meterStamp()};
+    }
+    labUI();
+  }
+  function labUI() {
+    const locked = edit.lab_mode==='locked', auto = edit.lab_mode==='auto';
+    const usable = meter && meter.stamp===meterStamp() && !before;
+    const levels = locked ? edit.lab_lock : auto && usable ? meter.ev : null;
+    for (const [id,selected] of [['labManual',!locked&&!auto],['labAuto',auto],['labLock',locked]])
+      $(id).setAttribute('aria-pressed',selected);
+    $('labLock').disabled = locked || !auto || !usable || !edit.lab_on;
+    $('labAutoControls').hidden = !(locked||auto);
+    const readout = levels ? 'RGB '+levels.map(v=>(v>0?'+':'')+v.toFixed(2)).join(' / ')+' EV' : '';
+    $('labHint').textContent = !edit.lab_on ? 'Bypassed. Adjust a slider to enable the lab.' :
+      locked ? 'Locked · '+readout+'. Use Apply to… → Film lab to share this reading.' :
+      auto ? (levels ? 'Meter · '+readout+'. Lock roll to reuse this reading.' : 'Metering the frame…') :
+      'Set exposure and development independently. Auto meters each frame for lab correction.';
+    $('labLights').classList.toggle('active',!!(edit.lab_red||edit.lab_green||edit.lab_blue));
+  }
+  $('labManual').onclick=()=>update({lab_mode:'off',lab_lock:[]});
+  $('labAuto').onclick=()=>update({lab_mode:'auto',lab_lock:[]});
+  $('labLock').onclick=()=>{
+    if (meter && meter.stamp===meterStamp() && edit.lab_mode==='auto') update({lab_mode:'locked',lab_lock:[...meter.ev]});
+  };
+  $('matchScan').onclick=()=> {
+    endProof();
+    openScanMatch(points=>update({calibration_amount:100,calibration_curve:points}), edit.calibration_stock);
+  };
+  $('clearScan').onclick=()=>update({calibration_amount:0,calibration_curve:[]});
   const densityTarget = $('densityTarget');
   densityTarget.onchange = () => { if (difference && active==='density') schedule(0); };
   function endProof() {
@@ -108,6 +156,16 @@ function initDarkroom() {
   const warmHalo = {halation:'custom', halo_amount:135, halo_radius:90, halo_threshold:1, halo_tint:100};
   const looks = {
     density:densityLooks,
+    scatter: {
+      Daylight:{scatter_amount:100},
+      Chrome:{scatter_amount:85,scatter_radius:70,scatter_color:35,scatter_backing:95,scatter_threshold:1},
+      Neon:{scatter_amount:150,scatter_radius:145,scatter_color:90,scatter_backing:25,scatter_threshold:1}
+    },
+    lab: {
+      'Pull −1':{lab_ei:1,lab_process:-1},
+      Normal:{}, 'Push +1':{lab_ei:-1,lab_process:1,lab_mode:'auto',lab_compensation:55,lab_balance:30},
+      'Push +2':{lab_ei:-2,lab_process:2,lab_mode:'auto',lab_compensation:55,lab_balance:30}
+    },
     glow: {
       Halation:warmHalo, Bloom:{bloom:50}, Diffusion:{diffusion:50},
       Gentle:{halation:'custom', bloom:25, diffusion:15},
@@ -154,6 +212,19 @@ function initDarkroom() {
   function add(parent,key,label,help,min=0,max=100,unit='%',step=1) {
     refresh.push(slider($(parent),key,label,min,max,step,roomDefaults[key],unit,step<1?1:0,help));
   }
+  add('scatterSliders','scatter_amount','Amount','Strength of light spread and backing reflections',0,200);
+  add('scatterSliders','scatter_radius','Radius','Scale the scattering distance on the film',25,200);
+  add('scatterSliders','scatter_threshold','Threshold','Stops above middle gray where scatter starts',-2,4,'EV');
+  add('scatterSliders','scatter_backing','Backing','100% uses stock protection. Lower it for stronger reflections.');
+  add('scatterChroma','scatter_color','Color bleed','Carry the source color into neighboring areas.');
+  add('labProcess','lab_ei','Film exposure','Light reaching the film, independent of development',-2,2,'EV',.1);
+  add('labProcess','lab_process','Develop','Pull on the left or push on the right in whole stops',-2,2,'');
+  add('labExposure','lab_compensation','Correction','Strength of the lab’s exposure compensation');
+  add('labColor','lab_balance','Balance','Strength of the lab’s color correction');
+  for (const name of ['Red','Green','Blue'])
+    add('labPoints','lab_'+name.toLowerCase(),name,'Positive points brighten this channel. 12 points equal one stop.',-25,25,'');
+  add('cardControl','calibration_stock','Alignment','Align the base film to the middle of the published gray-card range');
+  add('referenceMix','calibration_amount','Scan match','Strength of the color and tone curves fitted to the scan');
   add('customHalo','halo_amount','Amount','Strength of the reflected halo',0,200);
   add('customHalo','halo_radius','Radius','Width of the outer halo on the virtual film',10,150,'µm');
   add('customHalo','halo_threshold','Threshold','Only spread light this many stops above middle gray',0,4,'EV',.1);
@@ -213,6 +284,7 @@ function initDarkroom() {
   window.addEventListener('blur',release);
   function preview(settings) {
     if ($('darkroomPanel').hidden || settings.before) return;
+    if (active==='lab' && settings.strength && settings.lab_mode==='auto') settings.lab_meter=true;
     if (active==='density' && settings.strength) settings.density_graph = true;
     if (difference) settings.difference = active==='density' ? densityTarget.value : active;
     if (!solo) return;
@@ -228,6 +300,27 @@ function initDarkroom() {
     const stock = stocks.get(currentProfile().stock);
     const mono = stock?.monochrome;
     const density = densityChanges(edit,mono);
+    const scatter = film && edit.strength && edit.scatter_on && edit.scatter_amount;
+    const lab = film && edit.strength && edit.lab_on && labActive(edit);
+    const card = stock?.gray_card, matched = edit.calibration_curve?.length === 15;
+    const calibration = film && edit.strength && edit.calibration_on &&
+      ((card && edit.calibration_stock) || (matched && edit.calibration_amount));
+    for (const id of ['scatterTab','labTab','calibrationTab']) $(id).hidden = !film;
+    $('scatterChroma').disabled = Boolean(mono);
+    $('scatterHint').textContent = 'Lower backing for stronger reflections. Raise threshold to isolate bright sources.'+
+      (mono ? ' This stock scatters white light.' : '');
+    $('labColor').disabled = Boolean(mono);
+    $('labPointsHint').textContent = mono ? 'The three channels average to one brightness change.' :
+      'Positive points brighten that channel. 12 points equal one stop.';
+    if (active==='lab') labUI();
+    $('cardControl').hidden = !card;
+    $('cardHint').textContent = card ?
+       'Kodak red density '+card.range.map(v=>v.toFixed(2)).join('–')+' · base '+card.original.toFixed(2)+
+       '. Full alignment shifts exposure by '+ev(card.ev)+'.' :
+       'Gray-card targets available for Portra 400, Gold 200 and Ektar 100. Scan matching works with every stock.';
+    $('clearScan').hidden = $('referenceMix').hidden = !matched;
+    $('referenceHint').textContent = matched ? 'Match saved with this edit. The reference stays on your device.' :
+        'Pair matching patches in this photo and a film scan, then save the result in Looks.';
     $('densityTab').hidden = !film;
     $('densityChroma').disabled = Boolean(mono);
     $('densityHint').textContent = !edit.density_on ? 'Bypassed. Adjust a slider to enable film density.' :
@@ -268,9 +361,10 @@ function initDarkroom() {
     $('roomStrength').hidden = !low || needsStock;
     $('roomControls').disabled = low && !needsStock;
     $('roomEnable').checked = edit[active+'_on'];
-    $('roomLabel').textContent = {glow:'Glow',density:'Film density',scanner:'Virtual scanner',paper:'Optical print',print:'Print curve',mono:'B&W'}[active];
+    $('roomLabel').textContent = {glow:'Glow',scatter:'Light scatter',lab:'Film lab',calibration:'Calibration',density:'Film density',scanner:'Virtual scanner',paper:'Optical print',print:'Print curve',mono:'B&W'}[active];
     $('roomDiff').disabled = low || needsStock || replaced || !edit[active+'_on'] ||
-      (active==='paper' && !mix) || (active==='density' && !density.density);
+      (active==='lab' && !lab) || (active==='scatter' && !scatter) ||
+      (active==='calibration' && !calibration) || (active==='paper' && !mix) || (active==='density' && !density.density);
     if ($('roomDiff').disabled) endProof();
     $('roomControls').classList.toggle('bypassed',!edit[active+'_on'] && !needsStock);
     $('haloControls').hidden = edit.halation!=='custom';
@@ -280,16 +374,16 @@ function initDarkroom() {
     $('toneSlider').hidden = edit.print_tone==='neutral';
     $('glowSolo').hidden = !edit.glow_on || !(edit.bloom || edit.diffusion);
     for (const {button,values} of buttons)
-      button.setAttribute('aria-pressed',Object.entries(values).every(([k,v])=>k==='tone_curve'?!edit[k].length:edit[k]===v));
+      button.setAttribute('aria-pressed',Object.entries(values).every(([k,v])=>Array.isArray(v)?JSON.stringify(edit[k])===JSON.stringify(v):edit[k]===v));
     const glow = film && edit.strength && edit.glow_on && (edit.halation!=='stock'||edit.bloom||edit.diffusion);
     const print = edit.print_on && Object.keys(roomGroups.print).some(k=>k==='tone_curve'?edit[k].some(([x,y])=>x!==y):edit[k]);
     const bw = silver && edit.strength && edit.mono_on &&
       ((edit.mono_filter!=='none' && edit.filter_strength) || (edit.print_tone!=='neutral' && edit.tone_amount));
     const scanner = film && edit.strength && edit.scanner_on && edit.scanner!=='original' && edit.scanner_amount;
-    $('darkroom').classList.toggle('active',Boolean(glow || density.density || scanner || mix || print || bw));
+    $('darkroom').classList.toggle('active',Boolean(glow || scatter || lab || calibration || density.density || scanner || mix || print || bw));
   }
   function normalize(settings) {
-    if (settings.base!=='film' || !settings.strength) Object.assign(settings,roomGroups.density);
+    if (settings.base!=='film' || !settings.strength) Object.assign(settings,roomGroups.density,roomGroups.scatter,roomGroups.lab,roomGroups.calibration);
     for (const [key,defaults] of Object.entries(roomGroups)) {
       if (!settings[key+'_on']) Object.assign(settings,defaults);
       delete settings[key+'_on'];
@@ -300,6 +394,9 @@ function initDarkroom() {
     $('responseCurve').setAttribute('points',points.join(' '));
   }
   function openDensity() {
+    if (active==='lab' && !$('darkroomPanel').hidden) { meter=null;labUI();schedule(0); }
+    if (['lab','scatter','calibration'].includes(active) && matchMedia('(min-width:801px)').matches)
+      $('darkroomPanel').scrollIntoView({block:'nearest'});
     if (active!=='density' || $('darkroomPanel').hidden) return;
     // Reserve the plot's height now so a slow preview cannot move the sliders
     // under the pointer. Keep previous curves out of the loading state.
@@ -328,6 +425,6 @@ function initDarkroom() {
     if (silverFilm(edit) && active==='glow') show('mono');
     else sync();
   }
-  return {sync,normalize,preview,plot,plotDensity,openDensity,stockChanged,endProof,
+  return {sync,normalize,preview,plot,plotDensity,labReading,openDensity,stockChanged,endProof,
           changed() { edit[active+'_on'] = true; sync(); }};
 }

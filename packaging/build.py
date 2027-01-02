@@ -44,6 +44,7 @@ APP = ['manual.html', 'raw_formats.py', 'intent_client.py', 'chatgpt_auth.py', '
        'app.py', 'browse_preview.py', 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
        'gpu_manager.py', 'gpu_engine.py', 'film_kernels.cl', 'gpu_settings.js', 'gpu_settings.css',
        'virtual_scanner.py', 'optical_print.py', 'film_response.py', 'spectral_data.py', 'emulsion.py', 'film_density.py',
+       'film_lab.py', 'film_calibration.py', 'calibrate_scan.css', 'calibrate_scan.js', 'film_library.py', 'film_library.js', 'film_library.css',
        'camera_look.py', 'corrections.py', 'desktop.py', 'development.py', 'export_sizes.py', 'gradation.py',
        'imaging.py', 'index.html', 'local_light.py', 'lens_tools.py', 'lens_tools.css', 'lens_tools.js',
        'brush.py', 'brush.js', 'brush.css', 'film_effects.py', 'film_border.py', 'film_fog.py',

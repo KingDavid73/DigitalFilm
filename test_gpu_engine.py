@@ -91,6 +91,16 @@ class OpenCLTests(unittest.TestCase):
                                              dye_spread=35, film_detail=-20, interlayer=True,
                                              paper=paper, paper_amount=50, scanner='noritsu'))
 
+    def test_film_lab_and_scatter(self):
+        for key in ('portra400', 'trix400', 'velvia50', 'ir590aero'):
+            with self.subTest(stock=key):
+                self.compare(Adjustments(stock=key, lab_ei=-.7, lab_process=1,
+                                         lab_lock=(.2, -.1, .35), lab_mode='locked', lab_red=5,
+                                         emulsion='full', film_scale='35mm', scatter_amount=70,
+                                         grain_clump=30, calibration_stock=100, interlayer=True,
+                                         scanner='noritsu', paper_amount=55,
+                                         paper='fiber' if key=='trix400' else 'endura'))
+
     def test_native_detail_and_parallel_bands(self):
         pixels = np.random.default_rng(12).integers(0, 65535, (1150, 2170, 3), dtype=np.uint16)
         frame = Frame(pixels, 1.3, 'Test', 100, 72, 0.)

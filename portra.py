@@ -13,6 +13,8 @@ from corrections import LUMA, SRGB_LUMA, saturate
 from development import portra_variant, spectral_records
 from emulsion import clump_field, grain_geometry, grain_modulation, shape_detail
 from film_density import density_color, density_detail, density_scales, density_table
+from film_calibration import calibration_ev
+from film_lab import meter_densities, meter_strip, printer_offsets, process_exposure
 from infrared import sensor_records
 from monochrome import filter_records
 from optics import apply_optics
@@ -136,6 +138,23 @@ class Adjustments:
     film_shoulder: int = 0
     density_color: int = 0
     density_detail: int = 0
+    scatter_amount: int = 0
+    scatter_radius: int = 100
+    scatter_color: int = 60
+    scatter_backing: int = 100
+    scatter_threshold: int = 0
+    lab_mode: str = 'off'
+    lab_lock: tuple[float, ...] = ()
+    lab_compensation: int = 75
+    lab_balance: int = 35
+    lab_red: int = 0
+    lab_green: int = 0
+    lab_blue: int = 0
+    lab_ei: float = 0.
+    lab_process: int = 0
+    calibration_stock: int = 0
+    calibration_amount: int = 0
+    calibration_curve: tuple[int, ...] = ()
 
     def film_pitch(self, reference_pitch):
         if self.film_scale == '645':
@@ -169,6 +188,8 @@ def exposure_adjust(rgb, settings, meter, track=False):
 
 def film_exposure(records, pitch, stock, boost, settings):
     """Share the log conversion to keep discrete grain indices stable across devices."""
+    if settings and (settings.lab_ei or settings.calibration_stock):
+        records *= np.float32(2. ** (settings.lab_ei + calibration_ev(settings)))
     apply_optics(records, pitch, stock, boost, settings)
     ref = np.asarray(stock.reference, dtype='f') if isinstance(stock.reference, tuple) else stock.reference
     log_h = np.log10(np.maximum(records, 1e-8)) + (ref - np.log10(.18).item())
@@ -176,6 +197,8 @@ def film_exposure(records, pitch, stock, boost, settings):
         couple_records(log_h, stock, settings)
     if settings and settings.density_color and log_h.shape[2] == 3:
         density_color(log_h, settings)
+    if settings and settings.lab_process:
+        process_exposure(log_h, stock, settings.lab_process)
     return log_h
 
 
@@ -558,25 +581,7 @@ def _scan_finish(scan, stock, settings, pitch, xe1_ir):
     return scan
 
 
-def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
-           preview_proxy=False, lighting=None, lens=None, mask_proof=None, accelerator=None):
-    """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
-    stock = STOCKS[settings.stock]
-    exposure_scale = exposure_adjust(rgb, settings, meter, track=stock.infrared)
-    ir_color = {} if stock.infrared and lighting else None
-    if lighting is not None:
-        size = full_size or rgb.shape[1::-1]
-        gain = (lens.gain(*xy, *rgb.shape[1::-1], *size, lighting.lens_frame)
-                if lens and lens.custom_vignette else None)
-        gain = lighting.apply(rgb, *xy, *size, infrared=stock.infrared,
-                              proof=mask_proof, ir_color=ir_color, custom_gain=gain)
-        if stock.infrared:
-            exposure_scale = exposure_scale * gain
-        del gain
-    if before or settings.strength == 0:
-        if ir_color:
-            return lighting.finish_ir(rgb, ir_color)
-        return rgb if stock.infrared else clean_conversion(rgb)
+def _film_records(rgb, settings, stock, pitch, exposure_scale, xy, full_size, seed, xe1_ir):
     if settings.stock == 'portra400' and settings.development != 'normal':
         stock = portra_variant(settings.development)
     boost = max(0., settings.strength - 1.)
@@ -600,18 +605,64 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
     # IR noise cleanup works on the calibrated input grid. Only apply the
     # virtual enlargement to emulsion, lens-side reflections and grain.
     pitch = settings.film_pitch(pitch)
+    return stock, records, pitch, boost, reflection
+
+
+def meter_negative(rgb, settings, meter, pitch, seed, xe1_ir=False):
+    """Read a small, white-balanced proof of the film before grain and printing."""
+    stock = STOCKS[settings.stock]
+    factor = exposure_adjust(rgb, settings, meter, track=stock.infrared)
+    stock, records, pitch, _, reflection = _film_records(
+        rgb, settings, stock, pitch, factor, (0, 0), None, seed, xe1_ir)
+    layers = develop(records, pitch, stock, reflection, settings.interlayer, settings)
+    return meter_densities(layers, stock, scan_slopes(stock, settings.crossover), settings)
+
+
+def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, xe1_ir=False,
+           preview_proxy=False, lighting=None, lens=None, mask_proof=None, accelerator=None):
+    """Accept a writable float32 band, return display-linear sRGB (extended gamut)."""
+    stock = STOCKS[settings.stock]
+    exposure_scale = exposure_adjust(rgb, settings, meter, track=stock.infrared)
+    ir_color = {} if stock.infrared and lighting else None
+    if lighting is not None:
+        size = full_size or rgb.shape[1::-1]
+        gain = (lens.gain(*xy, *rgb.shape[1::-1], *size, lighting.lens_frame)
+                if lens and lens.custom_vignette else None)
+        gain = lighting.apply(rgb, *xy, *size, infrared=stock.infrared,
+                              proof=mask_proof, ir_color=ir_color, custom_gain=gain)
+        if stock.infrared:
+            exposure_scale = exposure_scale * gain
+        del gain
+    if before or settings.strength == 0:
+        if ir_color:
+            return lighting.finish_ir(rgb, ir_color)
+        return rgb if stock.infrared else clean_conversion(rgb)
+    stock, records, pitch, boost, reflection = _film_records(
+        rgb, settings, stock, pitch, exposure_scale, xy, full_size, seed, xe1_ir)
     amount = settings.grain
+    if settings.lab_process:
+        amount *= 2. ** (.20 * settings.lab_process)
     if amount and xe1_ir and settings.stock == 'ir590aero':
         # The scan has stronger texture than the digital garden edit.
         amount *= {'river': 1.45, 'garden': .48}.get(settings.ir_filter, 1.)
     slopes = scan_slopes(stock, settings.crossover)
+    lock = settings.lab_lock if settings.lab_mode == 'locked' else ()
+    if settings.lab_mode == 'auto':
+        # Direct, standalone render callers can provide a complete input image.
+        # Frame.photo resolves auto once for every band before dispatching.
+        strip = meter_strip(records)
+        strip_pitch = pitch * (max(records.shape[:2]) / max(strip.shape[:2]))
+        sample = develop(strip, strip_pitch, stock, reflection, settings.interlayer, settings)
+        lock = meter_densities(sample, stock, slopes, settings)
+        del strip, sample
+    offsets = printer_offsets(stock, slopes, settings, lock)
     fraction = print_fraction(settings)
     layers = None
     if accelerator is not None and not preview_proxy:
         exposure = film_exposure(records, pitch, stock, reflection, settings)
         del records
         args = (exposure, pitch, stock, settings, slopes, xy, seed, amount)
-        if fraction:
+        if fraction or offsets is not None:
             layers = accelerator.simulate(*args, return_density=True)
         else:
             scan = accelerator.simulate(*args)
@@ -630,6 +681,9 @@ def render(rgb, settings, meter, pitch, xy, seed, before=False, full_size=None, 
                 add_populations(layers, spacing, xy, seed, amount, stock, radius=radius, gains=gains,
                                 quick=preview_proxy and settings.emulsion == 'auto')
             del field, gains
+    if offsets is not None:
+        for layer, offset in zip(layers, offsets):
+            layer += offset
     if fraction:
         paper = expose_paper(layers, stock, slopes, settings, pitch)
     if fraction == 1.:

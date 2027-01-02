@@ -1,5 +1,75 @@
 # Digital Film · RAW editor
 
+## Film processing in 0.27.0
+
+Scatter, lab adjustments and calibration are optional. At their defaults the previous film pipeline is unchanged. The controls operate at different stages. The same scan curve or printer lights on different underlying stocks can produce different results.
+
+### Internal reflections
+
+**Light scattering.** The optional scatter stage reads the linear film records before development. Threshold is measured in stops relative to 18% gray. At zero the model includes ordinary sunlit edges. Higher values isolate bright windows, lamps and specular highlights. Color mixes the peak excitation with each film record’s share of the highlight. At 100% a blue source primarily excites the blue record, subject to the chosen stock’s sensitivity. Color has no effect on monochrome film.
+
+The tight component redistributes a small part of the highlight across adjacent areas, with a higher fraction for speculars. The wider component adds the positive excess of a blurred source over the local source. This approximates light returning through the film support, leaving uniform exposed fields unchanged. Red, green and blue returns have different strengths and radii. Backing sets how much of the stock’s estimated antihalation absorption to retain. Zero removes that protection. At 100%, Velvia retains strong protection while 800T and High Speed IR retain little. Radius scales both components in film coordinates. The simulation uses estimated stock properties and exposure records as wavelength proxies.
+
+Scatter, Glow, bloom and diffusion share the original light source and can be combined. To see scatter on its own, set Glow’s halation to Off and zero bloom and diffusion. At zero Scatter amount the original optical path remains unchanged.
+
+## Film lab
+
+**Exposure and development.** Film exposure in stops multiplies the stock records before light scattering. A positive value gives the film more light. Push or pull acts independently after the exposure, optics and color interaction, before the stock’s density lookup. A push cannot recover missing information. For a one-stop development change the effective log10 exposure moves by approximately 0.20 + 0.17 × tanh(1.25 × x), where x is log10 exposure relative to the stock's gray reference. A push increases midtone slope and has less effect in deep shadows. A pull reverses the change. The derivative stays positive over the full range. Each stop scales stock grain strength by 2^0.20. These are adjustable estimates across film stocks. The separate Portra development setting still uses its existing curves and rating, so combining the two compounds their effects.
+
+**Metering.** Auto develops a grainless sample of the entire current crop, up to 320 cells on its longer edge. Each cell averages up to 16 stratified samples in linear light. The lab considers source white balance, global exposure, film response, optics and development. Local lighting, lens corrections, output grading and printer lights do not feed back into the meter. All bands, native detail crops and export sizes share the reading. The effective density per stop on a negative is the layer scan slope times log10(2) divided by stock contrast. Slide film uses the opposite direction with the stock scan slope divided by log2(0.18).
+
+**Balance and roll lock.** The brightness estimate combines the median with a mean limited to the central 80% of the distribution, allowing up to two stops of automatic correction. The color estimate emphasizes low-chroma patches away from the toe and shoulder and limits the strongest adjustment to one stop. Automatic balancing assumes a roughly neutral scene. A color cast or strongly directional lighting can be intentional. Lower the correction amount or lock one representative frame when the light should remain consistent on a roll. Lock stores three correction values in stops. Exposure and color amounts still scale the same reading on every frame.
+
+**Printer lights.** Each point adds 1/12 of a stop to the chosen channel in the balanced image, before the scan or paper response. The underlying film densities are offset after grain formation. Direction reverses on slide stock. Switch Azure exchanges the red and blue records. With single-layer film, all three lights average to a neutral adjustment. This convention is local to Digital Film and does not predict the settings of a particular printer.
+
+## Calibration
+
+### Gray-card exposure reference
+
+For a normally exposed neutral card in daylight, these Kodak publications give ranges for the red Status M density. At full Alignment, Digital Film uses the midpoint as a reference for the unmodified stock.
+
+| Film | Published range | Target | Kodak publication |
+| --- | --- | --- | --- |
+| Portra 400 | 0.77–0.87 | 0.82 | [E-4050, page 3](https://kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/e4050_portra_400.pdf) |
+| Gold 200 | 0.85–1.05 | 0.95 | [E-7022, page 2](https://apps.kodakmoments.com/wp-content/uploads/2017/07/E7022_Gold_200.pdf) |
+| Ektar 100 | 0.77–0.87 | 0.82 | [E-4046, page 3](https://business.kodakmoments.com/sites/default/files/files/products/e4046_ektar_100.pdf) |
+
+The renderer inverts the red density lookup to find the log exposure that would produce the target, subtracts the original gray reference and divides by log10(2) to get a shift in stops. Alignment scales that shift equally across all three records before scattering. A synthetic 18% card checks the midpoint under baseline settings. Exposure changes, pushing, pulling or other film controls can move the result away from it. Other stocks have no gray-card adjustment.
+
+This is a single exposure reference. The published intervals allow for process variation. They do not establish the full spectral response, dyes, grain or the appearance of any one scan.
+
+### Match a film scan
+
+Choose a JPEG or PNG scan of the same scene. The dialog requests a fresh fast preview with the current edit and any active gray-card adjustment, omitting the previous scan match, light leaks, roll end and border. The reference stays in the browser. Both images are sampled in sRGB at up to 1,600 pixels on the long edge. Only the 15 fitted output values are retained from the reference.
+
+Pair at least three reasonably uniform areas, ideally an unclipped shadow, a midtone and a highlight. Each sample averages a square about 1% of the short edge across, at least three pixels where available. Samples always come from the original preview, even with Preview match checked. The pairs must span at least 48 of 255 brightness levels on the edit and 24 on the scan.
+
+For each channel a constrained least-squares fit estimates the outputs at sRGB codes 0, 64, 128, 192 and 255. A weak identity prior and second-difference penalty temper changes in sparsely sampled regions. Pooled adjacent violators keep each curve nondecreasing within the output range. Monochrome edits use a common luminance-weighted curve. Mean patch error reports the mean absolute difference in channel codes on the fitted pairs before and after the proposed correction. The local preview accounts for reduced film strength. Resizing, compression and processing order can change the final result.
+
+This is a global tone and color adjustment based on one scene. It cannot separate exposure, stock, lighting or scanner differences, recover clipped detail or reproduce arbitrary interactions between colors. The patch error describes only the selected areas.
+
+The fitted curves operate on the developed image after lens finishing and before output encoding and presentation effects. The renderer interpolates the fitted values in display sRGB, then blends the change in linear light. Outside the display range it extends the endpoint offset to preserve headroom for 16-bit exports.
+
+## Film library
+
+Open **Looks** beside the film picker. Under **Curated**, choose a starting point and switch between **Current edit** and **Selected look** on your own photograph. These use the Fast preview. **Apply look** copies the settings into the editor in one undoable step. The stock, sliders and switches stay editable. Use **100%** in the editor to judge fine grain and edge detail.
+
+| Starting point | Base film | Main changes |
+| --- | --- | --- |
+| Clean scan | Kodak Portra 400 | Fine, subdued grain, neutral scanning and gentle highlight compression |
+| Frontier lab | Fujicolor Pro 400H | Cool daylight response, frame-by-frame lab balancing and a Frontier scan |
+| Editorial film | Kodak Portra 400 | Lifted shadows, a smooth shoulder, soft scatter and a restrained Noritsu scan |
+| Consumer film | Kodak Gold 200 | Brighter color, clustered 35 mm grain, automatic lab correction and minilab contrast |
+| Optical print | Kodak Ektar 100 | A 7× enlargement on color paper with mild dye spread |
+| Cinema negative | CineStill 800T | Tungsten response, 0.7 stop less exposure, one stop of push development and prominent light scatter |
+| Vintage darkroom | Kodak Tri-X 400 | Yellow filtration, clustered grain and a warm fiber print |
+
+Check **Keep … as the base** to try the same treatment on your selected film. In 590 nm mode the library always keeps the infrared base and current infrared channel mix for curated treatments. Film-specific controls only affect compatible stocks. A monochrome paper choice can still produce a monochrome picture.
+
+**Save current** captures the edit in the main editor. Apply a preview before saving your version. Choose **Custom film stock** for the base emulsion, development, grain, film color response, light scatter, lab settings, calibration curves, scanning and printing. A saved automatic lab setting meters each new photograph. A roll lock carries the same three corrections across photos. **Signature look** also stores auto exposure, global light and contrast, texture, clarity, gradation, microcontrast, saturation, vibrance, highlight color, grading and HSL. Both leave camera white balance, infrared neutral point, lens corrections, crop, masks, repairs, presentation effects and export settings with the target image.
+
+**My looks** stores named recipes on this computer across sessions. Select a look to rename it, update it from the current editor, delete it or export a JSON copy for another installation. Import asks for a name and never replaces an existing entry. The file contains only the recipe, with no source image, paths or reference photographs. Saved infrared looks apply in 590 nm mode and visible-light looks in standard film mode. Updating or deleting a look leaves edits already applied to photos intact.
+
 ## Film density in 0.26.0
 
 These optional controls modify development before stock grain, the scanner and photographic paper. They work across negative, positive, infrared and monochrome profiles. The color control has no effect on a single record. Clean RAW, Camera, Before, zero strength and a bypassed group keep their previous rendering. With all sliders at zero the CPU and OpenCL paths use the original curve tables.

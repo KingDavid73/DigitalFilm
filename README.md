@@ -1,16 +1,28 @@
 # Digital Film
 
-**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.26.0/Digital-Film-Setup-0.26.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.26.0)
+**[Download the Windows x64 installer](https://github.com/KingDavid73/DigitalFilm/releases/download/v0.27.0/Digital-Film-Setup-0.27.0-x64.exe)** · [Release notes and checksum](https://github.com/KingDavid73/DigitalFilm/releases/tag/v0.27.0)
 
 A local RAW editor for Windows x64. Open a supported RAW file, work in Clean RAW or choose a film stock, then export an sRGB JPEG or a 16-bit ProPhoto RGB TIFF. The editor also accepts JPEG, PNG and supported RGB TIFF files.
 
 ## Install
 
-Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.26.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
+Close any running Digital Film windows and wait a few seconds before upgrading. Run **Digital-Film-Setup-0.27.0-x64.exe** on 64-bit Windows 10 or 11. It installs into your user account, adds Digital Film to Start and offers a desktop shortcut. Setup includes a private Python runtime, the RAW decoder and all image processing packages. It performs a small JPEG and TIFF export test before finishing.
 
 The installer is unsigned. Windows may identify the publisher as unknown. Compare its SHA-256 with the supplied checksum if you need to check the file.
 
 Launch **Digital Film** from Start. It opens a dedicated Chrome window when available, then tries Edge or the default browser. Processing runs on the same computer. The interface talks to a local service at 127.0.0.1 with a session-specific address. Closing the last editor window ends the session after a short delay. Use **Save** to keep an editable session before closing. Export a JPEG or TIFF when you need a finished file.
+
+## What's new in 0.27.0
+
+**Looks** beside the film picker lets you try seven editable treatments on your own photo. Compare Clean scan, Frontier lab, Editorial film, Consumer film, Optical print, Cinema negative and Vintage darkroom. Keep your current film or try the suggested stock. Save a **Custom film stock** or include your global light and color edits in a **Signature look**. Your library stays on this computer. Export and import JSON recipes to move between computers.
+
+Three optional **Darkroom** tools work with previews, 6× differences, sessions, group edits and exports. Existing photos keep their current rendering until you make a change.
+
+- **Scatter** spreads highlight color into nearby areas. Try Daylight on bright paint and lower Backing to strengthen reflections around lights at night.
+- **Lab** separates film exposure from push and pull development. Choose Auto for individual corrections. To process a set consistently, choose Auto on a representative photo, wait for the meter, select **Lock roll**, then copy **Film lab** with **Apply to…**. Adjust the RGB printer lights to taste.
+- **Calibrate** aligns the gray reference on Portra 400, Gold 200 and Ektar 100. With any film, choose **Match scan…** to fit a color and tone adjustment from corresponding patches on your edit and a reference scan. The recipe stores the curves only.
+
+See the [manual](manual.html#darkroom) for the controls and [processing notes](PROCESS.md) for sources and limitations. These models approximate film and lab behavior. For the most useful reference match, photograph the same scene on film and digital.
 
 ## What's new in 0.26.0
 

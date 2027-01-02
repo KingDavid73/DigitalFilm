@@ -30,6 +30,10 @@ from development import DEVELOPMENT
 from film_response import response_settings
 from emulsion import structure_settings
 from film_density import density_graph, density_settings
+from film_calibration import calibration_settings, stock_info
+from film_lab import lab_settings
+from film_library import FilmLibrary
+from optics import scatter_settings
 from export_sizes import PRESETS, plan
 from film_effects import effect_settings, film_layout
 from virtual_scanner import scanner_settings
@@ -186,6 +190,12 @@ def without_group(settings, group):
         return replace(settings, grade_strength=0)
     if group == 'mixer':
         return replace(settings, hsl=Adjustments.hsl)
+    if group == 'scatter':
+        return replace(settings, **scatter_settings({}))
+    if group == 'lab':
+        return replace(settings, **lab_settings({}))
+    if group == 'calibration':
+        return replace(settings, **calibration_settings({}))
     if group == 'glow':
         return replace(settings, halation='stock', bloom=0, diffusion=0)
     if group == 'density':
@@ -359,6 +369,7 @@ class Library:
         self.loaded = None
         self.frame = None
         self.camera_look = self.rotated = self.repaired = None
+        self.films = FilmLibrary((preference or preference_path()).with_name('film-library'))
         self.sessions = SessionStore(self, (preference or preference_path()).with_name('sessions'))
         self.lock = threading.Lock()
         # Only the active folder's names and opaque IDs live here. No RAW
@@ -498,7 +509,8 @@ class Library:
 
     def state(self, initial=False):
         result = dict(version=VERSION, displayName=DISPLAY_NAME, destination=self.destination.info(), files=[self.describe(k) for k in self.items],
-                      current=self.current, stocks=[s.metadata(k) for k, s in STOCKS.items()])
+                      current=self.current, stocks=[dict(s.metadata(k), gray_card=stock_info(k))
+                                                   for k, s in STOCKS.items()])
         if initial:
             result.update(rawFormats=sorted(RAW_FORMATS), browser=self.browser(), presets=PRESETS, startBrowsing=self.start_browsing,
                           browseError=self.browse_error)
@@ -620,7 +632,8 @@ class Library:
             **darkroom_settings(data), **color_settings(data), **effect_settings(data),
             **scanner_settings(data), **paper_settings(data), master_negative=data.get('master_negative', False),
             development=development, **response_settings(data), **structure_settings(data),
-            **density_settings(data),
+            **density_settings(data), **scatter_settings(data), **lab_settings(data),
+            **calibration_settings(data),
             spectral=optional_switch(data, 'spectral') is True,
             crossover=number(data, 'crossover', 0, 0, 200, True),
             vibrance=number(data, 'vibrance', 0, -100, 100, True),
@@ -785,6 +798,8 @@ class Library:
             proof.mask_index = -1 - number(data, 'show_brush', None, 0, len(data.get('brush', []))-1, True)
         photo = frame.photo(settings, edge, color_preview=proof, **preview)
         headers = {}
+        if inspect and settings.strength and data.get('lab_meter') is True and settings.lab_mode == 'auto':
+            headers['X-Lab-Lock'] = json.dumps(frame.lab_meter(settings))
         if inspect and settings.strength and data.get('density_graph') is True:
             headers['X-Film-Density'] = json.dumps(density_graph(settings), separators=(',', ':'))
         if not thumb and not data.get('trial'):
@@ -928,6 +943,7 @@ class Handler(BaseHTTPRequestHandler):
                 'brush.css', 'brush.js', 'studio.css', 'studio.js', 'film_effects.css', 'film_effects.js',
                 'gpu_settings.css', 'gpu_settings.js', 'viewing.js', 'viewing.css', 'editor_api.css',
                 'sessions.js', 'sessions.css', 'repairs.js', 'repairs.css', 'editor_api.js',
+                'film_library.css', 'film_library.js', 'calibrate_scan.css', 'calibrate_scan.js',
                 'darkroom.css', 'darkroom.js', 'color_tools.js', 'color_tools.css',
                 'lens_tools.js', 'lens_tools.css', 'edit_history.js', 'curve_editor.js', 'curve_editor.css',
                 'browser.css', 'browser.js', 'transfer.css', 'transfer.js', 'export_set.js',
@@ -1039,6 +1055,9 @@ class Handler(BaseHTTPRequestHandler):
                 if chosen:
                     photos.destination.change(chosen)
             self.send(photos.destination.info())
+            return
+        if action == 'film-library':
+            self.send(photos.films.handle(data))
             return
         if action.startswith(('session-', 'virtual-')):
             self.send(photos.sessions.handle(action, data))

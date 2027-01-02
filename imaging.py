@@ -2,7 +2,7 @@
 import io
 import os
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 import struct
 import tempfile
@@ -14,8 +14,10 @@ from PIL import Image, ImageCms, ImageOps
 import rawpy
 import tifffile
 
-from portra import CLOUD_RATIOS, FILM_WIDTH_UM, cloud_sigma, render
+from portra import CLOUD_RATIOS, FILM_WIDTH_UM, cloud_sigma, meter_negative, render
+from film_calibration import calibration_ev, match_scan
 from emulsion import clump_sigma, grain_geometry
+from film_lab import meter_strip
 from repairs import active_sensor, raf_identity
 from raw_formats import FORMATS, RAW_FORMATS
 from scan_grain import apply_scan_grain
@@ -264,6 +266,7 @@ class Frame:
     ir: IRCalibration | None = None
     sensor: dict | None = None
     _master: _MasterCache = field(default_factory=_MasterCache, repr=False, compare=False)
+    _lab: tuple = field(default=(), init=False, repr=False, compare=False)
 
     @classmethod
     def open(cls, path, infrared=False):
@@ -319,9 +322,32 @@ class Frame:
             self.cache = resize(self.pixels, size)
         return self.cache
 
+    def lab_meter(self, settings):
+        """Measure the complete crop once, independent of zoom and export size."""
+        if STOCKS[settings.stock].infrared != (self.ir is not None):
+            raise ValueError('Reopen the RAW file in the matching processing mode.')
+        cached = self._lab
+        if cached and cached[0] == settings:
+            return cached[1]
+        strip = cached[2] if cached else meter_strip(self.pixels)
+        sample = strip * np.float32(self.scale / 65535)
+        if self.ir:
+            gains, _ = self.ir.balance(self.pixels, settings.ir_point)
+            sample *= gains
+        else:
+            wb = self.balance.transform(settings.temperature, settings.tint)
+            if wb is not None:
+                sample = sample @ wb.T
+        result = meter_negative(sample, settings, self.meter, FILM_WIDTH_UM['645'] / max(sample.shape[:2]),
+                                self.seed, xe1_ir=self.ir is not None and self.ir.xe1)
+        self._lab = (settings, result, strip)
+        return result
+
     def photo(self, settings, edge=0, tiff=False, preview=False, detail=None, before=False,
               preview_limit=1600, camera_look=None, lighting=None, *,
               proof_tiff=False, color_preview=None, lens=None, accelerator=None):
+        if settings.lab_mode == 'auto' and settings.strength and not before:
+            settings = replace(settings, lab_mode='locked', lab_lock=self.lab_meter(settings))
         if (settings.master_negative and settings.strength > 0 and not preview
                 and detail is None and not before and camera_look is None):
             # Dimensions, encoding, margins and output sharpening can vary
@@ -520,6 +546,10 @@ class Frame:
                 visible = tone_print(visible, settings)
             if lens:
                 lens.finish(visible, x0, y, width, height)
+            if settings.strength and not before and settings.calibration_amount and settings.calibration_curve:
+                mono = (settings.saturation <= -100 or
+                        (settings.strength >= 1. and (len(stock.gray) == 1 or silver_print(settings))))
+                visible = match_scan(visible, settings, mono)
             if linear_master:
                 out[y-y0:end-y0] = visible
                 return
@@ -593,6 +623,26 @@ def save_photo(pixels, directory, stem, fmt, quality, stock=PORTRA, strength=1.,
         slug += '-ThreeSpeed'
         description += ' / three-speed stock grain'
     if color is not None:
+        if strength and color.scatter_amount:
+            slug += '-Scatter'
+            description += (f' / scatter {color.scatter_amount}% radius {color.scatter_radius}%'
+                            f' backing {color.scatter_backing}% color {color.scatter_color}%'
+                            f' threshold {color.scatter_threshold:+g} EV')
+        lights = (color.lab_red, color.lab_green, color.lab_blue)
+        if strength and (color.lab_ei or color.lab_process or color.lab_mode != 'off' or any(lights)):
+            slug += '-Lab'
+            description += (f' / lab {color.lab_mode} exposure {color.lab_ei:+g} EV'
+                            f' development {color.lab_process:+g} lights {lights}')
+            if color.lab_mode != 'off':
+                description += f' correction {color.lab_compensation}% balance {color.lab_balance}%'
+            if color.lab_mode == 'locked':
+                description += ' lock ' + ','.join(f'{v:+.4f}' for v in color.lab_lock)
+        if strength and calibration_ev(color):
+            slug += '-Card'
+            description += f' / gray card {color.calibration_stock}% {calibration_ev(color):+.3f} EV'
+        if strength and color.calibration_curve and color.calibration_amount:
+            slug += '-Match'
+            description += f' / scan match {color.calibration_amount}% {color.calibration_curve}'
         density_color = color.density_color if stock.sensitivity.shape[0] == 3 else 0
         if strength and (color.film_toe or color.film_midtones or color.film_shoulder
                          or density_color or color.density_detail):

@@ -179,13 +179,13 @@ th,td{padding:4px 7px}
 #film .study figcaption{font-size:9.5pt}
 #film .study{gap:15pt}
 #rail #contents .label:nth-of-type(4){break-before:column}
-@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.26.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
+@page{margin:14mm 16mm 17mm;@bottom-left{content:"Digital Film   /   User manual     0.27.0";font:9pt Arial;color:#575753}@bottom-right{content:counter(page);font:9pt Arial;color:#575753}}
 }
 </style>
 </head>
 <body>
 <aside id="rail" aria-label="User manual navigation">
-<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.26.0</small></span></a>
+<a id="brand" href="#start"><svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#f4bf62" d="M1 2h14l-3 6H1zM1 10h10l-3 6H1zM1 18h6l-3 6H1z"/><path fill="#e57856" d="M17 2a11 11 0 0 1 0 22H7z"/></svg><span><b>Digital Film</b><small>User manual · 0.27.0</small></span></a>
 <label id="lookup" class="needs-js"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input id="query" aria-label="Search the manual" type="search" placeholder="Search the manual" autocomplete="off"><kbd>/</kbd></label>
 <div id="scroll">
 <nav id="contents" aria-label="Contents">
@@ -375,6 +375,19 @@ th,td{padding:4px 7px}
 <h3>Compare your own photo</h3>
 <p>Choose <b>Film</b>. Open the stock list or select the four-square <b>Compare stocks</b> button. The thumbnails develop one at a time with your current settings. Move with the arrows and press <b>Enter</b> on a ready tile or click it. <b>Esc</b> closes the sheet. Choosing <b>Before</b> switches the editor to Before view. Press <b>\</b> to leave it.</p>
 <figure><img src="manual-images/compare.jpg" alt="Film comparison contact sheet with different renderings of the same aircraft"><figcaption>The filters overlap. A stock can appear under both Experimental and Color. See <a href="#stocks">all 26 stocks</a>.</figcaption></figure>
+<h3>Try a look on your photo</h3>
+<p>Open <b>Looks</b> beside the film picker. Under <b>Curated</b> select a recipe. Toggle <b>Current edit</b> and <b>Selected look</b> to compare Fast previews. Check <b>Keep … as the base</b> to keep your film while trying the treatment. In 590 nm mode the treatment keeps your infrared stock and channel mix. Some paper choices turn color photos monochrome.</p>
+<ul>
+<li><b>Clean scan</b> gives Portra 400 quiet grain and a neutral scan. <b>Editorial film</b> lifts its shadows and softens bright edges.</li>
+<li><b>Frontier lab</b> pairs Pro 400H with automatic balancing and a Frontier scanner. <b>Consumer film</b> adds clustered 35 mm grain and minilab contrast to Gold 200.</li>
+<li><b>Optical print</b> enlarges Ektar 100 onto color paper. <b>Vintage darkroom</b> gives Tri-X a yellow filter and a warm fiber print.</li>
+<li><b>Cinema negative</b> combines 800T, reduced exposure, a one-stop push and strong light scatter.</li>
+</ul>
+<p>Choose <b>Apply look</b> to set the sliders in one undoable step. Zoom to <b>100%</b> to check grain and edge detail. Fine-tune any setting before saving your version.</p>
+<h3>Save a custom stock or a signature look</h3>
+<p><b>Save current</b> records the settings in the main editor. Apply a preview first if you want to save it. Choose <b>Custom film stock</b> for the base emulsion, film response, grain, optics, lab, calibration, scanner and paper. This creates a reusable recipe based on an existing film. <b>Signature look</b> also saves global light, auto exposure, contrast, texture, clarity, gradation, microcontrast, color grading, HSL, saturation, vibrance and highlight color.</p>
+<p>Both leave white balance, infrared neutral point, lens corrections, crop, masks, repairs, presentation effects and export settings with each photo. Use saved infrared looks in 590 nm mode and visible-light looks in standard film mode.</p>
+<p>Use <b>My looks</b> to rename, update or delete a saved recipe on this computer. Photos already edited keep their settings. Export a JSON copy and import it under a new name on another computer. The file contains settings only. It leaves out your photos and paths.</p>
 <h3>How far to push it</h3>
 <p><b>Film strength</b> moves in 5% steps. <b>Stock</b> is 100%. <b>Creative</b> at 200% and <b>Bold</b> at 300% use stronger print and saturation treatments. <b>Clean</b> at 0% bypasses the stock and Stock grain. Scan grain can still be on. If every tile looks identical, check this slider first.</p>
 <h3>Try a push or pull on Portra</h3>
@@ -475,6 +488,24 @@ th,td{padding:4px 7px}
 <li><b>Bloom</b> spreads light around bright areas. <b>Diffusion</b> reduces contrast more broadly. Try <b>Neon</b> or <b>Mist</b> and use <b>Hold solo</b> when Bloom or Diffusion is active.</li>
 <li><b>Glow</b> requires a film or infrared stock above 0% strength. Monochrome omits Warmth.</li>
 </ul>
+<h3>Control internal reflections</h3>
+<p>Under <b>Scatter</b>, try <b>Daylight</b> on bright paint against a dark background, <b>Chrome</b> for tighter reflections or <b>Neon</b> for signs at night. Increase <b>Amount</b> for a stronger effect or <b>Radius</b> for a wider one. At a <b>Threshold</b> of 0 EV, even sunlit edges can scatter. Raise it to isolate the brightest lights.</p>
+<p><b>Backing</b> at 100% uses the selected stock’s estimated protection against reflections. Lower it to let more light return. <b>Color bleed</b> controls how much of the source color carries into the glow on color film. To see this effect alone, set Glow’s Halation to Off and Bloom and Diffusion to zero. Compare at 100% or use the 6× difference view.</p>
+<h3>Develop a frame or a whole roll</h3>
+<p><b>Lab</b> works across stocks. Try <b>Film exposure</b> at −1 EV with <b>Develop</b> at +1 for a pushed negative. The first gives the film less light. The second changes density, contrast and grain. Leave Portra’s separate Development setting at normal unless you want to combine the two effects.</p>
+<ol>
+<li>Pick a frame in representative lighting. Choose <b>Auto</b> in Lab to meter the current crop. Use <b>Correction</b> for brightness and <b>Balance</b> for color. Lower Balance if sunsets or colored lights look too neutral.</li>
+<li>When the RGB reading appears, choose <b>Lock roll</b>. Use <b>Apply to…</b> and include <b>Film lab</b> to copy the same correction across the set. Copy the stock as well if the frames use different films. The Light panel’s auto exposure can still vary by frame.</li>
+<li>Choose <b>Auto</b> again to meter each frame independently or <b>Manual</b> to drop the meter correction. Expand <b>Printer lights</b> for fine changes. Adding 12 points brightens a channel by one stop. On monochrome film the three lights average together.</li>
+</ol>
+<h3>Align a gray reference and match a scan</h3>
+<p><b>Calibrate → Alignment</b> moves the simulated gray reference toward the middle of Kodak’s published density range for Portra 400, Gold 200 or Ektar 100. It changes film exposure without analyzing the picture. Set it before metering the roll.</p>
+<ol>
+<li>With any stock, choose <b>Match scan…</b> and open a JPEG or PNG scan of the same scene. A previously applied scan match is temporarily excluded.</li>
+<li>Pick a patch on the edit, then the same area on the scan. Add at least three pairs spanning shadows, midtones and highlights. Pick even surfaces away from clipped whites, hard edges and dust.</li>
+<li>Check <b>Preview match</b> and look beyond the patches. The error measures just your chosen pairs. Remove a poor pair by selecting its swatches. Choose <b>Apply match</b>, adjust <b>Scan match</b> and review the result. <b>Remove match</b> clears the fitted curves.</li>
+</ol>
+<p>The match applies a global curve per channel. Monochrome uses one shared curve. The scan stays local. Only the curves travel with a saved look. Check other photos in the same lighting before applying to the whole set.</p>
 <h3>Shape the film response</h3>
 <p>Choose a film stock and open <b>Darkroom → Density</b>. Try <b>Gentle</b> for soft transitions across a sunlit face, <b>Depth</b> for a landscape with layers of light and shade, or <b>Bold</b> for deeper shadows and more color in the middle tones. Each preset changes only these five sliders.</p>
 <table>
@@ -796,7 +827,7 @@ th,td{padding:4px 7px}
 </section>
 <section id="gpu" data-group="Reference">
 <div class="cap">24 &nbsp;/&nbsp; Reference</div><h2>GPU acceleration</h2>
-<p class="lead">The editor starts on CPU. Test your graphics card once on each computer to see if it can speed up large film renders. The processing code changed in 0.26.0, so repeat the test after upgrading from an earlier version.</p>
+<p class="lead">The editor starts on CPU. Test your graphics card once on each computer to see if it can speed up large film renders. If upgrading from a version before 0.26, repeat the test to check the updated renderer.</p>
 <ol>
 <li>Open <b>Help → GPU acceleration</b> or click the CPU button in the top bar.</li>
 <li>Choose <b>Test &amp; enable GPU</b>. The editor tests synthetic image data locally. You can run the test without opening a photo.</li>
@@ -868,7 +899,7 @@ th,td{padding:4px 7px}
 <h3>Help or F1 did not open</h3>
 <p>Use <b>Help → User manual</b> if a keyboard or browser reserves F1. Allow the editor to open its separate help window. After restarting the editor, open Help again from the new window. Its local address changes each session.</p>
 <h3>About this edition</h3>
-<p>Digital Film 0.26.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
+<p>Digital Film 0.27.0 · Windows x64. The manual and all examples are included with the app. Only the following external credits and project links need a connection.</p>
 <p>Aircraft photograph “Zlín Z-142C AF” by Bazdesh. <a href="https://discuss.pixls.us/t/zlin-z-142c-af-shot-on-gfx50r-mitakon-65-1-4/60410" target="_blank" rel="noopener noreferrer">Original GFX 50R RAF and discussion</a>. The photograph, developed variations, crops and illustrated screenshots are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Adaptations include Digital Film processing, resizing, cropping and interface overlays.</p>
 <p><a href="https://github.com/KingDavid73/DigitalFilm/releases" target="_blank" rel="noopener noreferrer">Releases and checksums</a> · <a href="https://github.com/KingDavid73/DigitalFilm/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></p>
 </section>

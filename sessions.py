@@ -10,6 +10,9 @@ from tempfile import NamedTemporaryFile
 
 from emulsion import structure_settings
 from film_density import DENSITY_FIELDS, density_settings
+from film_calibration import calibration_settings
+from film_lab import lab_settings
+from optics import scatter_settings
 from imaging import FORMATS
 from film_effects import EFFECT_CHOICES, EFFECT_RANGES, effect_settings
 from local_light import LocalLight, Mask
@@ -57,6 +60,9 @@ def _validate_edit(edit):
         raise ValueError('Invalid photo edit.')
     structure_settings(edit)
     density_settings(edit)
+    scatter_settings(edit)
+    lab_settings(edit)
+    calibration_settings(edit)
     response_settings(edit)
     scanner_settings(edit)
     if type(edit.get('scanner_on', True)) is not bool:
@@ -88,7 +94,7 @@ def _validate_edit(edit):
             or not all(triple(edit[k]) for k in ('grade_hues', 'grade_amounts') if k in edit)):
         raise ValueError('Invalid color controls.')
     compound = {'hsl', 'grade_hues', 'grade_amounts', 'masks', 'repairs', 'brush', 'studio',
-                'crop', 'tone_curve', 'standard', 'ir'}
+                'crop', 'tone_curve', 'standard', 'ir', 'lab_lock', 'calibration_curve'}
     for key in edit.keys() - compound:
         if isinstance(edit[key], (dict, list)) or key.startswith('__'):
             raise ValueError('Invalid adjustment.')
@@ -103,6 +109,9 @@ _PIN_SCALARS = frozenset("""
     grain_size grain_clump grain_tone dye_spread film_detail
     interlayer variation scan_enabled scan_amount scan_color scan_size scan_roughness scanner_amount
     chemistry spectral_amount
+    scatter_amount scatter_radius scatter_color scatter_backing scatter_threshold
+    lab_ei lab_process lab_compensation lab_balance lab_red lab_green lab_blue
+    calibration_stock calibration_amount
     paper_amount paper_ev paper_yellow paper_magenta paper_contrast paper_enlargement
     vignette vignette_midpoint vignette_roundness vignette_feather vignette_protect
     post_vignette post_midpoint post_roundness post_feather highlight_color
@@ -114,6 +123,7 @@ _PIN_SCALARS = frozenset("""
 _PIN_CHOICES = {
     **EFFECT_CHOICES,
     'base': ('film', 'clean', 'camera'), 'stock': STOCKS,
+    'lab_mode': ('off', 'auto', 'locked'),
     'scanner': SCANNERS, 'paper': PAPERS, 'spectral_light': LIGHTS,
     'film_scale': ('35mm', '645'), 'emulsion': ('classic', 'auto', 'full'),
     'halation': ('stock', 'custom', 'off'), 'development': ('normal', 'under', 'push', 'over', 'pull'),
@@ -158,7 +168,7 @@ def _check_intent(record):
                     continue
             elif key in _PIN_CHOICES and isinstance(value, str) and value in _PIN_CHOICES[key]:
                 continue
-            elif key in ('add_masks', 'add_brush', 'tone_curve', 'studio', 'hsl', 'grade_hues', 'grade_amounts'):
+            elif key in ('lab_lock', 'calibration_curve', 'add_masks', 'add_brush', 'tone_curve', 'studio', 'hsl', 'grade_hues', 'grade_amounts'):
                 continue
             raise ValueError('Unsupported setting in pinned draft.')
         patch = dict(settings)
